@@ -1,0 +1,74 @@
+[
+  {
+    "date": "2026-12-04",
+    "note": "Upgraded Acura Trim Level lookup to match Honda: added factory color car photo, Model Code, Acura SUV/car WMI auto-detection (5J8, 5FR, 2HN), and cleaner trim parsing for Acura transmission strings."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Improved multi-user shared-network compatibility so office coworkers work independently without interfering with each other."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Added VIN input validation and optional session lock support."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Upgraded VIN Scanner OCR to browser-native PP-OCRv4 (zero OpenCV): handles misaligned/angled stickers up to 45 deg, screen glare/moire normalization, Pick Photo / Ctrl+V screenshot upload, and VIN-line box extension."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Added 2x QR/Barcode upscaling + jsQR decoder and automatic sticker OCR fallback, clickable previous VIN history in the bottom Exec bar, and consolidated Chrysler/Jeep/Dodge/RAM Window Sticker & Build Sheet with auto server failover."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Upgraded Camera VIN Scanner with ZXing-C++ WASM (all 1D/2D barcode formats + 1x/2x/3x zoom) and sliding-window, contrast-stretched OCR for VINs mixed inside manufacturer door-jamb stickers."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Added +/- 10s timer step buttons, made the site installable on iOS/Android as a PWA app, and added a live camera VIN Scanner (Code 39/128/DataMatrix barcode reader + printed VIN text OCR)."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Upgraded timer to run via Web Worker + Web Lock (keeps tab title ticking in background without sleeping) and added a mild Web Audio timeout chime with mute toggle. Fixed Nissan Window Sticker (DS) binary PDF proxy decoding."
+  },
+  {
+    "date": "2026-12-04",
+    "note": "Launched Midnight Telemetry UI (VIN Links v:ai2.0), modular JSON link registry, NHTSA safety modal, 1-click links, and VIN clipboard auto-copy."
+  },
+  {
+    "date": "2026-12-03",
+    "note": "Migrated to LinksAI v2 HTTPS architecture and inline vehicle detail popups."
+  },
+  {
+    "date": "2026-11-28",
+    "note": "Added Visor.VIN for listing history."
+  },
+  {
+    "date": "2026-10-31",
+    "note": "Added VINsticker for research and market data."
+  },
+  {
+    "date": "2026-04-16",
+    "note": "Added OEM Navigations decoder. Toyota is mostly dealer vehicles only."
+  },
+  {
+    "date": "2025-11-13",
+    "note": "Added Stat VIN history for salvage sales, etc."
+  },
+  {
+    "date": "2025-09-27",
+    "note": "Updated Mitsubishi Window Sticker."
+  },
+  {
+    "date": "2025-09-18",
+    "note": "New Toyota Equipment Listing link and Backup GM Sticker."
+  },
+  {
+    "date": "2025-06-25",
+    "note": "Carried timer to tab title."
+  },
+  {
+    "date": "2025-06-10",
+    "note": "Refreshed Photos and Photos Wholesale, added countdown timer."
+  }
+]

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Private server codebase, infra configs, provider registry & runtime data (never push to GitHub)
+backend/
+deploy/
+PROJECT_BRIEF.md
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp

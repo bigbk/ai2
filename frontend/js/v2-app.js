@@ -1,0 +1,1696 @@
+import { clearAuthToken, fetchApiJson, getActionUrl, getAuthToken, getServiceUrl, loginWithPasscode, trackTelemetryEvent } from "./api.js";
+import { createBackgroundTicker, createTimerChime } from "./timer.js";
+import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
+import { initVinScanner } from "./vin-scanner.js";
+
+const LINKS_DATA_URL = "./data/links.json";
+const DURATION_MS = 390 * 1000; // 6 minutes 30 seconds
+
+const DIV_ID_TO_MAKE_KEY = {
+    audi_div: "AUDI",
+    bmw_div: "BMW",
+    chrysler_div: "CHRYSLER",
+    ford_div: "FORD",
+    gm_div: "GM",
+    honda_div: "HONDA",
+    hyundai_div: "HYUNDAI",
+    kia_div: "KIA",
+    lexus_div: "LEXUS",
+    lr_div: "LAND ROVER",
+    maserati_div: "MASERATI",
+    mazda_div: "MAZDA",
+    mercedes_div: "MERCEDES-BENZ",
+    mitsubishi_div: "MITSUBISHI",
+    nissaninfiniti_div: "NISSAN",
+    porsche_div: "PORSCHE",
+    subaru_div: "SUBARU",
+    tesla_div: "TESLA",
+    toyota_div: "TOYOTA",
+    volvo_div: "VOLVO",
+};
+
+const vehicleState = {
+    vin: "",
+    year: "",
+    make: "",
+    model: "",
+    trim: "",
+    rawTrim: "",
+    trimDefinitive: false,
+    cylinders: "",
+};
+window.vehicleSearchState = vehicleState;
+
+function extractDefinitiveTrim(rawTrim, modelName = "") {
+    if (!rawTrim) return "";
+    let t = String(rawTrim).trim();
+    t = t.replace(/\s+\b(?:2WD|4WD|AWD|FWD|RWD|4x4|4x2)\b.*$/i, "").trim();
+    t = t
+        .replace(
+            /\s+\b(?:\d+[\s-]+Speed(?:\s+(?:Automatic|Manual|Dual[\s-]*Clutch|DCT))?|Continuously Variable Transmission|CVT|E-CVT|Direct Drive|Automatic|Manual)\b.*$/i,
+            ""
+        )
+        .trim();
+    if (modelName) {
+        const escapedModel = modelName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        t = t.replace(new RegExp(`^(?:XV\\s+)?${escapedModel}\\s+`, "i"), "").trim();
+    }
+    t = t.replace(/^\d+\.\d+[A-Za-z]?\s+/, "").trim();
+    return t || String(rawTrim).trim();
+}
+
+function slugifyHyphen(val) {
+    return String(val || "")
+        .trim()
+        .toLowerCase()
+        .replace(/ & /g, "-and-")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+}
+
+function slugifyCarMax(val) {
+    return String(val || "")
+        .trim()
+        .replace(/ & /g, "-and-")
+        .replace(/ /g, "-");
+}
+
+function slugifyAutoTempest(val) {
+    return String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function slugifyCarComplaints(val) {
+    const keepUpper = new Set(["BMW", "GMC", "VW"]);
+    return String(val || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) =>
+            w
+                .split("-")
+                .map((part) => {
+                    const upper = part.toUpperCase();
+                    if (keepUpper.has(upper) || /^[A-Z]?\d+[A-Z]*$/i.test(part) || part.length <= 2) {
+                        return upper;
+                    }
+                    return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+                })
+                .join("-")
+        )
+        .join("_");
+}
+
+function formatServiceName(service) {
+    const names = { honda: "Honda", acura: "Acura", subaru: "Subaru", hyundai: "Hyundai", siriusxm: "SiriusXM" };
+    return names[service] || service.toUpperCase();
+}
+
+function resolveMakeKey(makeName) {
+    if (!makeName) return "ALL";
+    const divId = MAKE_TO_DIV_ID[makeName.toUpperCase()];
+    return (divId && DIV_ID_TO_MAKE_KEY[divId]) || "ALL";
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+    // Initialize Midnight Telemetry Dynamic Cyan Particle Background
+    if (typeof window.particlesJS === "function") {
+        window.particlesJS("particles-js", {
+            particles: {
+                number: { value: 75, density: { enable: true, value_area: 850 } },
+                color: { value: "#3CE8FF" },
+                shape: { type: "circle", stroke: { width: 0, color: "#0B1523" } },
+                opacity: { value: 0.45, random: false },
+                size: { value: 3.5, random: true },
+                line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.42, width: 1 },
+                move: { enable: true, speed: 3.5, direction: "none", random: false, straight: false, out_mode: "out", bounce: false },
+            },
+            interactivity: {
+                detect_on: "window",
+                events: {
+                    onhover: { enable: true, mode: "grab" },
+                    onclick: { enable: true, mode: "push" },
+                    resize: true,
+                },
+                modes: {
+                    grab: { distance: 145, line_linked: { opacity: 0.85 } },
+                    push: { particles_nb: 3 },
+                },
+            },
+            retina_detect: true,
+        });
+    }
+
+    // DOM refs
+    const makeSelect = document.getElementById("makeSelect");
+    const vinInput = document.getElementById("vinInput");
+    const btnDecodeVin = document.getElementById("btnDecodeVin");
+    const activeVehiclePill = document.getElementById("activeVehiclePill");
+    const nhtsaSummaryBox = document.getElementById("nhtsaSummaryBox");
+    const nhtsaRawArea = document.getElementById("txt_results");
+    const btnToggleRawNhtsa = document.getElementById("btnToggleRawNhtsa");
+
+    const fYear = document.getElementById("fYear");
+    const fMake = document.getElementById("fMake");
+    const fModel = document.getElementById("fModel");
+    const fTrim = document.getElementById("fTrim");
+    const fCyl = document.getElementById("fCyl");
+
+    const matrixHeading = document.getElementById("matrixHeading");
+    const matrixBody = document.getElementById("moduleMatrixBody");
+    const miniGuideBar = document.getElementById("miniGuideBar");
+    const fcaServerBar = document.getElementById("fcaServerBar");
+    const fcaServerSelect = document.getElementById("fcaServerSelect");
+
+    const execBar = document.getElementById("execBar");
+    const execRecentRow = document.getElementById("execRecentRow");
+    const execLogBody = document.getElementById("execLogBody");
+    const execLastMsg = document.getElementById("execLastMsg");
+    const execDot = document.getElementById("execDot");
+    const btnToggleExec = document.getElementById("btnToggleExec");
+
+    const serviceModal = document.getElementById("serviceModal");
+    const serviceModalTitle = document.getElementById("serviceModalTitle");
+    const serviceModalBody = document.getElementById("serviceModalBody");
+
+    const changelogModal = document.getElementById("changelogModal");
+    const changelogBody = document.getElementById("changelogBody");
+
+    let linksConfig = { sidebarLeft: [], sidebarRight: [], makeModules: {}, universalModules: [], ownersManuals: [] };
+    let currentFilter = "ALL";
+    let currentNHTSAMake = "";
+    let lastVinFetched = "";
+    let lastSuccessfulOutputText = "";
+
+    const RECENT_VINS_KEY = "linksai_recent_vins";
+    const MAX_RECENT_VINS = 5;
+    const FCA_SERVER_KEY = "linksai_fca_server";
+    let recentVins = (() => {
+        try {
+            const raw = JSON.parse(localStorage.getItem(RECENT_VINS_KEY) || "[]");
+            return Array.isArray(raw)
+                ? raw.filter((x) => x && /^[A-Z0-9]{17}$/.test(x.vin)).slice(0, MAX_RECENT_VINS)
+                : [];
+        } catch {
+            return [];
+        }
+    })();
+
+    if (fcaServerSelect) {
+        try {
+            const savedSrv = localStorage.getItem(FCA_SERVER_KEY);
+            if (savedSrv) fcaServerSelect.value = savedSrv;
+        } catch {
+            // Ignore storage restrictions
+        }
+        fcaServerSelect.addEventListener("change", () => {
+            try {
+                localStorage.setItem(FCA_SERVER_KEY, fcaServerSelect.value);
+            } catch {
+                // Ignore
+            }
+            appendLog("info", `Chrysler/FCA PDF server set -> ${fcaServerSelect.value}`);
+        });
+    }
+
+    function renderRecentVins() {
+        if (!execRecentRow) return;
+        execRecentRow.replaceChildren();
+        if (recentVins.length === 0) {
+            execRecentRow.classList.add("is-hidden");
+            return;
+        }
+        execRecentRow.classList.remove("is-hidden");
+        const label = document.createElement("span");
+        label.className = "hud-exec-recent-label";
+        label.textContent = "Recent VINs:";
+        execRecentRow.appendChild(label);
+
+        recentVins.slice(0, MAX_RECENT_VINS).forEach((item) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "hud-exec-vin-chip";
+            chip.dataset.recallVin = item.vin;
+            chip.title = `Click to load ${item.vin} again`;
+            const vSpan = document.createElement("span");
+            vSpan.textContent = item.vin;
+            chip.appendChild(vSpan);
+            if (item.label) {
+                const mSpan = document.createElement("span");
+                mSpan.className = "hud-exec-vin-chip-meta";
+                mSpan.textContent = item.label;
+                chip.appendChild(mSpan);
+            }
+            execRecentRow.appendChild(chip);
+        });
+    }
+
+    function saveRecentVin(vin, label = "") {
+        if (!/^[A-Z0-9]{17}$/.test(vin)) return;
+        const existing = recentVins.find((x) => x.vin === vin);
+        const cleanLabel = label || existing?.label || "";
+        recentVins = [{ vin, label: cleanLabel }, ...recentVins.filter((x) => x.vin !== vin)].slice(0, MAX_RECENT_VINS);
+        try {
+            localStorage.setItem(RECENT_VINS_KEY, JSON.stringify(recentVins));
+        } catch {
+            // Ignore
+        }
+        renderRecentVins();
+    }
+
+    function recallVin(vin) {
+        if (!vinInput || !/^[A-Z0-9]{17}$/.test(vin)) return;
+        vinInput.value = vin;
+        lastVinFetched = "";
+        handleVinInput();
+        vinInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function buildLinkifiedLogNode(message) {
+        const span = document.createElement("span");
+        const vinRe = /\b([A-HJ-NPR-Z0-9]{17})\b/g;
+        let lastIdx = 0;
+        let match;
+        while ((match = vinRe.exec(message)) !== null) {
+            if (match.index > lastIdx) {
+                span.appendChild(document.createTextNode(message.slice(lastIdx, match.index)));
+            }
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "hud-exec-vin-link";
+            btn.dataset.recallVin = match[1];
+            btn.title = `Click to load ${match[1]} again`;
+            btn.textContent = match[1];
+            span.appendChild(btn);
+            lastIdx = vinRe.lastIndex;
+        }
+        if (lastIdx < message.length) {
+            span.appendChild(document.createTextNode(message.slice(lastIdx)));
+        }
+        return span;
+    }
+
+    function appendLog(level, message) {
+        if (!execLogBody || !execLastMsg || !execDot) return;
+        const ts = new Date().toTimeString().slice(0, 8);
+        const line = document.createElement("div");
+        line.className = "hud-log-line";
+        const t = document.createElement("span");
+        t.className = "hud-log-time";
+        t.textContent = `[${ts}]`;
+        const tag = document.createElement("span");
+        tag.className = `hud-log-tag ${level}`;
+        tag.textContent = `[${level.toUpperCase()}]`;
+        const msg = buildLinkifiedLogNode(message);
+        line.append(t, tag, msg);
+        execLogBody.prepend(line);
+        execLastMsg.textContent = `[${ts}] ${message}`;
+        execDot.className = `hud-pulse-dot ${level === "err" ? "err" : level === "warn" ? "warn" : ""}`.trim();
+    }
+
+    renderRecentVins();
+
+    function setActivePill(status, text) {
+        if (!activeVehiclePill) return;
+        activeVehiclePill.replaceChildren();
+        const dot = document.createElement("span");
+        dot.className = `hud-pulse-dot ${status === "warn" ? "warn" : status === "err" ? "err" : ""}`.trim();
+        const label = document.createElement("span");
+        label.textContent = text;
+        activeVehiclePill.append(dot, label);
+    }
+
+    function showSummary(text, isVisible = true) {
+        if (!nhtsaSummaryBox) return;
+        nhtsaSummaryBox.textContent = text;
+        nhtsaSummaryBox.classList.toggle("is-hidden", !isVisible || !text);
+    }
+
+    function buildSearchUrl(site) {
+        const { year, make, model, trim, cylinders } = vehicleState;
+        const activeVin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+        if (site === "carmax") {
+            const options = [...document.querySelectorAll("input[name='options']:checked")].map((el) => el.value);
+            const cyl = cylinders ? `cylinders-${cylinders}` : "";
+            const segments = [
+                slugifyCarMax(year),
+                slugifyCarMax(make),
+                slugifyCarMax(model),
+                slugifyCarMax(trim),
+                cyl,
+                ...options,
+            ].filter(Boolean);
+            return segments.length
+                ? `https://www.carmax.com/cars/${segments.join("/")}?zip=21162&sort=4&distance=all`
+                : "https://www.carmax.com/cars";
+        }
+        if (site === "carvana") {
+            const ms = slugifyHyphen(make);
+            const mds = slugifyHyphen(model);
+            if (ms && mds) return `https://www.carvana.com/cars/${ms}-${mds}`;
+            if (ms) return `https://www.carvana.com/cars/${ms}`;
+            return "https://www.carvana.com/cars/filters/";
+        }
+        if (site === "autotempest") {
+            const atMake = slugifyAutoTempest(make);
+            const atModel = slugifyAutoTempest(model);
+            if (!atMake && !atModel && !year) return "https://www.autotempest.com/";
+            const qs = new URLSearchParams();
+            if (atMake) qs.set("make", atMake);
+            if (atModel) qs.set("model", atModel);
+            if (year) {
+                qs.set("minyear", year);
+                qs.set("maxyear", year);
+            }
+            if (trim) qs.set("trim_kw", trim);
+            return `https://www.autotempest.com/results?${qs.toString()}`;
+        }
+        if (site === "truecar") {
+            const ms = slugifyHyphen(make);
+            const mds = slugifyHyphen(model);
+            if (year && ms && mds) {
+                return `https://www.truecar.com/used-cars-for-sale/listings/${ms}/${mds}/year-${encodeURIComponent(year)}/`;
+            }
+            return "https://www.truecar.com/";
+        }
+        if (site === "ebay") {
+            const terms = [year, make, model, trim].filter(Boolean).join(" ").trim();
+            return terms
+                ? `https://www.ebay.com/sch/Cars-Trucks/6001/i.html?_nkw=${encodeURIComponent(terms)}`
+                : "https://www.ebay.com/b/Cars-Trucks/6001/bn_1865117";
+        }
+        if (site === "etrailer") {
+            if (year && make && model) {
+                const ms = make.trim().toLowerCase().replace(/\s+/g, "-");
+                const mds = model.trim().toLowerCase().replace(/\s+/g, "-");
+                return `https://www.etrailer.com/hitch-${encodeURIComponent(year)}_${ms}_${mds}.htm`;
+            }
+            return "https://www.etrailer.com/fitguide.htm";
+        }
+        if (site === "ford_trucks") {
+            return activeVin.length === 17
+                ? `https://www.ford-trucks.com/forums/vindecoder.php?vin=${encodeURIComponent(activeVin)}`
+                : "https://www.ford-trucks.com/forums/vindecoder.php";
+        }
+        if (site === "carcomplaints") {
+            const ms = slugifyCarComplaints(make);
+            let normalizedModel = String(model || "").trim();
+            if (/^(?:CHEVROLET|GMC)$/i.test(make)) {
+                normalizedModel = normalizedModel.replace(/\s+(?:1500|2500|3500)$/i, "").trim();
+            }
+            const mds = slugifyCarComplaints(normalizedModel);
+            return year && ms && mds
+                ? `https://www.carcomplaints.com/${encodeURIComponent(ms)}/${encodeURIComponent(mds)}/${encodeURIComponent(year)}/`
+                : "https://www.carcomplaints.com/";
+        }
+        if (site === "repairpal") {
+            const ms = slugifyHyphen(make);
+            const mds = slugifyHyphen(model);
+            return ms && mds ? `https://repairpal.com/estimator/${ms}/${mds}` : "https://repairpal.com/estimator";
+        }
+        if (site === "motortrend") {
+            const ms = slugifyHyphen(make);
+            const mds = slugifyHyphen(model);
+            return year && ms && mds
+                ? `https://www.motortrend.com/cars/${ms}/${mds}/${encodeURIComponent(year)}`
+                : "https://www.motortrend.com/cars/";
+        }
+        if (site === "carsdirect") {
+            const ms = slugifyHyphen(make);
+            const mds = slugifyHyphen(model);
+            return ms && mds ? `https://www.carsdirect.com/${ms}/${mds}` : "https://www.carsdirect.com/";
+        }
+        if (site === "jdpower") {
+            const ms = slugifyHyphen(make);
+            const mds = slugifyHyphen(model);
+            return year && ms && mds
+                ? `https://www.jdpower.com/cars/${encodeURIComponent(year)}/${ms}/${mds}`
+                : "https://www.jdpower.com/cars";
+        }
+        if (site === "autobrochures") {
+            const ms = slugifyHyphen(make);
+            return ms ? `https://www.auto-brochures.com/${ms}.html` : "https://www.auto-brochures.com/";
+        }
+        return "#";
+    }
+
+    function updateSearchLinks() {
+        document.querySelectorAll("[data-search-site]").forEach((anchor) => {
+            anchor.setAttribute("href", buildSearchUrl(anchor.getAttribute("data-search-site")));
+        });
+    }
+
+    function syncInputsFromState() {
+        if (fYear) fYear.value = vehicleState.year;
+        if (fMake) fMake.value = vehicleState.make;
+        if (fModel) fModel.value = vehicleState.model;
+        if (fTrim) fTrim.value = vehicleState.trim;
+        if (fCyl) fCyl.value = vehicleState.cylinders;
+        updateSearchLinks();
+    }
+
+    function syncStateFromInputs() {
+        vehicleState.year = fYear?.value.trim() || "";
+        vehicleState.make = fMake?.value.trim() || "";
+        vehicleState.model = fModel?.value.trim() || "";
+        vehicleState.trim = fTrim?.value.trim() || "";
+        vehicleState.cylinders = fCyl?.value.trim() || "";
+        updateSearchLinks();
+    }
+
+    function resetVehicleState() {
+        vehicleState.vin = "";
+        vehicleState.year = "";
+        vehicleState.make = "";
+        vehicleState.model = "";
+        vehicleState.trim = "";
+        vehicleState.rawTrim = "";
+        vehicleState.trimDefinitive = false;
+        vehicleState.cylinders = "";
+        syncInputsFromState();
+    }
+
+    [fYear, fMake, fModel, fTrim, fCyl].forEach((el) => {
+        el?.addEventListener("input", syncStateFromInputs);
+    });
+    document.querySelectorAll("input[name='options']").forEach((el) => {
+        el.addEventListener("change", updateSearchLinks);
+    });
+
+    function renderSidebarColumn(containerId, sections) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.replaceChildren();
+        (sections || []).forEach((sec) => {
+            const panel = document.createElement("div");
+            panel.className = "hud-sidebar";
+            const hdr = document.createElement("div");
+            hdr.className = "hud-panel-header";
+            const h2 = document.createElement("h2");
+            h2.className = "hud-panel-title";
+            h2.textContent = sec.title;
+            hdr.appendChild(h2);
+
+            const ul = document.createElement("ul");
+            ul.className = "hud-link-list";
+            (sec.links || []).forEach((lnk) => {
+                const li = document.createElement("li");
+                const a = document.createElement("a");
+                a.href = lnk.href || "#";
+                if (lnk.href && !lnk.service && !lnk.action) {
+                    a.target = "_blank";
+                    a.rel = "noopener";
+                }
+                if (lnk.site) a.dataset.searchSite = lnk.site;
+                if (lnk.action) a.dataset.action = lnk.action;
+                if (lnk.service) a.dataset.service = lnk.service;
+                if (lnk.noVin) a.dataset.noVin = "true";
+                if (lnk.copyVin) a.dataset.copyVin = "true";
+
+                const span = document.createElement("span");
+                span.textContent = lnk.label;
+                a.appendChild(span);
+
+                if (lnk.tag) {
+                    const t = document.createElement("span");
+                    t.className = `hud-link-tag ${lnk.tagClass || ""}`.trim();
+                    t.textContent = lnk.tag;
+                    a.appendChild(t);
+                }
+                li.appendChild(a);
+                ul.appendChild(li);
+            });
+            panel.append(hdr, ul);
+            container.appendChild(panel);
+        });
+    }
+
+    function renderModuleMatrix() {
+        const make = makeSelect?.value || "ALL";
+        const makeRows =
+            make !== "ALL" && linksConfig.makeModules?.[make]
+                ? linksConfig.makeModules[make].map((r) => ({ ...r, scope: make }))
+                : [];
+        const univRows = (linksConfig.universalModules || []).map((r) => ({ ...r, scope: "UNIVERSAL" }));
+        const combined = [...makeRows, ...univRows].filter((row) => {
+            if (currentFilter === "MAKE") return row.scope !== "UNIVERSAL";
+            if (currentFilter === "UNIVERSAL") return row.scope === "UNIVERSAL";
+            if (currentFilter === "POP-UP") return row.type === "POP-UP";
+            return true;
+        });
+
+        if (matrixHeading) {
+            matrixHeading.textContent = `Make & Universal Modules // ${make === "ALL" ? "ALL BRANDS" : make} (${combined.length})`;
+        }
+        if (miniGuideBar) {
+            miniGuideBar.style.display = make === "BMW" ? "flex" : "none";
+        }
+        if (fcaServerBar) {
+            fcaServerBar.style.display = make === "CHRYSLER" ? "flex" : "none";
+        }
+        if (!matrixBody) return;
+        matrixBody.replaceChildren();
+
+        combined.forEach((row) => {
+            const tr = document.createElement("tr");
+            const tdTitle = document.createElement("td");
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "hud-cell-title";
+            titleSpan.textContent = row.title;
+            const descSpan = document.createElement("span");
+            descSpan.className = "hud-cell-sub";
+            descSpan.textContent = row.desc;
+            tdTitle.append(titleSpan, descSpan);
+
+            const tdScope = document.createElement("td");
+            tdScope.className = "font-mono";
+            tdScope.textContent = row.scope;
+
+            const tdType = document.createElement("td");
+            const typeBadge = document.createElement("span");
+            typeBadge.className = `hud-badge ${row.type === "POP-UP" || row.type === "PDF" ? "hud-badge-info" : "hud-badge-muted"}`;
+            typeBadge.textContent = row.type;
+            tdType.appendChild(typeBadge);
+
+            const tdStatus = document.createElement("td");
+            const stBadge = document.createElement("span");
+            stBadge.className = `hud-badge hud-badge-${row.badge || "ok"}`;
+            stBadge.textContent = row.status;
+            tdStatus.appendChild(stBadge);
+
+            const tdAct = document.createElement("td");
+            const btn = document.createElement("a");
+            btn.className = "hud-btn hud-btn-primary hud-btn-xs";
+            btn.textContent = row.copyVin ? "Copy & Go" : "Launch";
+            btn.href = row.href || "#";
+            if (row.href && !row.action && !row.service) {
+                btn.target = "_blank";
+                btn.rel = "noopener";
+            }
+            if (row.action) btn.dataset.action = row.action;
+            if (row.service) btn.dataset.service = row.service;
+            if (row.site) btn.dataset.searchSite = row.site;
+            if (row.noVin) btn.dataset.noVin = "true";
+            if (row.copyVin) btn.dataset.copyVin = "true";
+            tdAct.appendChild(btn);
+
+            tr.append(tdTitle, tdScope, tdType, tdStatus, tdAct);
+            matrixBody.appendChild(tr);
+        });
+        updateSearchLinks();
+    }
+
+    function applyMakeSelection(makeKey) {
+        if (!makeSelect) return;
+        const resolved = makeModulesHas(makeKey) ? makeKey : resolveMakeKey(makeKey);
+        makeSelect.value = resolved;
+        renderModuleMatrix();
+    }
+
+    function makeModulesHas(key) {
+        return Boolean(key && linksConfig.makeModules && linksConfig.makeModules[key]);
+    }
+
+    // Load modular JSON registry cleanly
+    try {
+        const resp = await fetch(LINKS_DATA_URL);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        linksConfig = await resp.json();
+        renderSidebarColumn("leftSidebarContainer", linksConfig.sidebarLeft);
+        renderSidebarColumn("rightSidebarContainer", linksConfig.sidebarRight);
+
+        const manualsGrid = document.getElementById("manualsGrid");
+        if (manualsGrid) {
+            manualsGrid.replaceChildren();
+            (linksConfig.ownersManuals || []).forEach(({ brand, url }) => {
+                const a = document.createElement("a");
+                a.className = "hud-manual-pill";
+                a.href = url;
+                a.target = "_blank";
+                a.rel = "noopener";
+                a.textContent = brand;
+                manualsGrid.appendChild(a);
+            });
+        }
+        renderModuleMatrix();
+        appendLog("ok", "Loaded modular registry from ./data/links.json.");
+    } catch (err) {
+        appendLog("err", `Could not load ./data/links.json: ${err.message}`);
+    }
+
+    // Service Pop-up Modal Helpers
+    function openServiceModal(title, bodyEl) {
+        if (!serviceModal || !serviceModalTitle || !serviceModalBody) return;
+        serviceModalTitle.textContent = title;
+        serviceModalBody.replaceChildren(bodyEl);
+        serviceModal.classList.add("is-open");
+    }
+
+    function createSpecList(rows) {
+        const list = document.createElement("div");
+        list.className = "hud-spec-list";
+        rows.forEach(([label, val, highlight]) => {
+            const row = document.createElement("div");
+            row.className = "hud-spec-row";
+            const k = document.createElement("span");
+            k.className = "hud-spec-key";
+            k.textContent = label;
+            const v = document.createElement("span");
+            v.className = "hud-spec-val font-mono";
+            if (highlight) {
+                v.style.color = "var(--accent-cyan)";
+                v.style.fontWeight = "700";
+            }
+            v.textContent = val;
+            row.append(k, v);
+            list.appendChild(row);
+        });
+        return list;
+    }
+
+    function renderServiceResult(service, data) {
+        if (!serviceModalBody || !serviceModalTitle) return;
+        serviceModalBody.replaceChildren();
+
+        if (service === "siriusxm") {
+            serviceModalTitle.textContent = `SiriusXM Radio & Trial — ${data.vin || ""}`;
+            if (!data.equipped) {
+                const badge = document.createElement("span");
+                badge.className = "hud-badge hud-badge-muted";
+                badge.textContent = "NOT EQUIPPED / NO RADIO FOUND";
+                const msg = document.createElement("div");
+                msg.className = "text-muted-hud";
+                msg.textContent = data.message || "No factory SiriusXM radio found for this VIN.";
+                serviceModalBody.append(badge, msg);
+                return;
+            }
+            const statusText = data.service_status || data.device_status || "Equipped";
+            const badge = document.createElement("span");
+            badge.className = `hud-badge ${/active/i.test(statusText) ? "hud-badge-ok" : "hud-badge-info"}`;
+            badge.textContent = `RADIO ****${data.radio_id_last4 || "N/A"} // ${statusText}`;
+            const rows = [];
+            if (data.vehicle) rows.push(["Vehicle", data.vehicle]);
+            if (data.radio_id_last4) rows.push(["Radio ID (Last 4)", data.radio_id_last4, true]);
+            if (data.device_status) rows.push(["Device State", data.device_status]);
+            if (Array.isArray(data.capabilities) && data.capabilities.length) {
+                rows.push(["Capabilities", data.capabilities.join(", ")]);
+            }
+            if (data.plan_name) rows.push(["Plan", data.plan_name, true]);
+            if (data.plan_start || data.plan_end) {
+                rows.push(["Plan Window", `${String(data.plan_start).slice(0, 10)} → ${String(data.plan_end).slice(0, 10)}`]);
+            }
+            if (data.promo_code) rows.push(["Promo Code", data.promo_code]);
+            serviceModalBody.append(badge, createSpecList(rows));
+            return;
+        }
+
+        if (service === "subaru") {
+            serviceModalTitle.textContent = `Subaru Vehicle Details — ${data.vin || ""}`;
+            const extLabel = data.exteriorColorName
+                ? `${data.exteriorColorName} (${data.exteriorColorCode || ""})`
+                : (data.exteriorColorCode || "N/A");
+            if (data.image_url) {
+                const img = document.createElement("img");
+                img.src = data.image_url;
+                img.alt = "Subaru Factory Color Image";
+                img.className = "hud-modal-img";
+                serviceModalBody.appendChild(img);
+            }
+            serviceModalBody.appendChild(createSpecList([
+                ["Vehicle", `${data.year || ""} ${data.model || ""}`.trim()],
+                ["Trim / Option", `${data.trim || ""} ${data.option || ""}`.trim()],
+                ["Powertrain", `${data.engine || ""}L ${data.turbo ? "Turbo" : ""} ${data.drivetrain || ""} ${data.transmission || ""}`.trim()],
+                ["Colors", `Ext: ${extLabel} | Int: ${data.interiorColorCode || "N/A"}`],
+            ]));
+            return;
+        }
+
+        serviceModalTitle.textContent = `${formatServiceName(service)} Vehicle Details — ${data.vin || ""}`;
+        if (data.image_url) {
+            const img = document.createElement("img");
+            img.src = data.image_url;
+            img.alt = "Vehicle Image";
+            img.className = "hud-modal-img";
+            serviceModalBody.appendChild(img);
+        }
+        const rows = [];
+        if (data.color_label) rows.push(["Exterior Color", data.color_label]);
+        if (data.vehicle) rows.push(["Vehicle", data.vehicle]);
+        if (data.trim) {
+            const cleanTrim = extractDefinitiveTrim(data.trim, data.model || vehicleState.model);
+            rows.push(["Definitive Trim", cleanTrim || data.trim, true]);
+            if (cleanTrim && cleanTrim !== data.trim) {
+                rows.push(["Factory Spec", data.trim]);
+            }
+        } else if (data.details) {
+            const p = document.createElement("p");
+            p.textContent = data.details;
+            serviceModalBody.appendChild(p);
+        }
+        if (data.model_id) rows.push(["Model Code", data.model_id, true]);
+        if (rows.length) serviceModalBody.appendChild(createSpecList(rows));
+    }
+
+    function renderNhtsaSafetyModal(year, make, model, recallsData, complaintsData) {
+        const recalls = Array.isArray(recallsData?.results) ? recallsData.results : [];
+        const complaints = Array.isArray(complaintsData?.results) ? complaintsData.results : [];
+        serviceModalTitle.textContent = `NHTSA Safety — ${year} ${make} ${model}`.trim();
+        serviceModalBody.replaceChildren();
+
+        const bar = document.createElement("div");
+        bar.className = "hud-chip-row";
+        const rBadge = document.createElement("span");
+        rBadge.className = `hud-badge ${recalls.length ? "hud-badge-err" : "hud-badge-ok"}`;
+        rBadge.textContent = `Safety Recalls: ${recalls.length}`;
+        const cBadge = document.createElement("span");
+        cBadge.className = "hud-badge hud-badge-muted";
+        cBadge.textContent = `Owner Complaints: ${complaints.length}`;
+        bar.append(rBadge, cBadge);
+        serviceModalBody.appendChild(bar);
+
+        if (!recalls.length) {
+            const p = document.createElement("div");
+            p.className = "text-muted-hud";
+            p.textContent = "No NHTSA safety recalls listed for this model year.";
+            serviceModalBody.appendChild(p);
+        } else {
+            recalls.forEach((rec) => {
+                const card = document.createElement("div");
+                card.className = "hud-safety-card";
+                const t = document.createElement("div");
+                t.className = "hud-safety-title";
+                t.textContent = `${rec.NHTSACampaignNumber || "Recall"} — ${rec.Component || "Component"}`;
+                const s = document.createElement("div");
+                s.textContent = rec.Summary || "";
+                card.append(t, s);
+                if (rec.Remedy) {
+                    const rem = document.createElement("div");
+                    rem.className = "text-muted-hud";
+                    rem.style.marginTop = "4px";
+                    rem.textContent = `Remedy: ${rec.Remedy}`;
+                    card.appendChild(rem);
+                }
+                serviceModalBody.appendChild(card);
+            });
+        }
+
+        if (complaints.length) {
+            const h = document.createElement("div");
+            h.className = "hud-sidebar-label";
+            h.style.marginTop = "6px";
+            h.textContent = `Recent Complaints (Showing ${Math.min(5, complaints.length)} of ${complaints.length})`;
+            serviceModalBody.appendChild(h);
+
+            complaints.slice(0, 5).forEach((comp) => {
+                const card = document.createElement("div");
+                card.className = "hud-safety-card";
+                const meta = document.createElement("div");
+                meta.className = "font-mono";
+                meta.style.color = "var(--accent-cyan)";
+                meta.textContent = `${comp.components || "General"} (${comp.dateComplaintFiled || comp.dateOfIncident || "Date N/A"})`;
+                const s = document.createElement("div");
+                const txt = String(comp.summary || "").trim();
+                s.textContent = txt.length > 260 ? `${txt.slice(0, 257)}...` : txt;
+                card.append(meta, s);
+                serviceModalBody.appendChild(card);
+            });
+        }
+    }
+
+    async function handleNhtsaSafetyClick() {
+        syncStateFromInputs();
+        const { year, make, model } = vehicleState;
+        if (!year || !make || !model) {
+            const msg = "Enter a 17-character VIN (or fill Year, Make, Model under Vehicle Search) for NHTSA Recalls & Complaints.";
+            showSummary(msg);
+            appendLog("warn", msg);
+            return;
+        }
+        reportClientMetric("search_site", "nhtsa_safety", "NHTSA Recalls & Complaints");
+        const loading = document.createElement("div");
+        loading.className = "text-muted-hud";
+        loading.textContent = "Loading official NHTSA recalls & complaints...";
+        openServiceModal(`Checking NHTSA Safety — ${year} ${make} ${model}`, loading);
+
+        const qs = new URLSearchParams({ make, model, modelYear: year }).toString();
+        try {
+            const [recResp, compResp] = await Promise.all([
+                fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?${qs}`),
+                fetch(`https://api.nhtsa.gov/complaints/complaintsByVehicle?${qs}`),
+            ]);
+            if (!recResp.ok && !compResp.ok) throw new Error("NHTSA safety database could not be reached.");
+            const [recData, compData] = await Promise.all([
+                recResp.ok ? recResp.json() : Promise.resolve({ results: [] }),
+                compResp.ok ? compResp.json() : Promise.resolve({ results: [] }),
+            ]);
+            renderNhtsaSafetyModal(year, make, model, recData, compData);
+            appendLog("ok", `NHTSA safety loaded for ${year} ${make} ${model}.`);
+        } catch (err) {
+            serviceModalTitle.textContent = "NHTSA Safety Lookup Unavailable";
+            serviceModalBody.textContent = err.message || "Could not load NHTSA safety records.";
+            appendLog("err", err.message);
+        }
+    }
+
+    function getVinOrNotify() {
+        const vin = (vinInput?.value || "").trim().toUpperCase();
+        if (vin.length === 17) return vin;
+        const msg = "Please enter a valid 17-character VIN first.";
+        showSummary(msg);
+        appendLog("warn", msg);
+        return null;
+    }
+
+    function copyActiveVinNotice() {
+        const vin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+        if (vin.length !== 17) return;
+        navigator.clipboard?.writeText(vin).catch(() => {});
+        appendLog("warn", `Copied VIN ${vin} to clipboard — paste on the opened page.`);
+    }
+
+    function reportClientMetric(eventType, target, label = "", overrideVin = "") {
+        const candidate = (overrideVin || vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+        const activeVin = candidate.length === 17 ? candidate : "";
+        trackTelemetryEvent({
+            event_type: eventType,
+            target: String(target || "").slice(0, 128),
+            label: String(label || "").slice(0, 128),
+            vin: activeVin,
+            year: vehicleState.year || "",
+            make: vehicleState.make || currentNHTSAMake || "",
+            model: vehicleState.model || "",
+        });
+    }
+
+    async function runNhtsaDecode(vin) {
+        if (!vin || vin === lastVinFetched) {
+            if (vin === lastVinFetched && currentNHTSAMake) {
+                applyMakeSelection(currentNHTSAMake);
+                showSummary(lastSuccessfulOutputText || `Decoded VIN ${vin} (${currentNHTSAMake}).`);
+            }
+            return;
+        }
+
+        lastVinFetched = vin;
+        saveRecentVin(vin);
+        lastSuccessfulOutputText = "";
+        if (nhtsaRawArea) nhtsaRawArea.value = `Decoding ${vin} via NHTSA...`;
+        showSummary(`Decoding ${vin} via NHTSA...`);
+        setActivePill("warn", `DECODING // ${vin}`);
+        appendLog("info", `Decoding ${vin} via NHTSA vPIC API...`);
+
+        try {
+            const result = await decodeVinBatch(vin);
+            const vehicle = result?.Results?.[0];
+            if (!vehicle) throw new Error("No detailed NHTSA results.");
+
+            currentNHTSAMake = vehicle.Make || "";
+            const disp = vehicle.DisplacementL ? `${parseFloat(vehicle.DisplacementL).toFixed(1)}L` : "";
+            const cylRaw = vehicle.EngineCylinders || "";
+            const cyl = cylRaw ? `${cylRaw}cyl` : "";
+            const doors = vehicle.Doors ? `${vehicle.Doors}D` : "";
+
+            vehicleState.vin = vin;
+            vehicleState.year = vehicle.ModelYear || "";
+            vehicleState.make = vehicle.Make || "";
+            vehicleState.model = vehicle.Model || "";
+            vehicleState.cylinders = cylRaw;
+            vehicleState.trim = "";
+            vehicleState.rawTrim = "";
+            vehicleState.trimDefinitive = false;
+            syncInputsFromState();
+
+            const fuelTypes = [vehicle.FuelTypePrimary, vehicle.FuelTypeSecondary].filter(Boolean).join(" / ");
+            const summaryParts = [
+                [vehicle.ModelYear, vehicle.Make, vehicle.Model, vehicle.Series, vehicle.Trim].filter(Boolean).join(" "),
+                [disp, fuelTypes].filter(Boolean).join(" "),
+                cyl,
+            ].filter(Boolean);
+            const bodyParts = [
+                [`${doors}${vehicle.BodyCabType || ""}`.trim(), vehicle.BodyClass].filter(Boolean).join(" "),
+                vehicle.DriveType || "",
+            ].filter(Boolean);
+            lastSuccessfulOutputText = [
+                summaryParts.join(", "),
+                bodyParts.join(", "),
+                "Source: NHTSA — verify trim and options independently.",
+            ]
+                .filter(Boolean)
+                .join("\n");
+
+            showSummary(lastSuccessfulOutputText);
+
+            const pillSummary = [vehicle.ModelYear, vehicle.Make, vehicle.Model, disp || cyl].filter(Boolean).join(" ");
+            setActivePill("ok", pillSummary || `DECODED // ${vin}`);
+            saveRecentVin(vin, [vehicle.ModelYear, vehicle.Make, vehicle.Model].filter(Boolean).join(" "));
+
+            if (nhtsaRawArea) {
+                const lines = [];
+                for (const [k, v] of Object.entries(vehicle)) {
+                    if (v !== "" && v !== null && v !== undefined) {
+                        lines.push(`${k}: ${v}`);
+                    }
+                }
+                nhtsaRawArea.value = lines.join("\n");
+            }
+
+            applyMakeSelection(currentNHTSAMake || "ALL");
+            reportClientMetric("vin_decode", "nhtsa_vpic", pillSummary || vin, vin);
+            appendLog("ok", `NHTSA decoded: ${pillSummary || vin}`);
+        } catch (err) {
+            currentNHTSAMake = "";
+            lastSuccessfulOutputText = "";
+            if (nhtsaRawArea) nhtsaRawArea.value = `Could not retrieve NHTSA data for VIN: ${vin}.\n${err.message}`;
+            showSummary(`Couldn't reach NHTSA for ${vin}. Check the VIN or your connection.`);
+            setActivePill("err", `NHTSA ERROR // ${vin}`);
+            reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA error", vin);
+            appendLog("err", `NHTSA failed for ${vin}: ${err.message}`);
+        }
+    }
+
+    function handleVinInput() {
+        const vinValue = (vinInput?.value || "").trim().toUpperCase();
+
+        if (vinValue.length === 0) {
+            lastVinFetched = "";
+            currentNHTSAMake = "";
+            lastSuccessfulOutputText = "";
+            resetVehicleState();
+            if (nhtsaRawArea) {
+                nhtsaRawArea.value = "";
+                nhtsaRawArea.classList.add("is-hidden");
+            }
+            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Show Full Fields";
+            showSummary("", false);
+            setActivePill("ok", "STANDBY // ENTER 17-CHAR VIN");
+            if (makeSelect) makeSelect.value = "ALL";
+            renderModuleMatrix();
+            return;
+        }
+
+        if (vinValue.length < 3) {
+            lastVinFetched = "";
+            currentNHTSAMake = "";
+            lastSuccessfulOutputText = "";
+            resetVehicleState();
+            if (nhtsaRawArea) {
+                nhtsaRawArea.value = "";
+                nhtsaRawArea.classList.add("is-hidden");
+            }
+            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Show Full Fields";
+            showSummary("", false);
+            setActivePill("warn", `TYPING VIN (${vinValue.length}/17)`);
+            if (makeSelect) makeSelect.value = "ALL";
+            renderModuleMatrix();
+            updateSearchLinks();
+            return;
+        }
+
+        if (vinValue.length < 17) {
+            lastVinFetched = "";
+        }
+
+        // >= 3 characters: auto-detect make from WMI immediately
+        const detectedMake = getMakeFromVin(vinValue);
+        if (detectedMake) {
+            applyMakeSelection(detectedMake);
+            if (vinValue.length < 17) {
+                setActivePill("ok", `WMI DETECTED // ${detectedMake}`);
+            }
+        } else if (vinValue.length < 17) {
+            if (makeSelect) makeSelect.value = "ALL";
+            renderModuleMatrix();
+            setActivePill("warn", `CHECKING WMI (${vinValue.substring(0, 3)}...)`);
+        }
+
+        updateSearchLinks();
+
+        if (vinValue.length === 17) {
+            runNhtsaDecode(vinValue);
+        }
+    }
+
+    vinInput?.addEventListener("input", handleVinInput);
+    vinInput?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            const v = vinInput.value.trim().toUpperCase();
+            vinInput.value = v;
+            if (v.length === 17) {
+                runNhtsaDecode(v);
+            } else {
+                appendLog("warn", "Please enter a complete 17-character VIN.");
+            }
+        }
+    });
+
+    btnDecodeVin?.addEventListener("click", () => {
+        const v = (vinInput?.value || "").trim().toUpperCase();
+        if (vinInput) vinInput.value = v;
+        if (v.length === 17) {
+            runNhtsaDecode(v);
+        } else {
+            appendLog("warn", "Please enter a complete 17-character VIN.");
+        }
+    });
+
+    makeSelect?.addEventListener("change", () => {
+        renderModuleMatrix();
+        appendLog("info", `Selected make view -> ${makeSelect.value}`);
+    });
+
+    document.querySelectorAll("[data-mfilter]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            document.querySelectorAll("[data-mfilter]").forEach((c) => c.classList.remove("is-active"));
+            chip.classList.add("is-active");
+            currentFilter = chip.getAttribute("data-mfilter");
+            renderModuleMatrix();
+        });
+    });
+
+    document.getElementById("btnToggleFilters")?.addEventListener("click", () => {
+        document.getElementById("searchFieldsBody")?.classList.toggle("is-hidden");
+    });
+
+    btnToggleRawNhtsa?.addEventListener("click", () => {
+        if (!nhtsaRawArea) return;
+        const hidden = nhtsaRawArea.classList.toggle("is-hidden");
+        btnToggleRawNhtsa.textContent = hidden ? "Show Full Fields" : "Hide Full Fields";
+    });
+
+    document.getElementById("btnToggleManuals")?.addEventListener("click", (e) => {
+        const el = document.getElementById("manualsGrid");
+        if (!el) return;
+        const hidden = el.style.display === "none";
+        el.style.display = hidden ? "" : "none";
+        e.target.textContent = hidden ? "Hide Manuals" : "Show Manuals";
+    });
+
+    document.getElementById("btnLaunchCarmax")?.addEventListener("click", () => {
+        syncStateFromInputs();
+        reportClientMetric("search_site", "carmax", "CarMax Inventory (Button)");
+        window.open(buildSearchUrl("carmax"), "_blank", "noopener");
+        appendLog("ok", "Opened prefilled CarMax inventory search.");
+    });
+
+    async function handleServiceClick(service) {
+        if (service === "nhtsa_safety") {
+            await handleNhtsaSafetyClick();
+            return;
+        }
+        const vin = getVinOrNotify();
+        if (!vin) return;
+
+        if (service === "hyundai") {
+            if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
+            const decodedModel = fModel?.value.trim();
+            const model = decodedModel || prompt("Enter the Hyundai or Genesis model (e.g., Elantra, Tucson, GV70):", "Venue");
+            if (!model) return;
+            window.open(getServiceUrl("hyundai", vin, { model }), "_blank", "noopener");
+            appendLog("ok", `Opened Hyundai Monroney lookup (${model}).`);
+            return;
+        }
+
+        if (service === "invoice") {
+            if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
+            window.open(getServiceUrl("invoice", vin), "_blank", "noopener");
+            appendLog("ok", `Opened Invoice Guide PDF for ${vin}.`);
+            return;
+        }
+
+        if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
+
+        const serviceLabel = formatServiceName(service);
+        const loading = document.createElement("div");
+        loading.className = "text-muted-hud";
+        loading.textContent = "Checking factory records (usually takes 1–3 seconds)...";
+        openServiceModal(`Looking up ${serviceLabel} Details...`, loading);
+
+        try {
+            const data = await fetchApiJson(`/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}`);
+            if (data && data.trim) {
+                const modelForTrim = data.model || (data.vehicle ? data.vehicle.replace(/^\d{4}\s+/, "") : vehicleState.model);
+                vehicleState.vin = vin;
+                if (!vehicleState.year && data.year) vehicleState.year = String(data.year);
+                if (!vehicleState.year && data.vehicle) {
+                    const ym = data.vehicle.match(/^(\d{4})\s+(.+)$/);
+                    if (ym) {
+                        vehicleState.year = ym[1];
+                        if (!vehicleState.model) vehicleState.model = ym[2];
+                    }
+                }
+                if (!vehicleState.make) {
+                    vehicleState.make = data.make || (service === "subaru" ? "SUBARU" : service === "acura" ? "ACURA" : "HONDA");
+                }
+                if (!vehicleState.model && data.model) vehicleState.model = data.model;
+                vehicleState.rawTrim = data.trim;
+                vehicleState.trim = extractDefinitiveTrim(data.trim, modelForTrim);
+                vehicleState.trimDefinitive = true;
+                syncInputsFromState();
+                setActivePill("ok", `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim());
+            }
+            renderServiceResult(service, data);
+            appendLog("ok", `${serviceLabel} lookup succeeded for ${vin}.`);
+        } catch (err) {
+            serviceModalTitle.textContent = `${serviceLabel} Lookup Unavailable`;
+            serviceModalBody.textContent = err.message;
+            appendLog("err", `${serviceLabel} lookup failed: ${err.message}`);
+        }
+    }
+
+    function handleActionClick(actionId, requireVin = true) {
+        if (!ensureUnlockedOrPrompt(() => handleActionClick(actionId, requireVin))) return;
+        let vin = "";
+        if (requireVin) {
+            vin = getVinOrNotify();
+            if (!vin) return;
+        } else {
+            const candidate = (vinInput?.value || "").trim().toUpperCase();
+            if (candidate.length === 17) vin = candidate;
+        }
+
+        syncStateFromInputs();
+        const params = {
+            vin,
+            year: vehicleState.year,
+            make: vehicleState.make || currentNHTSAMake || "",
+            model: vehicleState.model,
+            trim: vehicleState.trim,
+        };
+
+        if (actionId === "mini_order_guide") {
+            const myear = document.getElementById("myear")?.value.trim() || params.year;
+            const mmodel = document.getElementById("mmodel")?.value.trim() || params.model;
+            if (!myear || !mmodel) {
+                alert("Enter both Year and Model to search MINI order & pricing guides.");
+                return;
+            }
+            params.year = myear;
+            params.model = mmodel;
+        } else if (actionId === "tesla_packages") {
+            params.year = params.year || prompt("Enter Tesla model year (e.g., 2023):") || "";
+            params.model = params.model || prompt("Enter Tesla model (e.g., 3, Y, S, X, Cybertruck):") || "";
+            if (!params.year || !params.model) {
+                alert("Year and Model are required for Tesla trim search.");
+                return;
+            }
+        } else if (actionId === "tesla_manual") {
+            params.model = params.model || prompt("Enter Tesla model (e.g., 3, Y, S, X, Cybertruck):") || "";
+            if (!params.model) {
+                alert("Tesla model is required for the owner's manual.");
+                return;
+            }
+        } else if (actionId === "hitcher") {
+            if (!params.year || !params.make || !params.model) {
+                alert("Year, Make, and Model are needed for eTrailer hitch lookup. Enter a VIN or fill them in under Vehicle Search above.");
+                return;
+            }
+        } else if (
+            ["chrysler_sticker", "chrysler_build_sheet", "jeep_build_sheet", "dodge_build_sheet"].includes(actionId)
+        ) {
+            params.server = fcaServerSelect?.value || "auto";
+        }
+
+        window.open(getActionUrl(actionId, params), "_blank", "noopener");
+        appendLog("ok", `Launched action -> ${actionId}${params.server ? ` (${params.server})` : ""}`);
+    }
+
+    // Delegated clicks for previous VIN recall, services, actions, search sites, and VIN copy
+    document.addEventListener("click", (e) => {
+        const recallTarget = e.target.closest("[data-recall-vin]");
+        if (recallTarget) {
+            e.preventDefault();
+            const targetVin = recallTarget.getAttribute("data-recall-vin");
+            if (targetVin) recallVin(targetVin);
+            return;
+        }
+        const copyTarget = e.target.closest("[data-copy-vin='true']");
+        const serviceTarget = e.target.closest("[data-service]");
+        if (serviceTarget) {
+            e.preventDefault();
+            handleServiceClick(serviceTarget.getAttribute("data-service"));
+            return;
+        }
+        const actionTarget = e.target.closest("[data-action]");
+        if (actionTarget) {
+            e.preventDefault();
+            if (copyTarget) copyActiveVinNotice();
+            const requireVin = actionTarget.getAttribute("data-no-vin") !== "true";
+            handleActionClick(actionTarget.getAttribute("data-action"), requireVin);
+            return;
+        }
+        const siteTarget = e.target.closest("[data-search-site]");
+        if (siteTarget) {
+            e.preventDefault();
+            syncStateFromInputs();
+            const site = siteTarget.getAttribute("data-search-site");
+            const siteLabel =
+                siteTarget.closest("tr")?.querySelector(".hud-cell-title")?.textContent?.trim() ||
+                siteTarget.querySelector("span")?.textContent?.trim() ||
+                site;
+            reportClientMetric("search_site", site, siteLabel);
+            window.open(buildSearchUrl(site), "_blank", "noopener");
+            appendLog("ok", `Opened 1-click search -> ${site}`);
+            return;
+        }
+        const extLink = e.target.closest("a[href^='http']");
+        if (extLink) {
+            if (copyTarget) copyActiveVinNotice();
+            const linkLabel =
+                extLink.closest("tr")?.querySelector(".hud-cell-title")?.textContent?.trim() ||
+                extLink.querySelector("span")?.textContent?.trim() ||
+                extLink.textContent?.trim() ||
+                extLink.href;
+            let hostTarget = extLink.href;
+            try {
+                const u = new URL(extLink.href);
+                hostTarget = `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`.slice(0, 128);
+            } catch {
+                // Use raw href if URL parsing fails
+            }
+            reportClientMetric("external_link", hostTarget, linkLabel);
+            return;
+        }
+        if (copyTarget) {
+            copyActiveVinNotice();
+        }
+    });
+
+    // Modals close handlers
+    document.getElementById("btnCloseServiceModal")?.addEventListener("click", () => {
+        serviceModal?.classList.remove("is-open");
+    });
+    serviceModal?.addEventListener("click", (e) => {
+        if (e.target === serviceModal) serviceModal.classList.remove("is-open");
+    });
+
+    document.getElementById("btnOpenChangelog")?.addEventListener("click", async () => {
+        changelogModal?.classList.add("is-open");
+        if (!changelogBody) return;
+        changelogBody.replaceChildren();
+        const loading = document.createElement("div");
+        loading.className = "text-muted-hud";
+        loading.textContent = "Loading updates...";
+        changelogBody.appendChild(loading);
+        try {
+            const resp = await fetch("./updates.json");
+            if (!resp.ok) throw new Error("Failed to load updates.json");
+            const items = await resp.json();
+            changelogBody.replaceChildren();
+            items.forEach((item) => {
+                const row = document.createElement("div");
+                row.className = "hud-changelog-item";
+                const d = document.createElement("span");
+                d.className = "hud-changelog-date";
+                d.textContent = `[${item.date}]`;
+                const n = document.createElement("span");
+                n.textContent = item.note;
+                row.append(d, n);
+                changelogBody.appendChild(row);
+            });
+            appendLog("info", "Loaded changelog from ./updates.json.");
+        } catch (err) {
+            changelogBody.textContent = `Could not load updates.json (${err.message}).`;
+        }
+    });
+    document.getElementById("btnCloseChangelog")?.addEventListener("click", () => {
+        changelogModal?.classList.remove("is-open");
+    });
+    changelogModal?.addEventListener("click", (e) => {
+        if (e.target === changelogModal) changelogModal.classList.remove("is-open");
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            serviceModal?.classList.remove("is-open");
+            changelogModal?.classList.remove("is-open");
+            pendingAuthRetry = null;
+            authModal?.classList.remove("is-open");
+        }
+    });
+
+    // Collapsible Execution Bar
+    btnToggleExec?.addEventListener("click", () => {
+        const collapsed = execBar.classList.toggle("is-collapsed");
+        btnToggleExec.setAttribute("aria-expanded", String(!collapsed));
+        btnToggleExec.innerHTML = collapsed ? "Expand &#9650;" : "Collapse &#9660;";
+    });
+    document.getElementById("btnClearLog")?.addEventListener("click", () => {
+        if (execLogBody) execLogBody.replaceChildren();
+        if (execLastMsg) execLastMsg.textContent = "Execution log cleared.";
+    });
+
+    // 6:30 Timer synced to Tab Title + Background-Safe Worker + Mild Timeout Chime
+    const originalTitle = document.title;
+    const SOUND_PREF_KEY = "linksai_timer_sound";
+    const timerBox = document.getElementById("hudTimerBox");
+    const timerValue = document.getElementById("hudTimerValue");
+    const btnTimerToggle = document.getElementById("btnTimerToggle");
+    const btnTimerReset = document.getElementById("btnTimerReset");
+    const btnTimerSound = document.getElementById("btnTimerSound");
+    const btnTimerSub10 = document.getElementById("btnTimerSub10");
+    const btnTimerAdd10 = document.getElementById("btnTimerAdd10");
+    const btnInstallApp = document.getElementById("btnInstallApp");
+    const timerChime = createTimerChime();
+    let timerRunning = false;
+    let endTime = null;
+    let remainingMs = DURATION_MS;
+    let expiredAlerted = false;
+    let lastRenderKey = "";
+    let soundEnabled = (() => {
+        try {
+            return localStorage.getItem(SOUND_PREF_KEY) !== "off";
+        } catch {
+            return true;
+        }
+    })();
+
+    function syncSoundButton() {
+        if (!btnTimerSound) return;
+        btnTimerSound.classList.toggle("is-muted", !soundEnabled);
+        btnTimerSound.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+        btnTimerSound.title = soundEnabled
+            ? "Timeout chime ON — click to mute"
+            : "Timeout chime muted — click to enable & test";
+        btnTimerSound.innerHTML = soundEnabled
+            ? `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`
+            : `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
+    }
+
+    function renderTimer(ms) {
+        const expired = timerRunning ? ms <= 0 : ms < 0;
+        const totalSecs = ms > 0 ? Math.ceil(ms / 1000) : Math.floor(Math.abs(ms) / 1000);
+        const mins = Math.floor(totalSecs / 60);
+        const secs = totalSecs % 60;
+        const tabStr = `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+        const hudStr = `${mins < 10 ? "0" : ""}${mins}:${secs < 10 ? "0" : ""}${secs}`;
+        const renderKey = `${timerRunning ? "1" : "0"}:${expired ? "1" : "0"}:${hudStr}`;
+        if (renderKey === lastRenderKey) return;
+        lastRenderKey = renderKey;
+
+        if (timerValue) timerValue.textContent = expired ? `+${hudStr}` : hudStr;
+        timerBox?.classList.toggle("is-expired", expired);
+        if (!timerRunning) {
+            document.title = originalTitle;
+        } else if (expired) {
+            document.title = `🔔 (+${tabStr}) ${originalTitle}`;
+        } else {
+            document.title = `(${tabStr}) ${originalTitle}`;
+        }
+    }
+
+    function tickTimer() {
+        if (!timerRunning || endTime === null) return;
+        remainingMs = endTime - Date.now();
+        renderTimer(remainingMs);
+        if (remainingMs <= 0 && !expiredAlerted) {
+            expiredAlerted = true;
+            if (soundEnabled) timerChime.play();
+            appendLog("warn", "6:30 timer reached 00:00 — counting overtime on tab.");
+        }
+    }
+
+    const bgTicker = createBackgroundTicker(tickTimer, 250);
+
+    function startTimer(source) {
+        timerChime.unlock();
+        expiredAlerted = false;
+        if (remainingMs <= 0) remainingMs = DURATION_MS;
+        endTime = Date.now() + remainingMs;
+        timerRunning = true;
+        lastRenderKey = "";
+        timerBox?.classList.add("is-running");
+        if (btnTimerToggle) btnTimerToggle.textContent = "Pause";
+        bgTicker.start();
+        renderTimer(remainingMs);
+        appendLog("ok", `6:30 timer active on HUD + tab (${source}).`);
+    }
+
+    btnTimerSound?.addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        try {
+            localStorage.setItem(SOUND_PREF_KEY, soundEnabled ? "on" : "off");
+        } catch {
+            // Ignore private-mode storage restrictions
+        }
+        syncSoundButton();
+        if (soundEnabled) {
+            timerChime.unlock();
+            timerChime.play();
+            appendLog("info", "Timer timeout chime enabled.");
+        } else {
+            appendLog("info", "Timer timeout chime muted.");
+        }
+    });
+
+    btnTimerToggle?.addEventListener("click", () => {
+        if (timerRunning) {
+            remainingMs = endTime - Date.now();
+            bgTicker.stop();
+            timerRunning = false;
+            lastRenderKey = "";
+            timerBox?.classList.remove("is-running");
+            btnTimerToggle.textContent = "Resume";
+            document.title = originalTitle;
+            appendLog("warn", `Timer paused at ${timerValue?.textContent || ""}.`);
+            return;
+        }
+        startTimer("overlay button");
+    });
+
+    btnTimerReset?.addEventListener("click", () => {
+        bgTicker.stop();
+        timerRunning = false;
+        remainingMs = DURATION_MS;
+        expiredAlerted = false;
+        lastRenderKey = "";
+        timerBox?.classList.remove("is-running", "is-expired");
+        if (btnTimerToggle) btnTimerToggle.textContent = "Start";
+        document.title = originalTitle;
+        renderTimer(DURATION_MS);
+        appendLog("info", "Timer reset to 06:30.");
+    });
+
+    function adjustTimerSeconds(deltaSecs) {
+        const deltaMs = deltaSecs * 1000;
+        if (timerRunning && endTime !== null) {
+            endTime += deltaMs;
+            remainingMs = endTime - Date.now();
+            if (remainingMs > 0) expiredAlerted = false;
+            lastRenderKey = "";
+            tickTimer();
+        } else {
+            remainingMs = Math.max(0, remainingMs + deltaMs);
+            if (remainingMs > 0) expiredAlerted = false;
+            lastRenderKey = "";
+            renderTimer(remainingMs);
+        }
+        const sign = deltaSecs > 0 ? `+${deltaSecs}s` : `${deltaSecs}s`;
+        appendLog("info", `Timer adjusted ${sign} -> ${timerValue?.textContent || ""}.`);
+    }
+
+    btnTimerSub10?.addEventListener("click", () => adjustTimerSeconds(-10));
+    btnTimerAdd10?.addEventListener("click", () => adjustTimerSeconds(10));
+
+    document.addEventListener("click", (e) => {
+        if (
+            !e.target.closest(
+                "a, button, input, select, label, textarea, .hud-sidebar, .hud-panel, .hud-banner-overlay, .hud-command-bar, .hud-exec-bar, .hud-modal-backdrop"
+            )
+        ) {
+            remainingMs = DURATION_MS;
+            startTimer("background click");
+        }
+    });
+
+    syncSoundButton();
+
+    // Camera VIN Barcode + OCR Scanner
+    initVinScanner({
+        onVinDetected: (scannedVin, sourceLabel) => {
+            if (!vinInput) return;
+            vinInput.value = scannedVin;
+            if (soundEnabled) {
+                timerChime.unlock();
+                timerChime.play();
+            }
+            handleVinInput();
+            appendLog("ok", `Scanned VIN via ${sourceLabel} -> ${scannedVin}`);
+        },
+        onLog: appendLog,
+    });
+
+    // Team Access Passcode Gate (rate-limit + anti-scraper protection)
+    const btnAuthLock = document.getElementById("btnAuthLock");
+    const authModal = document.getElementById("authModal");
+    const authForm = document.getElementById("authForm");
+    const authPasscodeInput = document.getElementById("authPasscodeInput");
+    const authStatusMsg = document.getElementById("authStatusMsg");
+    let authRequired = false;
+    let isAuthenticated = true;
+    let pendingAuthRetry = null;
+
+    function syncAuthUi() {
+        if (!btnAuthLock) return;
+        if (!authRequired) {
+            btnAuthLock.classList.add("is-hidden");
+            return;
+        }
+        btnAuthLock.classList.remove("is-hidden");
+        btnAuthLock.classList.toggle("hud-btn-primary", !isAuthenticated);
+        btnAuthLock.textContent = isAuthenticated ? "Unlocked" : "Unlock";
+        btnAuthLock.title = isAuthenticated
+            ? "Session unlocked — click to lock or switch passcode"
+            : "Access passcode required — click to unlock";
+    }
+
+    function openAuthModal(message = "", isError = false) {
+        if (!authModal) return;
+        if (authStatusMsg) {
+            authStatusMsg.textContent = message;
+            authStatusMsg.classList.toggle("is-hidden", !message);
+            authStatusMsg.classList.toggle("is-err", isError);
+        }
+        authModal.classList.add("is-open");
+        if (authPasscodeInput) {
+            authPasscodeInput.value = "";
+            setTimeout(() => authPasscodeInput.focus(), 50);
+        }
+    }
+
+    function ensureUnlockedOrPrompt(retryFn) {
+        if (!authRequired || isAuthenticated) return true;
+        pendingAuthRetry = retryFn || null;
+        openAuthModal("Enter the team access passcode to unlock this lookup.");
+        return false;
+    }
+
+    async function refreshAuthStatus() {
+        try {
+            const h = await fetchApiJson("/health", 6000, { skipAuthClear: true });
+            authRequired = Boolean(h?.auth_required);
+            if (!authRequired) {
+                isAuthenticated = true;
+                syncAuthUi();
+                return;
+            }
+            if (!getAuthToken()) {
+                isAuthenticated = false;
+                syncAuthUi();
+                return;
+            }
+            const st = await fetchApiJson("/api/v1/auth/status", 6000, { skipAuthClear: true });
+            isAuthenticated = Boolean(st?.authenticated);
+            if (!isAuthenticated) clearAuthToken();
+            syncAuthUi();
+        } catch {
+            // Keep UI responsive offline
+        }
+    }
+
+    btnAuthLock?.addEventListener("click", () => {
+        if (isAuthenticated && authRequired) {
+            clearAuthToken();
+            isAuthenticated = false;
+            syncAuthUi();
+            appendLog("info", "Session locked.");
+        } else {
+            openAuthModal("");
+        }
+    });
+
+    document.getElementById("btnCloseAuthModal")?.addEventListener("click", () => {
+        pendingAuthRetry = null;
+        authModal?.classList.remove("is-open");
+    });
+    authModal?.addEventListener("click", (e) => {
+        if (e.target === authModal) {
+            pendingAuthRetry = null;
+            authModal.classList.remove("is-open");
+        }
+    });
+
+    authForm?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const code = (authPasscodeInput?.value || "").trim();
+        if (!code) return;
+        const submitBtn = document.getElementById("btnSubmitAuth");
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            await loginWithPasscode(code);
+            isAuthenticated = true;
+            syncAuthUi();
+            authModal?.classList.remove("is-open");
+            appendLog("ok", "Access passcode verified — session unlocked for 30 days.");
+            const retry = pendingAuthRetry;
+            pendingAuthRetry = null;
+            if (retry) retry();
+        } catch (err) {
+            if (authStatusMsg) {
+                authStatusMsg.textContent = err.message || "Invalid access passcode.";
+                authStatusMsg.classList.remove("is-hidden");
+                authStatusMsg.classList.add("is-err");
+            }
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    });
+
+    window.addEventListener("linksai:auth-required", (e) => {
+        authRequired = true;
+        isAuthenticated = false;
+        syncAuthUi();
+        openAuthModal(e.detail || "Session expired — enter passcode to continue.", true);
+    });
+
+    refreshAuthStatus();
+
+    // Mobile PWA Installability (Service Worker + Android Prompt + iOS Guidance)
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+    }
+
+    const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    let deferredInstallPrompt = null;
+
+    if (!isStandalone && isIos && btnInstallApp) {
+        btnInstallApp.classList.remove("is-hidden");
+        btnInstallApp.title = "Add VIN Links to iPhone / iPad Home Screen";
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (!isStandalone && btnInstallApp) {
+            btnInstallApp.classList.remove("is-hidden");
+            btnInstallApp.title = "Install VIN Links App";
+        }
+    });
+
+    window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        btnInstallApp?.classList.add("is-hidden");
+        appendLog("ok", "VIN Links installed as an app.");
+    });
+
+    btnInstallApp?.addEventListener("click", async () => {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            if (choice?.outcome === "accepted") {
+                btnInstallApp.classList.add("is-hidden");
+            }
+            return;
+        }
+        if (isIos) {
+            const guide = document.createElement("div");
+            guide.className = "hud-spec-list";
+            guide.innerHTML =
+                `<div class="hud-spec-row"><span class="hud-spec-key">Step 1</span><span class="hud-spec-val">Tap Safari's Share icon (square with up arrow).</span></div>` +
+                `<div class="hud-spec-row"><span class="hud-spec-key">Step 2</span><span class="hud-spec-val">Scroll and tap "Add to Home Screen".</span></div>` +
+                `<div class="hud-spec-row"><span class="hud-spec-key">Tip</span><span class="hud-spec-val">Once installed, Scan VIN opens the rear camera full-screen.</span></div>`;
+            openServiceModal("Install on iPhone / iPad", guide);
+        }
+    });
+});

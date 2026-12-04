@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#090E17">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VIN Links">
+  <title>VIN Links v:ai2.0</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/theme.css">
+</head>
+<body class="has-exec-bar">
+
+  <!-- Dynamic Cyan Particle Canvas (reuses particles.js engine) -->
+  <div id="particles-js" aria-hidden="true"></div>
+
+  <!-- 1. Ultra-Slim Header Banner (~92px) + Right Telemetry Dock -->
+  <header class="hud-header-shell">
+    <div class="hud-banner" role="banner" aria-label="VIN Links v:ai2.0 Header">
+      <div class="hud-banner-overlay" aria-label="Live Telemetry & Timer">
+        <span class="hud-system-pill">
+          <span class="hud-pulse-dot" id="apiStatusDot"></span>
+          ONLINE
+        </span>
+
+        <!-- HUD Timer synced to Tab Title + Click-Anywhere Background Start -->
+        <div class="hud-timer-module" id="hudTimerBox" title="Also starts by clicking any background space">
+          <div class="hud-timer-meta">
+            <span class="hud-timer-label">Timer (BG / Tab)</span>
+            <div class="hud-timer-readout-row">
+              <button type="button" class="hud-btn hud-btn-xs hud-btn-step" id="btnTimerSub10" title="Subtract 10 seconds" aria-label="Subtract 10 seconds">&minus;</button>
+              <span class="hud-timer-readout" id="hudTimerValue">06:30</span>
+              <button type="button" class="hud-btn hud-btn-xs hud-btn-step" id="btnTimerAdd10" title="Add 10 seconds" aria-label="Add 10 seconds">+</button>
+            </div>
+          </div>
+          <div class="hud-timer-actions">
+            <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnTimerToggle">Start</button>
+            <button type="button" class="hud-btn hud-btn-xs" id="btnTimerReset">Reset</button>
+            <button type="button" class="hud-btn hud-btn-xs hud-btn-sound" id="btnTimerSound" aria-label="Toggle notification chime" aria-pressed="true" title="Timeout chime ON — click to mute">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnAuthLock" title="Session access lock">Unlock</button>
+        <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnInstallApp" title="Install VIN Links App on Phone">Install</button>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnOpenChangelog" title="View Latest Updates & Changelog">i &bull; Changelog</button>
+      </div>
+    </div>
+
+    <!-- Command Search Bar -->
+    <div class="hud-command-bar">
+      <select class="hud-select" id="makeSelect" aria-label="Select Make">
+        <option value="ALL" selected>ALL BRANDS (UNIVERSAL TOOLS)</option>
+        <option value="AUDI">AUDI / VOLKSWAGEN / BENTLEY</option>
+        <option value="BMW">BMW / MINI</option>
+        <option value="CHRYSLER">CHRYSLER / JEEP / DODGE / RAM / FIAT</option>
+        <option value="FORD">FORD / LINCOLN / MERCURY</option>
+        <option value="GM">GM (CHEVY / GMC / CADILLAC / BUICK)</option>
+        <option value="HONDA">HONDA / ACURA</option>
+        <option value="HYUNDAI">HYUNDAI / GENESIS</option>
+        <option value="KIA">KIA</option>
+        <option value="LEXUS">LEXUS</option>
+        <option value="LAND ROVER">LAND ROVER / JAGUAR</option>
+        <option value="MASERATI">MASERATI</option>
+        <option value="MAZDA">MAZDA</option>
+        <option value="MERCEDES-BENZ">MERCEDES-BENZ</option>
+        <option value="MITSUBISHI">MITSUBISHI</option>
+        <option value="NISSAN">NISSAN / INFINITI</option>
+        <option value="PORSCHE">PORSCHE</option>
+        <option value="SUBARU">SUBARU</option>
+        <option value="TESLA">TESLA</option>
+        <option value="TOYOTA">TOYOTA</option>
+        <option value="VOLVO">VOLVO</option>
+      </select>
+
+      <div class="hud-input-group">
+        <input
+          type="text"
+          id="vinInput"
+          class="hud-input hud-input-vin"
+          maxlength="17"
+          placeholder="Enter 17-character VIN (make unlocks after 3 chars)..."
+          aria-label="VIN Search Input"
+        >
+        <button type="button" class="hud-btn" id="btnScanVin" title="Scan VIN barcode or read VIN text with camera" aria-label="Scan VIN with camera">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="8" x2="7" y2="16"></line><line x1="11" y1="8" x2="11" y2="16"></line><line x1="14" y1="8" x2="14" y2="16"></line><line x1="17" y1="8" x2="17" y2="16"></line></svg>
+          Scan VIN
+        </button>
+        <button type="button" class="hud-btn hud-btn-primary" id="btnDecodeVin">Decode VIN</button>
+      </div>
+
+      <div class="hud-active-vehicle" id="activeVehiclePill">
+        <span class="hud-pulse-dot"></span>
+        <span>STANDBY // ENTER 17-CHAR VIN</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Full 3-Column Modular Workspace -->
+  <main class="hud-workspace">
+
+    <!-- LEFT SIDEBAR COLUMN -->
+    <aside class="hud-sidebar-col" id="leftSidebarContainer" aria-label="Inventory, Specialty, Mechanical & Towing"></aside>
+
+    <!-- CENTER MAIN WORKSPACE -->
+    <section class="hud-main">
+
+      <!-- NHTSA VIN Decode Output & Raw Fields -->
+      <div class="hud-panel">
+        <div class="hud-panel-header">
+          <h2 class="hud-panel-title">NHTSA Vehicle Data</h2>
+          <button type="button" class="hud-btn hud-btn-xs" id="btnToggleRawNhtsa">Show Full Fields</button>
+        </div>
+        <div class="hud-nhtsa-summary is-hidden" id="nhtsaSummaryBox"></div>
+        <textarea
+          id="txt_results"
+          class="hud-textarea is-hidden"
+          placeholder="Full NHTSA VIN decode details will appear here once a 17-character VIN is entered."
+          readonly
+        ></textarea>
+      </div>
+
+      <!-- Vehicle Search / CarMax Prefill Filters (Collapsible) -->
+      <div class="hud-panel">
+        <div class="hud-panel-header">
+          <h2 class="hud-panel-title">Vehicle Search &amp; CarMax Filters</h2>
+          <button type="button" class="hud-btn hud-btn-xs" id="btnToggleFilters">Toggle Filters</button>
+        </div>
+        <div class="hud-collapse-body is-hidden" id="searchFieldsBody">
+          <input type="text" class="hud-input" id="fYear" placeholder="Year (e.g., 2022)" aria-label="Year">
+          <input type="text" class="hud-input" id="fMake" placeholder="Make (e.g., Honda)" aria-label="Make">
+          <input type="text" class="hud-input" id="fModel" placeholder="Model (e.g., CR-V)" aria-label="Model">
+          <input type="text" class="hud-input" id="fTrim" placeholder="Trim (e.g., EX-L)" aria-label="Trim">
+          <input type="text" class="hud-input" id="fCyl" placeholder="Cyl (e.g., 4)" aria-label="Cylinders">
+          <button type="button" class="hud-btn hud-btn-primary" id="btnLaunchCarmax">Search CarMax</button>
+
+          <div class="hud-options-wrap">
+            <label><input type="checkbox" value="navigation-system" name="options"> Navigation</label>
+            <label><input type="checkbox" value="no-navigation-system" name="options"> No Nav</label>
+            <label><input type="checkbox" value="dvd-video-system" name="options"> DVD</label>
+            <label><input type="checkbox" value="no-dvd-video-system" name="options"> No DVD</label>
+            <label><input type="checkbox" value="blu-ray-video-system" name="options"> Blu-Ray</label>
+            <label><input type="checkbox" value="premium-sound" name="options"> Premium Sound</label>
+            <label><input type="checkbox" value="sunroof(s)" name="options"> Sunroof</label>
+            <label><input type="checkbox" value="no-sunroof(s)" name="options"> No Sunroof</label>
+            <label><input type="checkbox" value="panoramic-sunroof" name="options"> Pano Sunroof</label>
+            <label><input type="checkbox" value="no-panoramic-sunroof" name="options"> No Pano</label>
+            <label><input type="checkbox" value="skylight(s)" name="options"> Skylight</label>
+            <label><input type="checkbox" value="alloy-wheels" name="options"> Alloy Wheels</label>
+            <label><input type="checkbox" value="no-alloy-wheels" name="options"> Steel Wheels</label>
+            <label><input type="checkbox" value="20-inch-plus-wheels" name="options"> 20"+ Wheels</label>
+            <label><input type="checkbox" value="no-20-inch-plus-wheels" name="options"> Under 20"</label>
+            <label><input type="checkbox" value="soft-top" name="options"> Soft Top</label>
+            <label><input type="checkbox" value="hard-top" name="options"> Hard Top</label>
+            <label><input type="checkbox" value="2wd" name="options"> 2WD</label>
+            <label><input type="checkbox" value="4wdawd" name="options"> 4WD/AWD</label>
+            <label><input type="checkbox" value="manual-transmission" name="options"> Manual</label>
+            <label><input type="checkbox" value="automatic-transmission" name="options"> Automatic</label>
+            <label><input type="checkbox" value="diesel-engine" name="options"> Diesel</label>
+            <label><input type="checkbox" value="turbo-charged-engine" name="options"> Turbocharged</label>
+            <label><input type="checkbox" value="3rd-rear-seat" name="options"> 3rd Row</label>
+            <label><input type="checkbox" value="cloth-seats" name="options"> Cloth</label>
+            <label><input type="checkbox" value="leatherette-seats" name="options"> Leatherette</label>
+            <label><input type="checkbox" value="leatherette-&-cloth" name="options"> Leatherette/Cloth</label>
+            <label><input type="checkbox" value="leather-seats" name="options"> Leather</label>
+            <label><input type="checkbox" value="leather-&-suede-seats" name="options"> Leather/Suede</label>
+            <label><input type="checkbox" value="2d-coupe" name="options"> 2D Coupe</label>
+            <label><input type="checkbox" value="2d-convertible" name="options"> 2D Conv</label>
+            <label><input type="checkbox" value="2d-regular-cab" name="options"> 2D Reg Cab</label>
+            <label><input type="checkbox" value="2d-extended-cab" name="options"> 2D Ext Cab</label>
+            <label><input type="checkbox" value="4d-extended-cab" name="options"> 4D Ext Cab</label>
+            <label><input type="checkbox" value="4d-crew-cab" name="options"> 4D Crew Cab</label>
+            <label><input type="checkbox" value="4d-extended-crew-cab" name="options"> 4D Ext Crew</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- High-Density Modular Matrix: Make-Specific + Universal Research Tools -->
+      <div class="hud-panel">
+        <div class="hud-panel-toolbar">
+          <h2 class="hud-panel-title" id="matrixHeading">Make &amp; Universal Modules // ALL BRANDS</h2>
+          <div class="hud-chip-row" id="matrixFilterChips">
+            <button type="button" class="hud-chip is-active" data-mfilter="ALL">Make + Universal</button>
+            <button type="button" class="hud-chip" data-mfilter="MAKE">Brand Only</button>
+            <button type="button" class="hud-chip" data-mfilter="UNIVERSAL">Universal Only</button>
+            <button type="button" class="hud-chip" data-mfilter="POP-UP">Pop-Up Only</button>
+          </div>
+        </div>
+        <div class="hud-table-wrap">
+          <table class="hud-table" id="moduleMatrixTable">
+            <thead>
+              <tr>
+                <th>Module / Source</th>
+                <th>Scope</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="moduleMatrixBody"></tbody>
+          </table>
+        </div>
+        <!-- Inline MINI Order Guides (shown when BMW/MINI active) -->
+        <div class="hud-inline-inputs" id="miniGuideBar" style="display: none;">
+          <span class="hud-panel-title">MINI Order &amp; Pricing Guides:</span>
+          <input type="text" class="hud-input" id="myear" placeholder="Year" size="6">
+          <input type="text" class="hud-input" id="mmodel" placeholder="Model (e.g., Cooper S)" size="16">
+          <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide">Search MINI Guides</button>
+        </div>
+        <!-- Inline Stellantis Server Selector (shown when CHRYSLER/JEEP/DODGE/RAM active) -->
+        <div class="hud-inline-inputs" id="fcaServerBar" style="display: none;">
+          <span class="hud-panel-title">PDF Server:</span>
+          <select class="hud-select hud-select-inline" id="fcaServerSelect" aria-label="Chrysler RAM Jeep Dodge Server">
+            <option value="auto" selected>Auto (Try All Best Match)</option>
+            <option value="jeep">Jeep Server</option>
+            <option value="chrysler">Chrysler Server</option>
+            <option value="dodge">Dodge Server</option>
+            <option value="ram">RAM Server</option>
+            <option value="fiat">Fiat Server</option>
+            <option value="alfa">Alfa Romeo Server (Sticker only)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Vehicle Owner's Manuals (Collapsible Quick Grid) -->
+      <div class="hud-panel">
+        <div class="hud-panel-header">
+          <h2 class="hud-panel-title">Vehicle Owner's Manuals (31 Brands)</h2>
+          <button type="button" class="hud-btn hud-btn-xs" id="btnToggleManuals">Hide Manuals</button>
+        </div>
+        <div class="hud-manuals-grid" id="manualsGrid"></div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT SIDEBAR COLUMN -->
+    <aside class="hud-sidebar-col hud-sidebar-col-right" id="rightSidebarContainer" aria-label="Black Book, Research Tools & Auctions"></aside>
+
+  </main>
+
+  <!-- 3. Collapsible Bottom Execution Bar -->
+  <footer class="hud-exec-bar is-collapsed" id="execBar" aria-label="Execution Console">
+    <div class="hud-exec-header">
+      <div class="hud-exec-summary">
+        <span class="hud-pulse-dot" id="execDot"></span>
+        <span class="font-mono text-muted-hud">EXEC //</span>
+        <span class="hud-exec-last-msg" id="execLastMsg">[READY] VIN Links v:ai2.0 loaded — enter a 17-char VIN or select a brand.</span>
+      </div>
+      <div class="hud-exec-controls">
+        <button type="button" class="hud-btn hud-btn-xs" id="btnClearLog">Clear</button>
+        <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnToggleExec" aria-expanded="false">Expand &#9650;</button>
+      </div>
+    </div>
+
+    <div class="hud-exec-recent is-hidden" id="execRecentRow" aria-label="Previous VINs"></div>
+    <div class="hud-exec-body" id="execLogBody"></div>
+  </footer>
+
+  <!-- 4. Live Service Pop-up Modal (Honda / Acura / Subaru / NHTSA Recalls & Complaints) -->
+  <div class="hud-modal-backdrop" id="serviceModal" role="dialog" aria-modal="true" aria-labelledby="serviceModalTitle">
+    <div class="hud-modal-dialog">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title" id="serviceModalTitle">Vehicle Details</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCloseServiceModal">Close &times;</button>
+      </div>
+      <div class="hud-modal-body" id="serviceModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 5. Latest Updates / Changelog Modal (reads ./updates.json) -->
+  <div class="hud-modal-backdrop" id="changelogModal" role="dialog" aria-modal="true" aria-labelledby="changelogTitle">
+    <div class="hud-modal-dialog">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title" id="changelogTitle">Latest Updates &amp; Changelog</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCloseChangelog">Close &times;</button>
+      </div>
+      <div class="hud-modal-body" id="changelogBody">
+        <div class="text-muted-hud">Loading updates...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Camera VIN Barcode & OCR Scanner Modal -->
+  <div class="hud-modal-backdrop" id="vinScannerModal" role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
+    <div class="hud-modal-dialog">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title" id="scannerTitle">Camera VIN Scanner (Barcode / Text)</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCloseScanner">Close &times;</button>
+      </div>
+      <div class="hud-modal-body">
+        <div class="hud-scanner-stage">
+          <video id="scannerVideo" class="hud-scanner-video" autoplay muted playsinline></video>
+          <div class="hud-scanner-reticle" aria-hidden="true"></div>
+        </div>
+        <div class="hud-scanner-status" id="scannerStatus">Starting camera...</div>
+        <div class="hud-scanner-controls">
+          <button type="button" class="hud-btn hud-btn-primary" id="btnScannerOcr">Read VIN Text</button>
+          <button type="button" class="hud-btn" id="btnScannerPhoto" title="Pick a sticker photo or paste screenshot (Ctrl+V)">Pick Photo</button>
+          <input type="file" id="scannerFileInput" accept="image/*" class="is-hidden">
+          <button type="button" class="hud-chip is-active" id="btnScannerAutoOcr" aria-pressed="true">Auto Text: ON</button>
+          <button type="button" class="hud-btn" id="btnScannerZoom">Zoom: 1x</button>
+          <button type="button" class="hud-btn is-hidden" id="btnScannerTorch" aria-pressed="false">Light</button>
+          <button type="button" class="hud-btn hud-btn-primary is-hidden" id="btnScannerUseVin">Use VIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Team Access Passcode Modal -->
+  <div class="hud-modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="hud-modal-dialog">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title" id="authModalTitle">Team Access Passcode</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCloseAuthModal">Close &times;</button>
+      </div>
+      <form class="hud-modal-body" id="authForm">
+        <div class="text-muted-hud">Enter the access passcode once to unlock server-side stickers, trim lookups, and SiriusXM checks for 30 days on this device.</div>
+        <div class="hud-input-group">
+          <input type="password" id="authPasscodeInput" class="hud-input" placeholder="Enter access passcode..." autocomplete="current-password" required>
+          <button type="submit" class="hud-btn hud-btn-primary" id="btnSubmitAuth">Unlock</button>
+        </div>
+        <div class="hud-scanner-status is-hidden" id="authStatusMsg"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./js/particles.js"></script>
+  <script type="module" src="./js/v2-app.js"></script>
+</body>
+</html>

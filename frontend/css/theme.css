@@ -1,0 +1,1331 @@
+/* ==========================================================================
+   LinksAI v2 — "Midnight Telemetry" Command Center Theme (css/theme.css)
+   All color values live exclusively in :root custom properties.
+   ========================================================================== */
+
+:root {
+  /* Surfaces */
+  --bg-void: #0B1523;        /* Main page background */
+  --bg-surface: #122134;     /* Cards, sidebar, panels */
+  --bg-elevated: #1A2F47;    /* Hover rows, inputs, table headers */
+  --bg-terminal: #070E18;    /* Live execution bar / log output */
+
+  /* Borders & Glows */
+  --border-subtle: #1E3A52;  /* Default 1px panel/table dividers */
+  --border-active: #3CE8FF;  /* Active/focus borders */
+  --glow-cyan: 0 0 12px rgba(60, 232, 255, 0.25);
+
+  /* Accents */
+  --accent-cyan: #3CE8FF;    /* Primary actions, active indicators, highlights */
+  --accent-teal: #2A8C9E;    /* Secondary buttons, muted badges, icons */
+
+  /* Typography */
+  --text-primary: #E6F4F9;   /* Main data & body text (>12:1 contrast on void) */
+  --text-muted: #7FA3B8;     /* Labels, timestamps, secondary metadata */
+
+  /* Status Semantics */
+  --status-ok: #2EE6A6;      /* Online / Active / Success */
+  --status-warn: #FFB020;    /* Queued / Loading / Caution */
+  --status-err: #FF4D6D;     /* Error / Failed / Offline */
+
+  /* Translucent & Structural Helpers (derived strictly from palette above) */
+  --overlay-glass: rgba(7, 14, 24, 0.84);
+  --surface-glass: rgba(18, 33, 52, 0.92);
+  --backdrop-blur: blur(8px);
+  --cyan-tint: rgba(60, 232, 255, 0.12);
+  --teal-tint: rgba(42, 140, 158, 0.2);
+  --ok-tint: rgba(46, 230, 166, 0.14);
+  --warn-tint: rgba(255, 176, 32, 0.14);
+  --err-tint: rgba(255, 77, 109, 0.15);
+
+  /* Font Stacks */
+  --font-sans: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, Monaco, 'Ubuntu Mono', monospace;
+
+  /* Radii & Spacing */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --sidebar-width: 256px;
+  --exec-bar-height: 40px;
+}
+
+/* --- Reset & Dynamic Background Canvas --- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  cursor: default;
+}
+
+body.has-exec-bar {
+  padding-bottom: 92px;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+#particles-js {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  background-color: var(--bg-void);
+  pointer-events: none;
+}
+
+.hud-header-shell,
+.hud-workspace,
+/* --- Collapsible Bottom Execution Bar --- */
+.hud-exec-bar {
+  position: relative;
+  z-index: 1;
+}
+
+a {
+  color: var(--accent-cyan);
+  text-decoration: none;
+  transition: color 0.15s ease, text-shadow 0.15s ease;
+}
+
+a:hover {
+  color: var(--text-primary);
+  text-shadow: var(--glow-cyan);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.text-muted-hud {
+  color: var(--text-muted);
+}
+
+/* --- Scrollbars --- */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-terminal);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-teal);
+}
+
+/* --- Ultra-Slim Header Banner (~92px high) + Right Telemetry Dock --- */
+.hud-header-shell {
+  width: 100%;
+  background-color: var(--bg-terminal);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hud-banner {
+  position: relative;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  height: 92px;
+  background-color: var(--bg-terminal);
+  background-image:
+    linear-gradient(90deg, transparent 620px, var(--bg-terminal) 760px),
+    url('../assets/header-banner.webp');
+  background-size: 100% 100%, auto 100%;
+  background-position: left center, left center;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 16px;
+}
+
+/* Overlaid Live Controls — slim single-row HUD strip in right dark space */
+.hud-banner-overlay {
+  position: relative;
+  z-index: 5;
+  background: var(--overlay-glass);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  box-shadow: var(--glow-cyan);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.hud-system-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--status-ok);
+}
+
+.hud-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--status-ok);
+  box-shadow: 0 0 8px var(--status-ok);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.hud-pulse-dot.warn {
+  background-color: var(--status-warn);
+  box-shadow: 0 0 8px var(--status-warn);
+}
+
+.hud-pulse-dot.err {
+  background-color: var(--status-err);
+  box-shadow: 0 0 8px var(--status-err);
+}
+
+/* Compact HUD Session Timer Widget */
+.hud-timer-module {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+}
+
+.hud-timer-module.is-running {
+  border-color: var(--border-active);
+}
+
+.hud-timer-module.is-expired {
+  border-color: var(--status-err);
+  background-color: var(--err-tint);
+}
+
+.hud-timer-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.hud-timer-readout-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.hud-btn-step {
+  padding: 1px 6px;
+  min-width: 20px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.hud-timer-label {
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.hud-timer-readout {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+}
+
+.hud-timer-module.is-expired .hud-timer-readout {
+  color: var(--status-err);
+}
+
+.hud-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-btn-sound {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  color: var(--accent-cyan);
+  border-color: var(--border-active);
+}
+
+.hud-btn-sound.is-muted {
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+  opacity: 0.75;
+}
+
+/* --- Command / VIN Toolbar --- */
+.hud-command-bar {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: grid;
+  grid-template-columns: 230px minmax(260px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.hud-select,
+.hud-input {
+  width: 100%;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 7px 11px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hud-input-vin {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hud-input::placeholder {
+  color: var(--text-muted);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.hud-select:focus,
+.hud-input:focus {
+  border-color: var(--border-active);
+  box-shadow: var(--glow-cyan);
+}
+
+.hud-input-group {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.hud-active-vehicle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* --- Buttons --- */
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.hud-btn:hover {
+  border-color: var(--border-active);
+  color: var(--accent-cyan);
+}
+
+.hud-btn-primary {
+  background-color: var(--cyan-tint);
+  border-color: var(--border-active);
+  color: var(--accent-cyan);
+  box-shadow: var(--glow-cyan);
+}
+
+.hud-btn-primary:hover {
+  background-color: var(--accent-cyan);
+  color: var(--bg-terminal);
+}
+
+.hud-btn-secondary {
+  background-color: var(--teal-tint);
+  border-color: var(--accent-teal);
+  color: var(--text-primary);
+}
+
+.hud-btn-secondary:hover {
+  border-color: var(--border-active);
+  color: var(--accent-cyan);
+}
+
+.hud-btn-xs {
+  padding: 4px 8px;
+  font-size: 10.5px;
+}
+
+/* --- Main 3-Column Workspace (Left Sidebar + Center Modules + Right Sidebar) --- */
+.hud-workspace {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 16px 20px 30px;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--sidebar-width);
+  gap: 16px;
+  align-items: start;
+}
+
+.hud-sidebar-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* --- Sidebars & Modular Link Lists --- */
+.hud-sidebar {
+  background-color: var(--surface-glass);
+  backdrop-filter: var(--backdrop-blur);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.hud-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hud-panel-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+}
+
+.hud-link-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hud-link-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  border: 1px solid transparent;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.hud-link-list a:hover {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-subtle);
+  color: var(--accent-cyan);
+  text-shadow: none;
+}
+
+.hud-link-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-void);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.hud-link-tag.tag-ready {
+  color: var(--status-ok);
+  border-color: var(--status-ok);
+}
+
+.hud-link-tag.tag-copy {
+  color: var(--status-warn);
+  border-color: var(--status-warn);
+}
+
+.hud-link-tag.tag-popup {
+  color: var(--accent-cyan);
+  border-color: var(--accent-teal);
+}
+
+/* --- Center Main Column --- */
+.hud-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hud-panel {
+  background-color: var(--surface-glass);
+  backdrop-filter: var(--backdrop-blur);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.hud-panel-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hud-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-chip {
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hud-chip:hover {
+  border-color: var(--accent-teal);
+  color: var(--text-primary);
+}
+
+.hud-chip.is-active {
+  border-color: var(--border-active);
+  background-color: var(--cyan-tint);
+  color: var(--accent-cyan);
+}
+
+/* Collapsible Filter Panel Body */
+.hud-collapse-body {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.hud-collapse-body.is-hidden {
+  display: none;
+}
+
+/* --- High-Density Data Table --- */
+.hud-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hud-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.hud-table thead th {
+  background-color: var(--bg-elevated);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.hud-table tbody td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  color: var(--text-primary);
+}
+
+.hud-table tbody tr {
+  transition: background-color 0.12s ease;
+}
+
+.hud-table tbody tr:hover {
+  background-color: var(--bg-elevated);
+}
+
+.hud-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.hud-cell-title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.hud-cell-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* --- Status Badges --- */
+.hud-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.hud-badge-ok {
+  color: var(--status-ok);
+  background-color: var(--ok-tint);
+  border-color: var(--status-ok);
+}
+
+.hud-badge-warn {
+  color: var(--status-warn);
+  background-color: var(--warn-tint);
+  border-color: var(--status-warn);
+}
+
+.hud-badge-err {
+  color: var(--status-err);
+  background-color: var(--err-tint);
+  border-color: var(--status-err);
+}
+
+.hud-badge-info {
+  color: var(--accent-cyan);
+  background-color: var(--cyan-tint);
+  border-color: var(--accent-teal);
+}
+
+.hud-badge-muted {
+  color: var(--text-muted);
+  background-color: var(--bg-void);
+  border-color: var(--border-subtle);
+}
+
+/* --- Owner Manuals Grid --- */
+.hud-manuals-grid {
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hud-manual-pill {
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 12px;
+  transition: all 0.12s ease;
+}
+
+.hud-manual-pill:hover {
+  border-color: var(--border-active);
+  background-color: var(--bg-elevated);
+  color: var(--accent-cyan);
+  text-shadow: none;
+}
+
+/* --- HUD Modal (Changelog / Service Details) --- */
+.hud-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: var(--overlay-glass);
+  backdrop-filter: var(--backdrop-blur);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.hud-modal-backdrop.is-open {
+  display: flex;
+}
+
+.hud-modal-dialog {
+  width: 100%;
+  max-width: 620px;
+  max-height: 82vh;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-active);
+  border-radius: var(--radius-md);
+  box-shadow: var(--glow-cyan);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hud-modal-body {
+  padding: 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hud-changelog-item {
+  padding: 8px 10px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.hud-changelog-date {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  margin-right: 8px;
+}
+
+/* --- NHTSA Decoded Summary + Full Output Area --- */
+.hud-nhtsa-summary {
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--text-primary);
+  background-color: var(--bg-void);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.hud-nhtsa-summary.is-hidden {
+  display: none;
+}
+
+.hud-textarea {
+  width: 100%;
+  min-height: 150px;
+  padding: 10px 12px;
+  background-color: var(--bg-terminal);
+  color: var(--text-primary);
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+
+.hud-textarea.is-hidden {
+  display: none;
+}
+
+/* --- CarMax Options Checkboxes & Spec Modal Details --- */
+.hud-options-wrap {
+  grid-column: 1 / -1;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.hud-options-wrap label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.hud-options-wrap input[type="checkbox"] {
+  accent-color: var(--accent-cyan);
+}
+
+.hud-modal-img {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+  margin: 0 auto;
+}
+
+.hud-spec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hud-spec-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.hud-spec-key {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.hud-spec-val {
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.hud-safety-card {
+  padding: 8px 10px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.hud-safety-title {
+  font-weight: 700;
+  color: var(--status-err);
+  margin-bottom: 3px;
+}
+
+/* --- VIN Camera Scanner Modal --- */
+.hud-scanner-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 55vh;
+  background-color: #05080d;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.hud-scanner-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hud-scanner-reticle {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 15%;
+  bottom: 15%;
+  border: 2px solid var(--accent-cyan);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 9999px rgba(5, 8, 13, 0.56), var(--glow-cyan);
+  pointer-events: none;
+}
+
+.hud-scanner-reticle::after {
+  content: "FRAME BARCODE OR CERTIFICATION STICKER";
+  position: absolute;
+  left: 50%;
+  bottom: -20px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--accent-cyan);
+  text-shadow: 0 1px 4px #000;
+}
+
+.hud-scanner-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hud-scanner-status {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 6px 10px;
+  background-color: var(--bg-void);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.hud-scanner-status.is-err {
+  color: var(--status-err);
+  border-color: var(--status-err);
+}
+
+.hud-inline-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-void);
+}
+
+.hud-inline-inputs .hud-input {
+  width: auto;
+  min-width: 110px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.hud-select-inline {
+  width: auto;
+  min-width: 210px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+/* --- Photo Viewer Pages (Photos / Photos W) --- */
+.hud-command-bar--retail {
+  grid-template-columns: minmax(260px, 460px) 1fr auto;
+}
+
+.hud-command-bar--wholesale {
+  grid-template-columns: minmax(220px, 340px) minmax(260px, 1fr) auto;
+}
+
+.hud-photo-workspace {
+  position: relative;
+  z-index: 1;
+  max-width: 1460px;
+  margin: 0 auto;
+  padding: 16px 20px 36px;
+}
+
+.hud-photo-status {
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-terminal);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: center;
+}
+
+.hud-photo-frame {
+  position: relative;
+  width: 100%;
+  padding-bottom: 75%;
+  max-height: 580px;
+  background-color: var(--bg-terminal);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.hud-photo-frame img,
+.dispframe-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: opacity 0.2s ease-in-out;
+}
+
+.hud-photo-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.hud-photo-nav .page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hud-photo-nav .page-link:hover,
+.hud-photo-nav .page-link:focus {
+  background-color: var(--bg-surface);
+  border-color: var(--border-active);
+  color: var(--accent-cyan);
+  box-shadow: var(--glow-cyan);
+  outline: none;
+}
+
+.thumbnail-wrapper {
+  position: relative;
+  width: 100%;
+  padding-bottom: 75%;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-terminal);
+}
+
+.thumbnail-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.thumbnail-img:hover {
+  border-color: var(--accent-cyan);
+  transform: translateY(-2px);
+}
+
+.thumbnail-img.active-thumbnail {
+  border-color: var(--border-active);
+  box-shadow: var(--glow-cyan);
+}
+
+.thumbnail-img.no-image-available {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.hud-zoom-modal .modal-dialog {
+  max-width: 94vw;
+}
+
+.hud-zoom-modal .modal-content {
+  background-color: var(--bg-terminal);
+  color: var(--text-primary);
+  border: 1px solid var(--border-active);
+  box-shadow: var(--glow-cyan);
+}
+
+.hud-zoom-modal .modal-header {
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hud-zoom-modal .modal-footer {
+  border-top: 1px solid var(--border-subtle);
+}
+
+#zoomImage,
+#zoomedImage {
+  max-width: 100%;
+  max-height: 78vh;
+  object-fit: contain;
+  cursor: zoom-in;
+  transition: transform 0.2s ease-in-out;
+}
+
+#zoomImage.zoomed,
+#zoomedImage:hover {
+  transform: scale(1.5);
+  cursor: zoom-out;
+}
+
+/* --- Collapsible Bottom Execution Bar --- */
+.hud-exec-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background-color: var(--bg-terminal);
+  border-top: 1px solid var(--border-active);
+  box-shadow: var(--glow-cyan);
+}
+
+.hud-exec-header {
+  max-width: 1560px;
+  margin: 0 auto;
+  height: var(--exec-bar-height);
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hud-exec-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.hud-exec-last-msg {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-exec-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hud-exec-body {
+  max-width: 1560px;
+  margin: 0 auto;
+  border-top: 1px solid var(--border-subtle);
+  padding: 8px 20px 12px;
+  max-height: 170px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hud-exec-bar.is-collapsed .hud-exec-body {
+  display: none;
+}
+
+.hud-exec-recent {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 5px 20px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.hud-exec-recent-label {
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+  font-size: 10px;
+}
+
+.hud-exec-vin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-active);
+  background-color: var(--bg-elevated);
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hud-exec-vin-chip:hover {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--glow-cyan);
+}
+
+.hud-exec-vin-chip-meta {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.hud-exec-vin-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent-cyan);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.hud-exec-vin-link:hover {
+  color: var(--text-primary);
+}
+
+.hud-log-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  line-height: 1.4;
+}
+
+.hud-log-time {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.hud-log-tag {
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.hud-log-tag.ok { color: var(--status-ok); }
+.hud-log-tag.warn { color: var(--status-warn); }
+.hud-log-tag.err { color: var(--status-err); }
+.hud-log-tag.info { color: var(--accent-cyan); }
+
+/* --- Responsive Adjustments --- */
+@media (max-width: 1220px) {
+  .hud-workspace {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+
+  .hud-sidebar-col-right {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .hud-banner {
+    height: auto;
+    min-height: 76px;
+    padding: 74px 10px 8px;
+    background-size: 100% auto;
+    background-position: top center;
+    justify-content: center;
+  }
+
+  .hud-banner-overlay {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .hud-command-bar,
+  .hud-command-bar--retail,
+  .hud-command-bar--wholesale {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-sidebar-col-right {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .hud-input-group {
+    flex-wrap: wrap;
+  }
+
+  .hud-input-group .hud-input {
+    flex: 1 1 100%;
+  }
+
+  .hud-input-group .hud-btn {
+    flex: 1 1 0;
+  }
+}
