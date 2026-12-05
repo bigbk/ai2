@@ -1330,8 +1330,8 @@ a:hover {
   }
 }
 
-/* --- Compact Partnered Carfax Button --- */
-.hud-btn-carfax {
+/* --- Compact Partnered CFX History Button --- */
+.hud-btn-cfx {
   flex-direction: column;
   gap: 1px;
   padding: 4px 10px;
@@ -1339,7 +1339,7 @@ a:hover {
   border-color: var(--status-warn);
 }
 
-.hud-btn-carfax:hover {
+.hud-btn-cfx:hover {
   border-color: var(--accent-cyan);
 }
 

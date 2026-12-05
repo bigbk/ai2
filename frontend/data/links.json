@@ -67,7 +67,7 @@
       "id": "research_div",
       "title": "Additional Research Tools",
       "links": [
-        { "label": "CARFAX (Partner Inv. Only)", "action": "carfax_partner", "tag": "PARTNER", "tagClass": "tag-copy" },
+        { "label": "CFX History (Partner Inv. Only)", "action": "cfx_history", "tag": "PARTNER", "tagClass": "tag-copy" },
         { "label": "NHTSA Recalls & Complaints", "service": "nhtsa_safety", "tag": "POP-UP", "tagClass": "tag-popup" },
         { "label": "Stat VIN History", "action": "stat", "tag": "VIN", "tagClass": "tag-ready" },
         { "label": "iSeeCars Stickers", "href": "https://windowstickerlookup.com/?submit=See+my+sticker", "copyVin": true, "tag": "COPY", "tagClass": "tag-copy" },

@@ -1,7 +1,7 @@
 [
   {
     "date": "2026-12-04",
-    "note": "Added partnered-dealer CARFAX quick lookup button (partnered inventory only) and wrapped PDF documents in a dark HUD viewer with zoom, rotate, Chrysler/FCA server switching, text extraction, and an Option & Keyword Inspector."
+    "note": "Added partnered-dealer CFX History quick lookup button (partnered inventory only) and wrapped PDF documents in a dark HUD viewer with zoom, rotate, Chrysler/FCA server switching, text extraction, and an Option & Keyword Inspector."
   },
   {
     "date": "2026-12-04",

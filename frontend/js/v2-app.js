@@ -1277,8 +1277,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         window.open(getActionUrl(actionId, params), "_blank", "noopener");
-        if (actionId === "carfax_partner") {
-            appendLog("ok", `Launched CARFAX report for ${vin} (partnered dealer inventory only).`);
+        if (actionId === "cfx_history") {
+            appendLog("ok", `Launched CFX History for ${vin} (partnered dealer inventory only).`);
         } else {
             appendLog("ok", `Launched action -> ${actionId}${params.server ? ` (${params.server})` : ""}`);
         }
