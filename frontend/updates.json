@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-04",
+    "note": "Updated header banner (VIN LINKS.AI v:2.0) and refreshed browser tab and mobile PWA app icons."
+  },
+  {
+    "date": "2026-12-04",
     "note": "Added partnered-dealer CFX History quick lookup button (partnered inventory only) and wrapped PDF documents in a dark HUD viewer with zoom, rotate, Chrysler/FCA server switching, text extraction, and an Option & Keyword Inspector."
   },
   {

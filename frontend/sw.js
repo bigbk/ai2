@@ -1,4 +1,4 @@
-const CACHE_NAME = "linksai-v2-shell-v12";
+const CACHE_NAME = "linksai-v2-shell-v13";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -21,6 +21,7 @@ const APP_SHELL = [
   "./js/particles.js",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
+  "./assets/icon-maskable-512.png",
   "./assets/apple-touch-icon.png"
 ];
 
