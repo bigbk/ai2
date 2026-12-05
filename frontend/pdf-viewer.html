@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>LINKS_AI // PDF Document Viewer</title>
+  <meta name="theme-color" content="#0B1523">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/web/pdf_viewer.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="./css/theme.css">
+</head>
+<body class="hud-pdf-body">
+  <header class="hud-pdf-toolbar">
+    <div class="hud-pdf-brand-group">
+      <span class="hud-pdf-brand">LINKS_AI // PDF</span>
+      <span class="hud-pdf-doc-title" id="pdfDocTitle">Loading Document...</span>
+      <span class="hud-badge hud-badge-info" id="pdfVinBadge">VIN: —</span>
+      <span class="hud-badge hud-badge-muted is-hidden" id="pdfServerBadge"></span>
+      <span class="hud-badge hud-badge-muted is-hidden" id="pdfCacheBadge"></span>
+    </div>
+
+    <div class="hud-pdf-controls">
+      <div class="hud-pdf-server-wrap is-hidden" id="pdfServerSwitchWrap">
+        <select class="hud-select hud-select-inline hud-pdf-select" id="pdfServerSelect" aria-label="Switch PDF Server">
+          <option value="auto">Auto Server</option>
+          <option value="jeep">Jeep</option>
+          <option value="chrysler">Chrysler</option>
+          <option value="dodge">Dodge</option>
+          <option value="ram">RAM</option>
+          <option value="fiat">Fiat</option>
+          <option value="alfa">Alfa Romeo</option>
+        </select>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnReloadServer">Switch</button>
+      </div>
+
+      <div class="hud-pdf-btn-group" aria-label="Zoom and page controls">
+        <button type="button" class="hud-btn hud-btn-xs" id="btnZoomOut" title="Zoom out">-</button>
+        <span class="hud-pdf-metric" id="pdfZoomLabel">FIT</span>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnZoomIn" title="Zoom in">+</button>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnZoomFit" title="Fit width">Fit</button>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnRotate" title="Rotate 90 degrees">Rotate</button>
+      </div>
+
+      <span class="hud-pdf-metric" id="pdfPageCount">Pages: —</span>
+
+      <div class="hud-pdf-btn-group">
+        <button type="button" class="hud-btn hud-btn-xs hud-btn-primary" id="btnToggleInspector" aria-expanded="false">Search / Options</button>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnDownloadPdf" disabled>Download</button>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnPrintPdf" disabled>Print</button>
+        <a class="hud-btn hud-btn-xs" id="btnRawPdf" href="#" target="_blank" rel="noopener">Raw PDF</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="hud-pdf-shell" id="pdfShell">
+    <section class="hud-pdf-stage" id="pdfStage" aria-label="PDF Page Canvas Container">
+      <div class="hud-pdf-status-card" id="pdfLoadingState">
+        <div class="hud-pdf-spinner"></div>
+        <div class="hud-pdf-status-title" id="pdfLoadingMsg">Fetching document from factory source...</div>
+        <div class="hud-cell-sub">Text extraction runs automatically once loaded.</div>
+      </div>
+
+      <div class="hud-pdf-status-card hud-pdf-error is-hidden" id="pdfErrorState">
+        <div class="hud-pdf-status-title" id="pdfErrorTitle">Document Unavailable</div>
+        <p class="text-muted-hud" id="pdfErrorDetail"></p>
+        <div class="hud-pdf-error-actions">
+          <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnRetryPdf">Retry</button>
+          <a class="hud-btn hud-btn-xs" id="btnErrorRawLink" href="#" target="_blank" rel="noopener">Open Direct URL</a>
+        </div>
+      </div>
+
+      <div class="hud-pdf-pages" id="pdfPagesContainer"></div>
+    </section>
+
+    <aside class="hud-pdf-inspector is-hidden" id="pdfInspector" aria-label="PDF Text & Option Analyzer">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title">Option &amp; Text Inspector</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCopyPdfText" disabled>Copy Text</button>
+      </div>
+
+      <div class="hud-pdf-inspector-section">
+        <label class="hud-cell-sub" for="pdfOptionInput">Check keywords or options (comma-separated):</label>
+        <div class="hud-pdf-query-row">
+          <input
+            type="text"
+            class="hud-input"
+            id="pdfOptionInput"
+            placeholder="e.g. sunroof, tow, leather, brembo, blind spot"
+            aria-label="Option keywords to check"
+          >
+          <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnRunOptionCheck">Check</button>
+        </div>
+
+        <div class="hud-pdf-quick-chips" id="pdfQuickChips">
+          <button type="button" class="hud-chip" data-kw="sunroof, panoramic, moonroof">Sunroof/Pano</button>
+          <button type="button" class="hud-chip" data-kw="tow, trailer, hitch">Tow Pkg</button>
+          <button type="button" class="hud-chip" data-kw="leather, nappa, ventilated">Leather</button>
+          <button type="button" class="hud-chip" data-kw="navigation, nav">Nav</button>
+          <button type="button" class="hud-chip" data-kw="360, surround view, blind spot, adaptive cruise">Safety/360</button>
+          <button type="button" class="hud-chip" data-kw="heated, remote start, cold weather">Cold Weather</button>
+        </div>
+
+        <div class="hud-pdf-option-results" id="pdfOptionResults">
+          <div class="text-muted-hud">Enter keywords or click a chip to scan this PDF for equipment &amp; options.</div>
+        </div>
+      </div>
+
+      <div class="hud-pdf-inspector-section hud-pdf-raw-wrap">
+        <div class="hud-pdf-raw-header">
+          <span class="hud-cell-sub" id="pdfTextStats">Extracted text: pending...</span>
+        </div>
+        <textarea class="hud-textarea hud-pdf-raw-text" id="pdfExtractedText" readonly placeholder="Extracted PDF text will appear here for inspection and Phase 2 analysis..."></textarea>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="./js/pdf-viewer.js"></script>
+</body>
+</html>

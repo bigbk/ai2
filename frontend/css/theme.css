@@ -1329,3 +1329,308 @@ a:hover {
     flex: 1 1 0;
   }
 }
+
+/* --- Compact Partnered Carfax Button --- */
+.hud-btn-carfax {
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 10px;
+  line-height: 1.05;
+  border-color: var(--status-warn);
+}
+
+.hud-btn-carfax:hover {
+  border-color: var(--accent-cyan);
+}
+
+.hud-btn-note {
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--status-warn);
+  text-transform: none;
+}
+
+/* --- HUD PDF Wrapper Viewer (pdf-viewer.html) --- */
+.hud-pdf-body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-void);
+}
+
+.hud-pdf-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+.hud-pdf-brand-group,
+.hud-pdf-controls,
+.hud-pdf-btn-group,
+.hud-pdf-server-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hud-pdf-brand {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-cyan);
+}
+
+.hud-pdf-doc-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.hud-pdf-select {
+  min-width: 135px;
+}
+
+.hud-pdf-metric {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+
+.hud-pdf-shell {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.hud-pdf-shell.has-inspector {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.hud-pdf-stage {
+  padding: 18px 16px 40px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.hud-pdf-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+}
+
+.hud-pdf-page-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  max-width: 100%;
+}
+
+.hud-pdf-page-hdr {
+  padding: 5px 10px;
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+}
+
+.hud-pdf-canvas-wrap {
+  position: relative;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.hud-pdf-canvas-wrap canvas {
+  display: block;
+}
+
+.hud-pdf-canvas-wrap .textLayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  line-height: 1;
+}
+
+.hud-pdf-canvas-wrap .textLayer span {
+  color: transparent;
+  cursor: text;
+}
+
+.hud-pdf-canvas-wrap .textLayer span::selection {
+  background: rgba(60, 232, 255, 0.45);
+}
+
+.hud-pdf-canvas-wrap .textLayer span.hud-pdf-match {
+  background-color: rgba(255, 176, 32, 0.55);
+  border-radius: 2px;
+}
+
+.hud-pdf-status-card {
+  margin: 48px auto;
+  max-width: 520px;
+  padding: 24px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.hud-pdf-error {
+  border-color: var(--status-err);
+}
+
+.hud-pdf-status-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.hud-pdf-error-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hud-pdf-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--border-subtle);
+  border-top-color: var(--accent-cyan);
+  animation: hud-spin 0.8s linear infinite;
+}
+
+@keyframes hud-spin {
+  to { transform: rotate(360deg); }
+}
+
+.hud-pdf-fallback-frame {
+  width: min(1080px, 100%);
+  height: calc(100vh - 96px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+}
+
+.hud-pdf-inspector {
+  background-color: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hud-pdf-inspector-section {
+  padding: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hud-pdf-query-row {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-pdf-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hud-pdf-option-results {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hud-pdf-opt-item {
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-terminal);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-pdf-opt-item.is-found {
+  border-color: var(--status-ok);
+}
+
+.hud-pdf-opt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.hud-pdf-opt-snippet {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--accent-cyan);
+  cursor: pointer;
+}
+
+.hud-pdf-opt-snippet:hover {
+  text-decoration: underline;
+}
+
+.hud-pdf-raw-wrap {
+  flex: 1 1 auto;
+  border-bottom: none;
+}
+
+.hud-pdf-raw-text {
+  flex: 1 1 auto;
+  min-height: 220px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+@media (max-width: 960px) {
+  .hud-pdf-shell.has-inspector {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-pdf-inspector {
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+}

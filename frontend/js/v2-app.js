@@ -505,6 +505,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (lnk.service) a.dataset.service = lnk.service;
                 if (lnk.noVin) a.dataset.noVin = "true";
                 if (lnk.copyVin) a.dataset.copyVin = "true";
+                if (lnk.tag === "PDF") a.dataset.pdf = "true";
+                if (lnk.label) a.dataset.docTitle = lnk.label;
 
                 const span = document.createElement("span");
                 span.textContent = lnk.label;
@@ -591,6 +593,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (row.site) btn.dataset.searchSite = row.site;
             if (row.noVin) btn.dataset.noVin = "true";
             if (row.copyVin) btn.dataset.copyVin = "true";
+            if (row.type === "PDF") btn.dataset.pdf = "true";
+            if (row.title) btn.dataset.docTitle = `${row.scope !== "UNIVERSAL" ? `${row.scope} ` : ""}${row.title}`.trim();
             tdAct.appendChild(btn);
 
             tr.append(tdTitle, tdScope, tdType, tdStatus, tdAct);
@@ -1105,15 +1109,31 @@ document.addEventListener("DOMContentLoaded", async () => {
             const decodedModel = fModel?.value.trim();
             const model = decodedModel || prompt("Enter the Hyundai or Genesis model (e.g., Elantra, Tucson, GV70):", "Venue");
             if (!model) return;
-            window.open(getServiceUrl("hyundai", vin, { model }), "_blank", "noopener");
-            appendLog("ok", `Opened Hyundai Monroney lookup (${model}).`);
+            openPdfWrapper({
+                kind: "service",
+                id: "hyundai",
+                vin,
+                title: "Hyundai Monroney Sticker",
+                year: vehicleState.year,
+                make: vehicleState.make || "HYUNDAI",
+                model,
+            });
+            appendLog("ok", `Opened Hyundai Monroney PDF wrapper (${model}).`);
             return;
         }
 
         if (service === "invoice") {
             if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
-            window.open(getServiceUrl("invoice", vin), "_blank", "noopener");
-            appendLog("ok", `Opened Invoice Guide PDF for ${vin}.`);
+            openPdfWrapper({
+                kind: "service",
+                id: "invoice",
+                vin,
+                title: "Invoice Guide PDF",
+                year: vehicleState.year,
+                make: vehicleState.make,
+                model: vehicleState.model,
+            });
+            appendLog("ok", `Opened Invoice Guide PDF wrapper for ${vin}.`);
             return;
         }
 
@@ -1157,8 +1177,38 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
-    function handleActionClick(actionId, requireVin = true) {
-        if (!ensureUnlockedOrPrompt(() => handleActionClick(actionId, requireVin))) return;
+    const WRAPPED_PDF_ACTIONS = new Set([
+        "vw_audi_lane",
+        "bmw_lane",
+        "chrysler_sticker",
+        "chrysler_build_sheet",
+        "jeep_build_sheet",
+        "dodge_build_sheet",
+        "ford_sticker",
+        "gm_sticker_retail",
+        "gm_sticker_remarketing",
+        "kia_sticker",
+        "maserati_sticker",
+        "mitsubishi_sticker",
+        "nissan_sticker_ds",
+        "porsche_sticker",
+        "subaru_sticker",
+        "toyota_sticker_ddoa",
+        "toyota_sticker_ds",
+        "volvo_sticker",
+        "velocity_sticker",
+    ]);
+
+    function openPdfWrapper(cfg) {
+        const qs = new URLSearchParams();
+        Object.entries(cfg).forEach(([k, v]) => {
+            if (v) qs.set(k, String(v));
+        });
+        window.open(`./pdf-viewer.html?${qs.toString()}`, "_blank", "noopener");
+    }
+
+    function handleActionClick(actionId, requireVin = true, meta = {}) {
+        if (!ensureUnlockedOrPrompt(() => handleActionClick(actionId, requireVin, meta))) return;
         let vin = "";
         if (requireVin) {
             vin = getVinOrNotify();
@@ -1210,8 +1260,28 @@ document.addEventListener("DOMContentLoaded", async () => {
             params.server = fcaServerSelect?.value || "auto";
         }
 
+        if ((meta.isPdf || WRAPPED_PDF_ACTIONS.has(actionId)) && actionId !== "tesla_manual") {
+            openPdfWrapper({
+                kind: "action",
+                id: actionId,
+                vin: params.vin,
+                year: params.year,
+                make: params.make,
+                model: params.model,
+                trim: params.trim,
+                server: params.server || "",
+                title: meta.docTitle || actionId.replace(/_/g, " ").toUpperCase(),
+            });
+            appendLog("ok", `Opened PDF wrapper -> ${actionId}${params.server ? ` (${params.server})` : ""}`);
+            return;
+        }
+
         window.open(getActionUrl(actionId, params), "_blank", "noopener");
-        appendLog("ok", `Launched action -> ${actionId}${params.server ? ` (${params.server})` : ""}`);
+        if (actionId === "carfax_partner") {
+            appendLog("ok", `Launched CARFAX report for ${vin} (partnered dealer inventory only).`);
+        } else {
+            appendLog("ok", `Launched action -> ${actionId}${params.server ? ` (${params.server})` : ""}`);
+        }
     }
 
     // Delegated clicks for previous VIN recall, services, actions, search sites, and VIN copy
@@ -1235,7 +1305,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             e.preventDefault();
             if (copyTarget) copyActiveVinNotice();
             const requireVin = actionTarget.getAttribute("data-no-vin") !== "true";
-            handleActionClick(actionTarget.getAttribute("data-action"), requireVin);
+            handleActionClick(actionTarget.getAttribute("data-action"), requireVin, {
+                isPdf: actionTarget.getAttribute("data-pdf") === "true",
+                docTitle: actionTarget.getAttribute("data-doc-title") || "",
+            });
             return;
         }
         const siteTarget = e.target.closest("[data-search-site]");

@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-04",
+    "note": "Added partnered-dealer CARFAX quick lookup button (partnered inventory only) and wrapped PDF documents in a dark HUD viewer with zoom, rotate, Chrysler/FCA server switching, text extraction, and an Option & Keyword Inspector."
+  },
+  {
+    "date": "2026-12-04",
     "note": "Upgraded Acura Trim Level lookup to match Honda: added factory color car photo, Model Code, Acura SUV/car WMI auto-detection (5J8, 5FR, 2HN), and cleaner trim parsing for Acura transmission strings."
   },
   {
