@@ -308,9 +308,9 @@
         <button type="button" class="hud-btn hud-btn-xs" id="btnCloseScanner">Close &times;</button>
       </div>
       <div class="hud-modal-body">
-        <div class="hud-scanner-stage">
+        <div class="hud-scanner-stage" id="scannerStage">
           <video id="scannerVideo" class="hud-scanner-video" autoplay muted playsinline></video>
-          <div class="hud-scanner-reticle" aria-hidden="true"></div>
+          <div class="hud-scanner-reticle" id="scannerReticle" aria-hidden="true"></div>
         </div>
         <div class="hud-scanner-status" id="scannerStatus">Starting camera...</div>
         <div class="hud-scanner-controls">
@@ -318,6 +318,8 @@
           <button type="button" class="hud-btn" id="btnScannerPhoto" title="Pick a sticker photo or paste screenshot (Ctrl+V)">Pick Photo</button>
           <input type="file" id="scannerFileInput" accept="image/*" class="is-hidden">
           <button type="button" class="hud-chip is-active" id="btnScannerAutoOcr" aria-pressed="true">Auto Text: ON</button>
+          <button type="button" class="hud-chip is-active" id="btnScannerOrientLock" aria-pressed="true" title="Lock screen orientation while camera is open">Orient Lock: ON</button>
+          <button type="button" class="hud-btn" id="btnScannerReticle" title="Switch guide frame for horizontal or vertical barcodes">Guide: Horz</button>
           <button type="button" class="hud-btn" id="btnScannerZoom">Zoom: 1x</button>
           <button type="button" class="hud-btn is-hidden" id="btnScannerTorch" aria-pressed="false">Light</button>
           <button type="button" class="hud-btn hud-btn-primary is-hidden" id="btnScannerUseVin">Use VIN</button>

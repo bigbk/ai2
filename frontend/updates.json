@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-06",
+    "note": "VIN Camera Scanner now locks app screen orientation while scanning and adds a Horizontal/Vertical guide toggle plus automatic 90-degree rotated frame detection for sideways door-jamb barcodes."
+  },
+  {
     "date": "2026-12-05",
     "note": "Added J.D. Power Window Sticker Lookup & Decoder as the top Universal Module."
   },

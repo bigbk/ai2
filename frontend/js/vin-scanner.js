@@ -431,9 +431,13 @@ export function initVinScanner({ onVinDetected, onLog }) {
     const btnZoom = document.getElementById("btnScannerZoom");
     const btnReadOcr = document.getElementById("btnScannerOcr");
     const btnAutoOcr = document.getElementById("btnScannerAutoOcr");
+    const btnOrientLock = document.getElementById("btnScannerOrientLock");
+    const btnReticle = document.getElementById("btnScannerReticle");
     const btnPhoto = document.getElementById("btnScannerPhoto");
     const fileInput = document.getElementById("scannerFileInput");
     const btnUseCandidate = document.getElementById("btnScannerUseVin");
+    const stageEl = document.getElementById("scannerStage");
+    const reticleEl = document.getElementById("scannerReticle");
     const videoEl = document.getElementById("scannerVideo");
     const statusEl = document.getElementById("scannerStatus");
 
@@ -448,6 +452,9 @@ export function initVinScanner({ onVinDetected, onLog }) {
     let scanTimer = null;
     let autoOcrTimer = null;
     let autoOcrEnabled = true;
+    let orientLockEnabled = true;
+    let orientLockState = "off"; // "off" | "locked" | "unsupported"
+    let verticalGuide = false;
     let running = false;
     let tickCount = 0;
     let nativeDetector = null;
@@ -460,6 +467,8 @@ export function initVinScanner({ onVinDetected, onLog }) {
 
     const barcodeCanvas = document.createElement("canvas");
     const barcodeCtx = barcodeCanvas.getContext("2d", { willReadFrequently: true });
+    const rotatedCanvas = document.createElement("canvas");
+    const rotatedCtx = rotatedCanvas.getContext("2d", { willReadFrequently: true });
     const ocrCanvas = document.createElement("canvas");
     const ocrCtx = ocrCanvas.getContext("2d", { willReadFrequently: true });
 
@@ -482,6 +491,92 @@ export function initVinScanner({ onVinDetected, onLog }) {
         btnAutoOcr.classList.toggle("is-active", autoOcrEnabled);
         btnAutoOcr.setAttribute("aria-pressed", String(autoOcrEnabled));
         btnAutoOcr.textContent = autoOcrEnabled ? "Auto Text: ON" : "Auto Text: OFF";
+    }
+
+    function syncOrientLockButton() {
+        if (!btnOrientLock) return;
+        const active = orientLockEnabled && orientLockState !== "unsupported";
+        btnOrientLock.classList.toggle("is-active", active);
+        btnOrientLock.setAttribute("aria-pressed", String(active));
+        if (orientLockState === "unsupported") {
+            btnOrientLock.textContent = "Orient Lock: OS";
+            btnOrientLock.title = "Browser/iOS restricts JS screen lock — use Guide: Vert for vertical barcodes or Control Center lock";
+        } else if (orientLockEnabled) {
+            btnOrientLock.textContent = orientLockState === "locked" ? "Orient Lock: LOCKED" : "Orient Lock: ON";
+            btnOrientLock.title = "Orientation locked while scanner is open — tap to unlock";
+        } else {
+            btnOrientLock.textContent = "Orient Lock: OFF";
+            btnOrientLock.title = "Tap to lock orientation while scanning";
+        }
+    }
+
+    function syncReticleGuide() {
+        stageEl?.classList.toggle("is-vertical", verticalGuide);
+        reticleEl?.classList.toggle("is-vertical", verticalGuide);
+        if (btnReticle) {
+            btnReticle.textContent = verticalGuide ? "Guide: Vert" : "Guide: Horz";
+            btnReticle.classList.toggle("is-active", verticalGuide);
+            btnReticle.setAttribute("aria-pressed", String(verticalGuide));
+        }
+    }
+
+    function isMobileScannerEnv() {
+        const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true;
+        const coarse = window.matchMedia?.("(pointer: coarse)")?.matches || "ontouchstart" in window;
+        return Boolean(standalone || coarse);
+    }
+
+    async function lockScannerOrientation({ allowFullscreenFallback = false } = {}) {
+        if (!orientLockEnabled || !isMobileScannerEnv()) {
+            orientLockState = orientLockEnabled ? "off" : "off";
+            syncOrientLockButton();
+            return;
+        }
+        const orient = window.screen?.orientation;
+        if (!orient || typeof orient.lock !== "function") {
+            orientLockState = "unsupported";
+            syncOrientLockButton();
+            return;
+        }
+        const target = orient.type || "portrait-primary";
+        try {
+            await orient.lock(target);
+            orientLockState = "locked";
+            syncOrientLockButton();
+            return;
+        } catch (err) {
+            // Non-installed Android Chrome tabs require fullscreen for ScreenOrientation.lock().
+            if (allowFullscreenFallback && err?.name === "SecurityError" && modal.requestFullscreen) {
+                try {
+                    if (!document.fullscreenElement) {
+                        await modal.requestFullscreen({ navigationUI: "hide" });
+                    }
+                    await orient.lock(window.screen.orientation?.type || target);
+                    orientLockState = "locked";
+                    syncOrientLockButton();
+                    return;
+                } catch {
+                    // Fall through cleanly if browser denies fullscreen or lock
+                }
+            }
+            orientLockState = err?.name === "NotSupportedError" ? "unsupported" : "off";
+            syncOrientLockButton();
+        }
+    }
+
+    function unlockScannerOrientation() {
+        try {
+            window.screen?.orientation?.unlock?.();
+        } catch {
+            // Ignore browsers without unlock support
+        }
+        if (document.fullscreenElement === modal && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+        }
+        if (orientLockState === "locked") {
+            orientLockState = "off";
+        }
+        syncOrientLockButton();
     }
 
     function acceptVin(vin, sourceLabel) {
@@ -515,7 +610,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         return true;
     }
 
-    function captureReticleCanvas(targetCanvas, targetCtx, { targetWidth = 1440, minUpscale = 2, paddingV = 0.72 } = {}) {
+    function captureReticleCanvas(targetCanvas, targetCtx, { targetWidth = 1440, minUpscale = 2, paddingV = 0.72, forceRotateCw = false } = {}) {
         const vw = videoEl.videoWidth;
         const vh = videoEl.videoHeight;
         if (!vw || !vh || !targetCtx) return false;
@@ -523,18 +618,47 @@ export function initVinScanner({ onVinDetected, onLog }) {
         const effectiveDigitalZoom = (!supportsHwZoom || zoomFactor > maxHwZoom)
             ? (supportsHwZoom ? zoomFactor / maxHwZoom : zoomFactor)
             : 1;
-        const cropW = Math.floor((vw * 0.92) / effectiveDigitalZoom);
-        const cropH = Math.floor((vh * paddingV) / effectiveDigitalZoom);
+        const cropFracW = verticalGuide ? 0.56 : 0.92;
+        const cropFracH = verticalGuide ? 0.88 : paddingV;
+        const cropW = Math.floor((vw * cropFracW) / effectiveDigitalZoom);
+        const cropH = Math.floor((vh * cropFracH) / effectiveDigitalZoom);
         const sx = Math.floor((vw - cropW) / 2);
         const sy = Math.floor((vh - cropH) / 2);
 
         const outW = Math.min(2200, Math.max(targetWidth, Math.round(cropW * minUpscale)));
         const outH = Math.max(200, Math.round((cropH / cropW) * outW));
+
+        if (forceRotateCw || verticalGuide) {
+            // Rotate cropped vertical barcode/sticker 90deg clockwise so horizontal OCR & 1D readers align upright.
+            targetCanvas.width = outH;
+            targetCanvas.height = outW;
+            targetCtx.save();
+            targetCtx.imageSmoothingEnabled = true;
+            targetCtx.imageSmoothingQuality = "high";
+            targetCtx.translate(outH, 0);
+            targetCtx.rotate(Math.PI / 2);
+            targetCtx.drawImage(videoEl, sx, sy, cropW, cropH, 0, 0, outW, outH);
+            targetCtx.restore();
+            return true;
+        }
+
         targetCanvas.width = outW;
         targetCanvas.height = outH;
         targetCtx.imageSmoothingEnabled = true;
         targetCtx.imageSmoothingQuality = "high";
         targetCtx.drawImage(videoEl, sx, sy, cropW, cropH, 0, 0, outW, outH);
+        return true;
+    }
+
+    function rotateCanvas90(srcCanvas, destCanvas, destCtx) {
+        if (!destCtx || !srcCanvas.width || !srcCanvas.height) return false;
+        destCanvas.width = srcCanvas.height;
+        destCanvas.height = srcCanvas.width;
+        destCtx.save();
+        destCtx.translate(srcCanvas.height, 0);
+        destCtx.rotate(Math.PI / 2);
+        destCtx.drawImage(srcCanvas, 0, 0);
+        destCtx.restore();
         return true;
     }
 
@@ -628,10 +752,12 @@ export function initVinScanner({ onVinDetected, onLog }) {
         if (!running || videoEl.readyState < 2) return;
         tickCount += 1;
 
-        const useUpscaledCrop = tickCount % 2 === 0;
-        const drew = useUpscaledCrop
+        const phase = tickCount % 3;
+        const drew = phase === 0
             ? captureReticleCanvas(barcodeCanvas, barcodeCtx, { targetWidth: 1440, minUpscale: 2, paddingV: 0.72 })
-            : captureFullFrameCanvas(barcodeCanvas, barcodeCtx);
+            : phase === 1
+                ? captureFullFrameCanvas(barcodeCanvas, barcodeCtx)
+                : captureReticleCanvas(barcodeCanvas, barcodeCtx, { targetWidth: 1440, minUpscale: 2, paddingV: 0.72, forceRotateCw: true });
         if (!drew) return;
 
         await detectCodesOnCanvas(barcodeCanvas, engines);
@@ -807,6 +933,9 @@ export function initVinScanner({ onVinDetected, onLog }) {
             // First try QR + Barcodes at 1x and 2x (handles dense GM QR codes in screenshots/photos)
             const engines = await ensureBarcodeEngines();
             if (await detectCodesOnCanvas(photoCanvas, engines)) return;
+            if (rotateCanvas90(photoCanvas, rotatedCanvas, rotatedCtx)) {
+                if (await detectCodesOnCanvas(rotatedCanvas, engines)) return;
+            }
             if (Math.max(photoCanvas.width, photoCanvas.height) < 1600) {
                 const up = document.createElement("canvas");
                 up.width = photoCanvas.width * 2;
@@ -876,6 +1005,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         }
         videoTrack = null;
         videoEl.srcObject = null;
+        unlockScannerOrientation();
         modal.classList.remove("is-open");
         clearPendingCandidate();
     }
@@ -884,7 +1014,10 @@ export function initVinScanner({ onVinDetected, onLog }) {
         clearPendingCandidate();
         lastSawCodeMsg = "";
         syncAutoOcrButton();
+        syncReticleGuide();
         modal.classList.add("is-open");
+        // Attempt orientation lock directly in click gesture so app stays steady when tilting to match rotated barcodes.
+        lockScannerOrientation({ allowFullscreenFallback: true });
 
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
             setStatus("Live camera unavailable here — tap Pick Photo to scan a screenshot or photo.", true);
@@ -995,6 +1128,25 @@ export function initVinScanner({ onVinDetected, onLog }) {
             clearTimeout(autoOcrTimer);
             autoOcrTimer = null;
         }
+    });
+
+    btnOrientLock?.addEventListener("click", () => {
+        orientLockEnabled = !orientLockEnabled;
+        if (orientLockEnabled && running) {
+            lockScannerOrientation({ allowFullscreenFallback: true });
+        } else {
+            unlockScannerOrientation();
+        }
+    });
+
+    btnReticle?.addEventListener("click", () => {
+        verticalGuide = !verticalGuide;
+        syncReticleGuide();
+        setStatus(
+            verticalGuide
+                ? "Vertical guide active (auto-rotates 90° for sideways door-jamb stickers)."
+                : "Horizontal guide active — scanning QR, barcodes & sticker text..."
+        );
     });
 
     btnReadOcr?.addEventListener("click", () => runLiveOcrCycle({ thorough: true }));

@@ -883,6 +883,11 @@ a:hover {
   overflow: hidden;
 }
 
+.hud-scanner-stage.is-vertical {
+  aspect-ratio: 4 / 5;
+  max-height: 58vh;
+}
+
 .hud-scanner-video {
   width: 100%;
   height: 100%;
@@ -900,6 +905,14 @@ a:hover {
   border-radius: var(--radius-sm);
   box-shadow: 0 0 0 9999px rgba(5, 8, 13, 0.56), var(--glow-cyan);
   pointer-events: none;
+  transition: inset 0.16s ease;
+}
+
+.hud-scanner-reticle.is-vertical {
+  left: 22%;
+  right: 22%;
+  top: 6%;
+  bottom: 6%;
 }
 
 .hud-scanner-reticle::after {
@@ -914,6 +927,29 @@ a:hover {
   letter-spacing: 0.08em;
   color: var(--accent-cyan);
   text-shadow: 0 1px 4px #000;
+}
+
+.hud-scanner-reticle.is-vertical::after {
+  content: "FRAME VERTICAL BARCODE OR STICKER";
+  bottom: 4px;
+}
+
+#vinScannerModal:fullscreen,
+#vinScannerModal:-webkit-full-screen {
+  padding: 10px;
+  background-color: var(--bg-void);
+}
+
+#vinScannerModal:fullscreen .hud-modal-dialog,
+#vinScannerModal:-webkit-full-screen .hud-modal-dialog {
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+}
+
+#vinScannerModal:fullscreen .hud-scanner-stage,
+#vinScannerModal:-webkit-full-screen .hud-scanner-stage {
+  max-height: 66vh;
 }
 
 .hud-scanner-controls {
