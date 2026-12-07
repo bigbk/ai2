@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Upgraded PDF Viewer with auto-highlighted CarMax-style vehicle options across 16 cross-OEM presets (Wheel Size, Packages, Navigation, 3rd Row, ADAS safety, Sunroof, Leather, Heated/Cooled, 360/Park, Audio, Tow, HUD, Liftgate/Remote Start, AWD/4WD) with Highlight All, solo chip filtering, matched-line jump navigation, and overlap-safe OCR/native highlighting."
+  },
+  {
+    "date": "2026-12-06",
     "note": "Added Nissan Window Sticker (Searchable OCR) alongside the standard Nissan sticker so scanned Nissan stickers support text selection, Ctrl+F search, and Option Inspector scanning."
   },
   {

@@ -1,0 +1,491 @@
+/**
+ * Reusable cross-OEM CarMax-style vehicle option preset taxonomy and overlap-safe matcher.
+ * Supports both native text PDFs and noisy OCR text layers cleanly.
+ */
+
+export const CATEGORY_META = Object.freeze({
+    core: { label: "Core", accent: "cyan", priority: 1 },
+    safety: { label: "Safety", accent: "amber", priority: 2 },
+    comfort: { label: "Comfort", accent: "emerald", priority: 2 },
+    capability: { label: "Capability", accent: "violet", priority: 2 },
+    search: { label: "Search", accent: "search", priority: 3 },
+});
+
+const WHEEL_CONTEXT_RE = /\b(?:wheels?|alloys?|forged|aluminum|steel|rims?|tires?)\b/i;
+
+export const OPTION_PRESETS = Object.freeze([
+    {
+        id: "wheel_size",
+        label: "Wheel Size",
+        category: "core",
+        priority: 2,
+        patterns: [
+            /(?<!\d)(?:1[5-9]|2[0-4])\s*(?:(?:"|”|''|″)(?!\d)|-?\s*in(?:ch(?:es)?)?\.?(?!\s*(?:fuel|city|hwy|highway|combined|years?|miles?|total|this|a|an|the)\b)\b)/gi,
+        ],
+        preferLine: (line) => WHEEL_CONTEXT_RE.test(line),
+    },
+    {
+        id: "packages",
+        label: "Packages",
+        category: "core",
+        priority: 1, // Generic bucket yields to specific feature highlights on overlap
+        patterns: [
+            /\bpackages?\b/gi,
+            /\bpkg\b/gi,
+            /\bequipment group\b/gi,
+            /\bpreferred equipment group\b/gi,
+            /\bquick order package\b/gi,
+            /\bcustomer preferred package\b/gi,
+            /\bvalue group\b/gi,
+            /\bamg line\b/gi,
+            /\bm sport\b/gi,
+            /\bs line\b/gi,
+            /\bblack optics\b/gi,
+            /\br-?line\b/gi,
+            /\bf sport\b/gi,
+            /\btrd\b/gi,
+            /\bz71\b/gi,
+            /\bfx4\b/gi,
+            /\bcold weather\b/gi,
+            /\btechnology group\b/gi,
+            /\bconvenience group\b/gi,
+        ],
+    },
+    {
+        id: "navigation",
+        label: "Navigation",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\bnavigation\b/gi,
+            /\bnavi\b/gi,
+            /\bnav system\b/gi,
+            /\bgps\b/gi,
+            /\broute guidance\b/gi,
+            /\bmmi navigation\b/gi,
+            /\bmbux navigation\b/gi,
+            /\blive cockpit\b/gi,
+            /\bsatellite-?linked\b/gi,
+            /\bgoogle built-in\b/gi,
+            /\buconnect[^\n\r]{0,40}\bnav(?:igation)?\b/gi,
+            /\bpcm\b/gi,
+        ],
+    },
+    {
+        id: "third_row",
+        label: "3rd Row",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\b3rd[- ]?row\b/gi,
+            /\bthird[- ]?row\b/gi,
+            /\b[78][- ]?passenger\b/gi,
+            /\b[78][- ]?seat(?:er|ing)?\b/gi,
+            /\bseven[- ]?passenger\b/gi,
+            /\beight[- ]?passenger\b/gi,
+            /\b50\/50 split\b/gi,
+            /\bpowerfold\b/gi,
+            /\bcaptain'?s? chairs?\b/gi,
+            /\bquad seating\b/gi,
+            /\bstow\s*'?n\s*go\b/gi,
+            /\bmagic slide\b/gi,
+        ],
+    },
+    {
+        id: "adaptive_cruise",
+        label: "Adaptive Cruise",
+        category: "safety",
+        priority: 2,
+        patterns: [
+            /\badaptive cruise\b/gi,
+            /\bacc\b/gi,
+            /\bdynamic radar cruise\b/gi,
+            /\bdrcc\b/gi,
+            /\bintelligent cruise\b/gi,
+            /\bicc\b/gi,
+            /\bsmart cruise\b/gi,
+            /\bscc\b/gi,
+            /\bdistronic\b/gi,
+            /\bactive cruise\b/gi,
+            /\bradar cruise\b/gi,
+            /\btraffic-?aware cruise\b/gi,
+            /\btacc\b/gi,
+            /\binnodrive\b/gi,
+            /\bpropilot\b/gi,
+            /\bbluecruise\b/gi,
+            /\bsuper cruise\b/gi,
+            /\bpilot assist\b/gi,
+            /\bhighway driving assist\b/gi,
+            /\bhda\b/gi,
+            /\btravel assist\b/gi,
+            /\biq\.?drive\b/gi,
+            /\beyesight\b/gi,
+            /\bhonda sensing\b/gi,
+            /\bacurawatch\b/gi,
+            /\btoyota safety sense\b/gi,
+            /\bco-?pilot360\b/gi,
+            /\bstop\s*(?:&|and)\s*go\b/gi,
+            /\blow-?speed follow\b/gi,
+            /\bautopilot\b/gi,
+        ],
+    },
+    {
+        id: "lane_keep",
+        label: "Lane Departure / Keep",
+        category: "safety",
+        priority: 2,
+        patterns: [
+            /\blane departure\b/gi,
+            /\bldw\b/gi,
+            /\blda\b/gi,
+            /\blane keep(?:ing)?\b/gi,
+            /\blka\b/gi,
+            /\blkas\b/gi,
+            /\blane centering\b/gi,
+            /\blca\b/gi,
+            /\blane tracing\b/gi,
+            /\blta\b/gi,
+            /\blane assist\b/gi,
+            /\blanesense\b/gi,
+            /\blane intervention\b/gi,
+            /\broad departure mitigation\b/gi,
+            /\brdm\b/gi,
+            /\blane following\b/gi,
+            /\blfa\b/gi,
+            /\bactive steering assist\b/gi,
+            /\bautosteer\b/gi,
+        ],
+    },
+    {
+        id: "blind_spot",
+        label: "Blind Spot",
+        category: "safety",
+        priority: 2,
+        patterns: [
+            /\bblind[- ]?spot\b/gi,
+            /\bbsm\b/gi,
+            /\bbsw\b/gi,
+            /\bbsi\b/gi,
+            /\bbsd\b/gi,
+            /\bbca\b/gi,
+            /\bblis\b/gi,
+            /\bside blind zone\b/gi,
+            /\bsbza\b/gi,
+            /\blane change alert\b/gi,
+            /\blane change assist\b/gi,
+            /\bside assist\b/gi,
+            /\bcross[- ]?traffic\b/gi,
+            /\brcta\b/gi,
+        ],
+    },
+    {
+        id: "sunroof",
+        label: "Sunroof / Glass Roof",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\bsunroof\b/gi,
+            /\bmoonroof\b/gi,
+            /\bskylight\b/gi,
+            /\bsky light\b/gi,
+            /\bfixed glass roof\b/gi,
+            /\b(?:all[- ]?|tinted |panoramic |power )?glass roof\b/gi,
+            /\bpanoramic\b/gi,
+            /\bpano\b/gi,
+            /\btwin[- ]?panel\b/gi,
+            /\bdual[- ]?pane\b/gi,
+            /\bvista roof\b/gi,
+            /\bskyview\b/gi,
+            /\bcommandview\b/gi,
+            /\bsolar roof\b/gi,
+            /\belectrochromic\b/gi,
+            /\bmagic sky\b/gi,
+            /\bsky lounge\b/gi,
+        ],
+    },
+    {
+        id: "leather",
+        label: "Leather / Upholstery",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\bleather\b/gi,
+            /\bnappa\b/gi,
+            /\bmerino\b/gi,
+            /\bvernasca\b/gi,
+            /\bvalcona\b/gi,
+            /\bsemi-?aniline\b/gi,
+            /\balcantara\b/gi,
+            /\bsuede\b/gi,
+            /\bmb-?tex\b/gi,
+            /\bsensatec\b/gi,
+            /\bnuluxe\b/gi,
+            /\bsoftex\b/gi,
+            /\bsyntex\b/gi,
+            /\bactivex\b/gi,
+            /\bleatherette\b/gi,
+        ],
+    },
+    {
+        id: "heated_cooled",
+        label: "Heated / Cooled",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\bheated seats?\b/gi,
+            /\bheated front\b/gi,
+            /\bheated rear\b/gi,
+            /\bheated steering\b/gi,
+            /\bventilated\b/gi,
+            /\bcooled seats?\b/gi,
+            /\bclimate controlled\b/gi,
+            /\bmassag(?:e|ing)\b/gi,
+            /\bmulticontour\b/gi,
+        ],
+    },
+    {
+        id: "park_360",
+        label: "360° / Park Assist",
+        category: "safety",
+        priority: 2,
+        patterns: [
+            /(?<!\$|\.)\b360(?:°)?\b/gi,
+            /\bsurround view\b/gi,
+            /\bsurround vision\b/gi,
+            /\baround view\b/gi,
+            /\bbird'?s? eye\b/gi,
+            /\bmulti-?terrain monitor\b/gi,
+            /\btop view\b/gi,
+            /\baerial view\b/gi,
+            /\bpark(?:ing)? assist\b/gi,
+            /\bparktronic\b/gi,
+            /\bparkpilot\b/gi,
+            /\bparking sensors?\b/gi,
+        ],
+    },
+    {
+        id: "premium_audio",
+        label: "Premium Audio",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\bbose\b/gi,
+            /\bharman\s*[/&]?\s*kardon\b/gi,
+            /\bbang\s*(?:&|and)\s*olufsen\b/gi,
+            /\bb&o\b/gi,
+            /\bburmester\b/gi,
+            /\bmeridian\b/gi,
+            /\bmark levinson\b/gi,
+            /\bbowers\s*(?:&|and)\s*wilkins\b/gi,
+            /\bmcintosh\b/gi,
+            /\bjbl\b/gi,
+            /\balpine\b/gi,
+            /\bbeats\b/gi,
+            /\bfender\b/gi,
+            /\bdynaudio\b/gi,
+            /\blexicon\b/gi,
+            /\bels studio\b/gi,
+            /\brevel\b/gi,
+            /\bakg\b/gi,
+            /\bklipsch\b/gi,
+            /\bsubwoofer\b/gi,
+            /\bpremium audio\b/gi,
+        ],
+    },
+    {
+        id: "tow_trailer",
+        label: "Tow / Trailer",
+        category: "capability",
+        priority: 2,
+        patterns: [
+            /\btow(?:ing)?\b/gi,
+            /\btrailer\b/gi,
+            /\bhitch\b/gi,
+            /\bclass\s*(?:iii|iv|3|4)\b/gi,
+            /\bbrake controller\b/gi,
+            /\bpro trailer\b/gi,
+            /\bmax trailering\b/gi,
+            /\bgooseneck\b/gi,
+            /\b5th wheel\b/gi,
+        ],
+    },
+    {
+        id: "hud",
+        label: "Heads-Up Display",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\bhead[s]?[- ]?up\b/gi,
+            /\bhud\b/gi,
+        ],
+    },
+    {
+        id: "liftgate_remote",
+        label: "Liftgate / Remote Start",
+        category: "capability",
+        priority: 2,
+        patterns: [
+            /\bpower liftgate\b/gi,
+            /\bhands-?free liftgate\b/gi,
+            /\bpower tailgate\b/gi,
+            /\bmulti-?pro\b/gi,
+            /\bmultiflex\b/gi,
+            /\bremote (?:engine )?start\b/gi,
+        ],
+    },
+    {
+        id: "awd_4wd",
+        label: "AWD / 4WD",
+        category: "capability",
+        priority: 2,
+        patterns: [
+            /\bawd\b/gi,
+            /\ball[- ]?wheel drive\b/gi,
+            /\b4wd\b/gi,
+            /\b4x4\b/gi,
+            /\bfour[- ]?wheel drive\b/gi,
+            /\bquattro\b/gi,
+            /\bxdrive\b/gi,
+            /\b4matic\b/gi,
+            /\bsh-?awd\b/gi,
+            /\bsymmetrical\b/gi,
+            /\bhtrac\b/gi,
+            /\b4motion\b/gi,
+            /\bquadra-?(?:trac|drive)\b/gi,
+            /\be-?four\b/gi,
+            /\blocking differential\b/gi,
+        ],
+    },
+]);
+
+export const PRESET_BY_ID = Object.freeze(
+    Object.fromEntries(OPTION_PRESETS.map((p) => [p.id, p])),
+);
+
+export function escapeRegExp(text) {
+    return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Scan a single line of text for all active presets (and optional free-text search terms).
+ * Returns raw match intervals sorted by start index; each hit includes preset/category metadata.
+ */
+export function findRawLineMatches(lineText, { activePresetIds = null, searchTerms = [] } = {}) {
+    const rawHits = [];
+    if (!lineText) return rawHits;
+
+    for (const preset of OPTION_PRESETS) {
+        if (activePresetIds && !activePresetIds.has(preset.id)) continue;
+        const preferred = typeof preset.preferLine === "function" ? preset.preferLine(lineText) : false;
+
+        for (const pattern of preset.patterns) {
+            const rx = new RegExp(pattern.source, pattern.flags);
+            let m;
+            while ((m = rx.exec(lineText)) !== null) {
+                if (!m[0]) {
+                    rx.lastIndex += 1;
+                    continue;
+                }
+                rawHits.push({
+                    start: m.index,
+                    end: m.index + m[0].length,
+                    presetId: preset.id,
+                    label: preset.label,
+                    category: preset.category,
+                    priority: preset.priority ?? 2,
+                    preferred,
+                    matchedText: m[0],
+                });
+            }
+        }
+    }
+
+    for (const term of searchTerms) {
+        const needle = String(term || "").trim();
+        if (needle.length < 2) continue;
+        const rx = new RegExp(escapeRegExp(needle), "gi");
+        let m;
+        while ((m = rx.exec(lineText)) !== null) {
+            if (!m[0]) {
+                rx.lastIndex += 1;
+                continue;
+            }
+            rawHits.push({
+                start: m.index,
+                end: m.index + m[0].length,
+                presetId: `search:${needle.toLowerCase()}`,
+                label: `Search: "${needle}"`,
+                category: "search",
+                priority: CATEGORY_META.search.priority,
+                preferred: true,
+                matchedText: m[0],
+            });
+        }
+    }
+
+    return rawHits;
+}
+
+/**
+ * Merge/deduplicate overlapping character ranges within a single span.
+ * Prefers higher-priority feature categories over generic "Packages", and collects
+ * every overlapping preset label onto each non-overlapping segment for tooltip display.
+ */
+export function mergeSpanRanges(ranges) {
+    if (!ranges || !ranges.length) return [];
+
+    // Split into atomic non-overlapping segments along all range boundaries.
+    const cuts = new Set();
+    for (const r of ranges) {
+        if (r.end > r.start) {
+            cuts.add(r.start);
+            cuts.add(r.end);
+        }
+    }
+    const points = Array.from(cuts).sort((a, b) => a - b);
+    const segments = [];
+
+    for (let i = 0; i < points.length - 1; i += 1) {
+        const segStart = points[i];
+        const segEnd = points[i + 1];
+        const covering = ranges.filter((r) => r.start <= segStart && r.end >= segEnd);
+        if (!covering.length) continue;
+
+        // Winner determines visual highlight category: higher priority first, then shorter/tighter match
+        covering.sort((a, b) => {
+            if ((b.priority ?? 0) !== (a.priority ?? 0)) {
+                return (b.priority ?? 0) - (a.priority ?? 0);
+            }
+            return (a.end - a.start) - (b.end - b.start);
+        });
+        const winner = covering[0];
+        const labels = [];
+        const seenLabels = new Set();
+        for (const item of covering) {
+            if (!seenLabels.has(item.label)) {
+                seenLabels.add(item.label);
+                labels.push(item.label);
+            }
+        }
+
+        const prev = segments[segments.length - 1];
+        if (
+            prev
+            && prev.end === segStart
+            && prev.category === winner.category
+            && prev.labelsKey === labels.join("|")
+        ) {
+            prev.end = segEnd;
+        } else {
+            segments.push({
+                start: segStart,
+                end: segEnd,
+                category: winner.category,
+                labels,
+                labelsKey: labels.join("|"),
+            });
+        }
+    }
+
+    return segments;
+}

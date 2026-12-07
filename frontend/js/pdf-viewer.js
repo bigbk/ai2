@@ -1,4 +1,10 @@
 import { getActionUrl, getAuthToken, getClientId, getServiceUrl } from "./api.js";
+import {
+    OPTION_PRESETS,
+    PRESET_BY_ID,
+    findRawLineMatches,
+    mergeSpanRanges,
+} from "./sticker-presets.js";
 
 const PDFJS_CDN_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs";
 const PDFJS_WORKER_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.worker.min.mjs";
@@ -39,6 +45,7 @@ const elShell = document.getElementById("pdfShell");
 const elStage = document.getElementById("pdfStage");
 const elInspector = document.getElementById("pdfInspector");
 const elOptionInput = document.getElementById("pdfOptionInput");
+const elPresetChips = document.getElementById("pdfPresetChips");
 const elOptionResults = document.getElementById("pdfOptionResults");
 const elExtractedText = document.getElementById("pdfExtractedText");
 const elTextStats = document.getElementById("pdfTextStats");
@@ -48,6 +55,8 @@ const btnPrint = document.getElementById("btnPrintPdf");
 const btnRaw = document.getElementById("btnRawPdf");
 const btnCopyText = document.getElementById("btnCopyPdfText");
 const btnToggleInspector = document.getElementById("btnToggleInspector");
+const btnHighlightAll = document.getElementById("btnHighlightAll");
+const btnClearHighlights = document.getElementById("btnClearHighlights");
 
 let currentPdfBytes = null;
 let currentBlobUrl = null;
@@ -60,6 +69,10 @@ let extractedPages = []; // [{ pageNum, text, lines }]
 let fullExtractedText = "";
 let pdfjsLibPromise = null;
 let renderGeneration = 0;
+let highlightMode = "all"; // "all" | "solo" | "none"
+let activeSoloPresetId = null;
+let pageLineModels = []; // [{ pageNum, spans, lineText, charMap }]
+let presetScanState = { totalHits: 0, matchedPresetCount: 0, countsById: {}, linesById: {} };
 
 function loadPdfJs() {
     if (!pdfjsLibPromise) {
@@ -156,6 +169,7 @@ async function renderAllPages(pdfjsLib) {
     if (!pdfDoc) return;
     const gen = ++renderGeneration;
     elPagesContainer.replaceChildren();
+    pageLineModels = [];
 
     const firstPage = await pdfDoc.getPage(1);
     if (gen !== renderGeneration) return;
@@ -164,7 +178,6 @@ async function renderAllPages(pdfjsLib) {
     elZoomLabel.textContent = zoomMode === "fit" ? `FIT (${Math.round(scale * 100)}%)` : `${Math.round(scale * 100)}%`;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    const activeQueries = parseOptionTerms(elOptionInput.value);
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
         if (gen !== renderGeneration) return;
@@ -216,10 +229,13 @@ async function renderAllPages(pdfjsLib) {
             });
             await tl.render();
         }
-        if (activeQueries.length) {
-            highlightTextLayer(textLayerDiv, activeQueries);
-        }
+        pageLineModels.push(...buildPageLineModels(pageNum, textLayerDiv));
     }
+
+    scanDocumentPresets();
+    applyDocumentHighlights();
+    renderPresetChips();
+    renderOptionDrawer();
 }
 
 /**
@@ -275,6 +291,411 @@ async function extractAllText() {
     }
 }
 
+function buildPageLineModels(pageNum, textLayerDiv) {
+    const spans = Array.from(textLayerDiv.querySelectorAll("span")).filter(
+        (sp) => !sp.querySelector("span") && (sp.textContent || "").length > 0,
+    );
+    if (!spans.length) return [];
+
+    const layerRect = textLayerDiv.getBoundingClientRect();
+    const measured = spans.map((sp) => {
+        sp.dataset.rawText = sp.textContent || "";
+        const rect = sp.getBoundingClientRect();
+        const valid = rect.height > 0 && layerRect.width > 0;
+        const left = valid ? rect.left - layerRect.left : parseFloat(sp.style.left || "0") * 10;
+        const top = valid ? rect.top - layerRect.top : parseFloat(sp.style.top || "0") * 10;
+        const height = valid ? rect.height : 12;
+        const right = valid ? rect.right - layerRect.left : left + sp.dataset.rawText.length * 6;
+        return { sp, left, top, right, height };
+    });
+
+    // Group spans into horizontal visual rows, then split multi-column gaps within each row
+    measured.sort((a, b) => (Math.abs(a.top - b.top) <= 4 ? a.left - b.left : a.top - b.top));
+    const rows = [];
+    for (const item of measured) {
+        const lastRow = rows[rows.length - 1];
+        if (!lastRow) {
+            rows.push([item]);
+            continue;
+        }
+        const ref = lastRow[0];
+        const tol = Math.max(4, Math.min(ref.height, item.height) * 0.48);
+        if (Math.abs(item.top - ref.top) <= tol) {
+            lastRow.push(item);
+        } else {
+            rows.push([item]);
+        }
+    }
+
+    const models = [];
+    for (const row of rows) {
+        row.sort((a, b) => a.left - b.left);
+        const colSegments = [];
+        for (const item of row) {
+            const curSeg = colSegments[colSegments.length - 1];
+            if (!curSeg) {
+                colSegments.push([item]);
+                continue;
+            }
+            const prev = curSeg[curSeg.length - 1];
+            const gap = item.left - prev.right;
+            const colThreshold = Math.max(26, Math.min(prev.height, item.height) * 2.4);
+            if (gap > colThreshold) {
+                colSegments.push([item]);
+            } else {
+                curSeg.push(item);
+            }
+        }
+
+        for (const seg of colSegments) {
+            let lineText = "";
+            const charMap = [];
+            for (const item of seg) {
+                const raw = item.sp.dataset.rawText || "";
+                if (!raw) continue;
+                if (
+                    lineText.length > 0
+                    && !/\s$/.test(lineText)
+                    && !/^\s/.test(raw)
+                ) {
+                    lineText += " ";
+                    charMap.push({ sp: null, localIdx: -1 });
+                }
+                for (let idx = 0; idx < raw.length; idx += 1) {
+                    lineText += raw[idx];
+                    charMap.push({ sp: item.sp, localIdx: idx });
+                }
+            }
+            const cleanLine = lineText.replace(/\s+/g, " ").trim();
+            if (cleanLine) {
+                models.push({
+                    pageNum,
+                    spans: seg.map((s) => s.sp),
+                    lineText,
+                    cleanLine,
+                    charMap,
+                });
+            }
+        }
+    }
+    return models;
+}
+
+function scanDocumentPresets() {
+    const countsById = {};
+    const linesById = {};
+    for (const preset of OPTION_PRESETS) {
+        countsById[preset.id] = 0;
+        linesById[preset.id] = [];
+    }
+
+    const allPresetIds = new Set(OPTION_PRESETS.map((p) => p.id));
+    for (const model of pageLineModels) {
+        const hits = findRawLineMatches(model.lineText, { activePresetIds: allPresetIds });
+        if (!hits.length) continue;
+        const perPresetSeenOnLine = new Map();
+        for (const hit of hits) {
+            if (!perPresetSeenOnLine.has(hit.presetId)) {
+                perPresetSeenOnLine.set(hit.presetId, {
+                    pageNum: model.pageNum,
+                    lineText: model.cleanLine,
+                    preferred: hit.preferred,
+                    spans: model.spans,
+                    anchorSpan: model.spans[0],
+                    hitCount: 0,
+                });
+            }
+            perPresetSeenOnLine.get(hit.presetId).hitCount += 1;
+        }
+        for (const [presetId, entry] of perPresetSeenOnLine.entries()) {
+            countsById[presetId] += entry.hitCount;
+            linesById[presetId].push(entry);
+        }
+    }
+
+    // For Wheel Size, sort wheel-context lines (wheel/alloy/forged/etc.) first
+    if (linesById.wheel_size?.length) {
+        linesById.wheel_size.sort((a, b) => Number(b.preferred) - Number(a.preferred));
+    }
+
+    let totalHits = 0;
+    let matchedPresetCount = 0;
+    for (const preset of OPTION_PRESETS) {
+        const count = countsById[preset.id] || 0;
+        totalHits += count;
+        if (count > 0) matchedPresetCount += 1;
+    }
+
+    presetScanState = { totalHits, matchedPresetCount, countsById, linesById };
+    if (btnHighlightAll) {
+        btnHighlightAll.textContent = `Highlight All (${totalHits})`;
+    }
+    if (btnToggleInspector) {
+        btnToggleInspector.textContent = matchedPresetCount > 0
+            ? `Search / Options (${matchedPresetCount})`
+            : "Search / Options";
+    }
+}
+
+function restoreSpanText(span) {
+    if (!span.dataset.highlighted) return;
+    span.textContent = span.dataset.rawText ?? span.textContent;
+    delete span.dataset.highlighted;
+}
+
+function applyDocumentHighlights() {
+    elPagesContainer.querySelectorAll(".textLayer span[data-highlighted='1']").forEach(restoreSpanText);
+
+    let activePresetIds = new Set();
+    if (highlightMode === "all") {
+        activePresetIds = new Set(OPTION_PRESETS.map((p) => p.id));
+    } else if (highlightMode === "solo" && activeSoloPresetId) {
+        activePresetIds = new Set([activeSoloPresetId]);
+    }
+    const searchTerms = parseOptionTerms(elOptionInput.value);
+    if (!activePresetIds.size && !searchTerms.length) return;
+
+    const spanRanges = new Map();
+    for (const model of pageLineModels) {
+        const hits = findRawLineMatches(model.lineText, { activePresetIds, searchTerms });
+        if (!hits.length) continue;
+
+        for (const hit of hits) {
+            let curSpan = null;
+            let curStart = -1;
+            let curEnd = -1;
+            const flushRange = () => {
+                if (!curSpan || curStart < 0 || curEnd <= curStart) return;
+                let list = spanRanges.get(curSpan);
+                if (!list) {
+                    list = [];
+                    spanRanges.set(curSpan, list);
+                }
+                list.push({
+                    start: curStart,
+                    end: curEnd,
+                    label: hit.label,
+                    category: hit.category,
+                    priority: hit.priority,
+                });
+            };
+
+            for (let i = hit.start; i < hit.end && i < model.charMap.length; i += 1) {
+                const entry = model.charMap[i];
+                if (!entry || !entry.sp) {
+                    flushRange();
+                    curSpan = null;
+                    curStart = -1;
+                    curEnd = -1;
+                    continue;
+                }
+                if (entry.sp === curSpan && entry.localIdx === curEnd) {
+                    curEnd += 1;
+                } else {
+                    flushRange();
+                    curSpan = entry.sp;
+                    curStart = entry.localIdx;
+                    curEnd = entry.localIdx + 1;
+                }
+            }
+            flushRange();
+        }
+    }
+
+    for (const [span, rawRanges] of spanRanges.entries()) {
+        const rawText = span.dataset.rawText ?? span.textContent ?? "";
+        const merged = mergeSpanRanges(rawRanges);
+        if (!merged.length) continue;
+
+        const frag = document.createDocumentFragment();
+        let cursor = 0;
+        for (const seg of merged) {
+            if (seg.start > cursor) {
+                frag.appendChild(document.createTextNode(rawText.slice(cursor, seg.start)));
+            }
+            const mark = document.createElement("mark");
+            mark.className = `hud-opt-mark hud-opt-cat-${seg.category}`;
+            mark.title = seg.labels.join(" · ");
+            mark.textContent = rawText.slice(seg.start, seg.end);
+            frag.appendChild(mark);
+            cursor = seg.end;
+        }
+        if (cursor < rawText.length) {
+            frag.appendChild(document.createTextNode(rawText.slice(cursor)));
+        }
+        span.replaceChildren(frag);
+        span.dataset.highlighted = "1";
+    }
+}
+
+function renderPresetChips() {
+    if (!elPresetChips) return;
+    elPresetChips.replaceChildren();
+
+    if (btnHighlightAll) {
+        btnHighlightAll.classList.toggle("is-active", highlightMode === "all");
+        btnHighlightAll.setAttribute("aria-pressed", String(highlightMode === "all"));
+    }
+
+    for (const preset of OPTION_PRESETS) {
+        const count = presetScanState.countsById[preset.id] || 0;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hud-chip hud-chip-cat";
+        if (count === 0) btn.classList.add("is-empty");
+        if (highlightMode === "solo" && activeSoloPresetId === preset.id) {
+            btn.classList.add("is-solo");
+        }
+        btn.dataset.presetId = preset.id;
+        btn.setAttribute("aria-pressed", String(highlightMode === "solo" && activeSoloPresetId === preset.id));
+
+        const dot = document.createElement("span");
+        dot.className = "hud-chip-dot";
+        dot.dataset.cat = preset.category;
+
+        const labelEl = document.createElement("span");
+        labelEl.textContent = preset.label;
+
+        const countEl = document.createElement("span");
+        countEl.className = "hud-chip-count";
+        countEl.textContent = String(count);
+
+        btn.append(dot, labelEl, countEl);
+        elPresetChips.appendChild(btn);
+    }
+}
+
+function jumpToPdfAnchor(entry) {
+    if (!entry) return;
+    const spans = entry.spans || (entry.anchorSpan ? [entry.anchorSpan] : []);
+    const marks = spans.flatMap((sp) => Array.from(sp.querySelectorAll(".hud-opt-mark")));
+    const targetEl = marks[0] || entry.anchorSpan || elPagesContainer.querySelector(`.hud-pdf-page-card[data-page="${entry.pageNum}"]`);
+    targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+    marks.forEach((m) => {
+        m.classList.remove("is-jump-pulse");
+        void m.offsetWidth;
+        m.classList.add("is-jump-pulse");
+        setTimeout(() => m.classList.remove("is-jump-pulse"), 1400);
+    });
+}
+
+function renderOptionDrawer() {
+    elOptionResults.replaceChildren();
+    const queryInput = elOptionInput.value;
+    const searchResults = queryInput.trim() ? analyzePdfOptions(extractedPages, queryInput) : [];
+
+    for (const res of searchResults) {
+        const card = document.createElement("div");
+        card.className = `hud-pdf-opt-item ${res.found ? "is-found" : "is-missing"}`;
+
+        const head = document.createElement("div");
+        head.className = "hud-pdf-opt-head";
+        const name = document.createElement("span");
+        name.textContent = `Search: ${res.term}`;
+        const badge = document.createElement("span");
+        badge.className = `hud-badge ${res.found ? "hud-badge-ok" : "hud-badge-muted"}`;
+        badge.textContent = res.found ? `FOUND (${res.count})` : "NOT FOUND";
+        head.append(name, badge);
+        card.appendChild(head);
+
+        res.matches.forEach((m) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "hud-pdf-opt-snippet";
+            btn.textContent = `P.${m.pageNum}: ${m.line}`;
+            btn.addEventListener("click", () => {
+                const matchModel = pageLineModels.find(
+                    (lm) => lm.pageNum === m.pageNum && lm.cleanLine.toLowerCase().includes(res.term.toLowerCase()),
+                );
+                jumpToPdfAnchor(matchModel ? { pageNum: m.pageNum, anchorSpan: matchModel.spans[0] } : { pageNum: m.pageNum });
+            });
+            card.appendChild(btn);
+        });
+        elOptionResults.appendChild(card);
+    }
+
+    if (highlightMode === "solo" && activeSoloPresetId) {
+        const preset = PRESET_BY_ID[activeSoloPresetId];
+        const lines = presetScanState.linesById[activeSoloPresetId] || [];
+        const card = document.createElement("div");
+        card.className = `hud-pdf-opt-item ${lines.length ? "is-found" : "is-missing"}`;
+        card.dataset.cat = preset.category;
+
+        const head = document.createElement("div");
+        head.className = "hud-pdf-opt-head";
+        const titleEl = document.createElement("span");
+        titleEl.textContent = `${preset.label} (Solo — click chip again for All)`;
+        const badge = document.createElement("span");
+        badge.className = `hud-badge ${lines.length ? "hud-badge-ok" : "hud-badge-muted"}`;
+        badge.textContent = `${presetScanState.countsById[preset.id] || 0} HIT(S)`;
+        head.append(titleEl, badge);
+        card.appendChild(head);
+
+        if (!lines.length) {
+            const empty = document.createElement("div");
+            empty.className = "text-muted-hud";
+            empty.textContent = `No ${preset.label} mentions found on this PDF.`;
+            card.appendChild(empty);
+        } else {
+            lines.forEach((entry) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "hud-pdf-opt-snippet";
+                btn.textContent = `P.${entry.pageNum}: ${entry.lineText}`;
+                btn.addEventListener("click", () => jumpToPdfAnchor(entry));
+                card.appendChild(btn);
+            });
+        }
+        elOptionResults.appendChild(card);
+        return;
+    }
+
+    if (highlightMode === "all") {
+        const detected = OPTION_PRESETS.filter((p) => (presetScanState.countsById[p.id] || 0) > 0);
+        if (!detected.length && !searchResults.length) {
+            const empty = document.createElement("div");
+            empty.className = "text-muted-hud";
+            empty.textContent = "No standard vehicle options detected in this PDF's text layer (use Searchable OCR for image-only stickers).";
+            elOptionResults.appendChild(empty);
+            return;
+        }
+        for (const preset of detected) {
+            const lines = presetScanState.linesById[preset.id] || [];
+            const card = document.createElement("div");
+            card.className = "hud-pdf-opt-item is-found";
+            card.dataset.cat = preset.category;
+
+            const head = document.createElement("div");
+            head.className = "hud-pdf-opt-head";
+            const name = document.createElement("span");
+            name.textContent = preset.label;
+            const badge = document.createElement("span");
+            badge.className = "hud-badge hud-badge-ok";
+            badge.textContent = `${presetScanState.countsById[preset.id]} HIT(S)`;
+            head.append(name, badge);
+            card.appendChild(head);
+
+            lines.slice(0, 4).forEach((entry) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "hud-pdf-opt-snippet";
+                btn.textContent = `P.${entry.pageNum}: ${entry.lineText}`;
+                btn.addEventListener("click", () => jumpToPdfAnchor(entry));
+                card.appendChild(btn);
+            });
+            elOptionResults.appendChild(card);
+        }
+        return;
+    }
+
+    if (!searchResults.length) {
+        const empty = document.createElement("div");
+        empty.className = "text-muted-hud";
+        empty.textContent = "Highlights cleared. Click Highlight All, solo a preset chip, or type keywords above.";
+        elOptionResults.appendChild(empty);
+    }
+}
+
 function parseOptionTerms(raw) {
     return String(raw || "")
         .split(/[,;\n]+/)
@@ -282,25 +703,8 @@ function parseOptionTerms(raw) {
         .filter((s) => s.length >= 2);
 }
 
-function highlightTextLayer(layerEl, terms) {
-    const lowerTerms = terms.map((t) => t.toLowerCase());
-    layerEl.querySelectorAll("span").forEach((sp) => {
-        const txt = (sp.textContent || "").toLowerCase();
-        const hit = lowerTerms.some((term) => txt.includes(term));
-        sp.classList.toggle("hud-pdf-match", hit);
-    });
-}
-
-function refreshHighlights() {
-    const terms = parseOptionTerms(elOptionInput.value);
-    elPagesContainer.querySelectorAll(".textLayer").forEach((layer) => {
-        highlightTextLayer(layer, terms);
-    });
-}
-
 /**
- * Analyze extracted PDF lines against one or more option/package keywords.
- * Structured result shape provides direct foundation for Phase 2 rule/option checks.
+ * Analyze extracted PDF lines against one or more free-text option/package keywords.
  */
 export function analyzePdfOptions(pages, queryInput) {
     const terms = parseOptionTerms(queryInput);
@@ -324,46 +728,8 @@ export function analyzePdfOptions(pages, queryInput) {
 }
 
 function runOptionAnalysis(queryInput) {
-    const results = analyzePdfOptions(extractedPages, queryInput);
-    elOptionResults.replaceChildren();
-    refreshHighlights();
-
-    if (!results.length) {
-        const empty = document.createElement("div");
-        empty.className = "text-muted-hud";
-        empty.textContent = "Enter comma-separated option keywords above or pick a preset chip.";
-        elOptionResults.appendChild(empty);
-        return;
-    }
-
-    results.forEach((res) => {
-        const card = document.createElement("div");
-        card.className = `hud-pdf-opt-item ${res.found ? "is-found" : "is-missing"}`;
-
-        const head = document.createElement("div");
-        head.className = "hud-pdf-opt-head";
-        const name = document.createElement("span");
-        name.textContent = res.term;
-        const badge = document.createElement("span");
-        badge.className = `hud-badge ${res.found ? "hud-badge-ok" : "hud-badge-muted"}`;
-        badge.textContent = res.found ? `FOUND (${res.count})` : "NOT FOUND";
-        head.append(name, badge);
-        card.appendChild(head);
-
-        res.matches.forEach((m) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "hud-pdf-opt-snippet";
-            btn.textContent = `P.${m.pageNum}: ${m.line}`;
-            btn.addEventListener("click", () => {
-                const pageCard = elPagesContainer.querySelector(`.hud-pdf-page-card[data-page="${m.pageNum}"]`);
-                pageCard?.scrollIntoView({ behavior: "smooth", block: "start" });
-            });
-            card.appendChild(btn);
-        });
-
-        elOptionResults.appendChild(card);
-    });
+    applyDocumentHighlights();
+    renderOptionDrawer();
 }
 
 function renderIframeFallback(blob) {
@@ -522,17 +888,42 @@ elOptionInput?.addEventListener("keydown", (e) => {
 });
 
 elOptionInput?.addEventListener("input", () => {
-    if (!elOptionInput.value.trim()) {
-        runOptionAnalysis("");
-    }
+    runOptionAnalysis(elOptionInput.value);
 });
 
-document.getElementById("pdfQuickChips")?.addEventListener("click", (e) => {
-    const chip = e.target.closest("[data-kw]");
+btnHighlightAll?.addEventListener("click", () => {
+    highlightMode = highlightMode === "all" ? "none" : "all";
+    activeSoloPresetId = null;
+    applyDocumentHighlights();
+    renderPresetChips();
+    renderOptionDrawer();
+});
+
+btnClearHighlights?.addEventListener("click", () => {
+    highlightMode = "none";
+    activeSoloPresetId = null;
+    elOptionInput.value = "";
+    applyDocumentHighlights();
+    renderPresetChips();
+    renderOptionDrawer();
+});
+
+elPresetChips?.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-preset-id]");
     if (!chip) return;
-    const kw = chip.getAttribute("data-kw") || "";
-    elOptionInput.value = kw;
-    runOptionAnalysis(kw);
+    const presetId = chip.getAttribute("data-preset-id");
+    if (!presetId || !PRESET_BY_ID[presetId]) return;
+
+    if (highlightMode === "solo" && activeSoloPresetId === presetId) {
+        highlightMode = "all";
+        activeSoloPresetId = null;
+    } else {
+        highlightMode = "solo";
+        activeSoloPresetId = presetId;
+    }
+    applyDocumentHighlights();
+    renderPresetChips();
+    renderOptionDrawer();
 });
 
 btnCopyText?.addEventListener("click", async () => {
