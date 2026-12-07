@@ -70,6 +70,7 @@
         { "label": "CFX History (Partner Inv. Only)", "action": "cfx_history", "tag": "PARTNER", "tagClass": "tag-copy" },
         { "label": "NHTSA Recalls & Complaints", "service": "nhtsa_safety", "tag": "POP-UP", "tagClass": "tag-popup" },
         { "label": "Stat VIN History", "action": "stat", "tag": "VIN", "tagClass": "tag-ready" },
+        { "label": "Stat VIN Report (PDF)", "action": "statvin_pdf", "tag": "PDF", "tagClass": "tag-popup" },
         { "label": "iSeeCars Stickers", "href": "https://windowstickerlookup.com/?submit=See+my+sticker", "copyVin": true, "tag": "COPY", "tagClass": "tag-copy" },
         { "label": "Clairvo (ex-Carwiser)", "href": "https://clairvocars.com/" },
         { "label": "Bidhistory / Salvage", "action": "bidhistory", "tag": "VIN", "tagClass": "tag-ready" },
@@ -191,6 +192,7 @@
   "universalModules": [
     { "title": "Window Sticker (J.D. Power)", "desc": "J.D. Power window sticker lookup & decoder.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "action": "jdpower_sticker" },
     { "title": "Window Sticker (Velocity)", "desc": "Monroney PDF (active dealer inventory only).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "velocity_sticker" },
+    { "title": "Stat VIN Report (PDF)", "desc": "Printable stat.vin auction specs & photo report PDF.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "statvin_pdf" },
     { "title": "Velocity Dealer Search", "desc": "Search Velocity dealer listings for this VIN.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "velocity_google" },
     { "title": "MMR Data (Manheim)", "desc": "Manheim Market Report lookup by VIN.", "type": "PORTAL", "status": "LOGIN REQUIRED", "badge": "warn", "action": "manheim_mmr" },
     { "title": "Sales Brochures", "desc": "Model-year PDF brochures on AutoBrochures.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "autobrochures" },

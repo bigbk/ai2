@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Added Stat VIN Report (PDF) right below Stat VIN History and in Universal Modules: builds a downloadable multi-page PDF with full auction specs, sale history, and gallery photos in the PDF viewer."
+  },
+  {
+    "date": "2026-12-06",
     "note": "VIN Camera Scanner now locks app screen orientation while scanning and adds a Horizontal/Vertical guide toggle plus automatic 90-degree rotated frame detection for sideways door-jamb barcodes."
   },
   {

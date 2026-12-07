@@ -1197,6 +1197,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         "toyota_sticker_ds",
         "volvo_sticker",
         "velocity_sticker",
+        "statvin_pdf",
     ]);
 
     function openPdfWrapper(cfg) {
