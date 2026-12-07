@@ -1505,8 +1505,11 @@ a:hover {
 .hud-pdf-canvas-wrap .textLayer {
   position: absolute;
   inset: 0;
-  opacity: 0.28;
+  opacity: 1;
+  z-index: 2;
   line-height: 1;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .hud-pdf-canvas-wrap .textLayer span {
@@ -1515,11 +1518,11 @@ a:hover {
 }
 
 .hud-pdf-canvas-wrap .textLayer span::selection {
-  background: rgba(60, 232, 255, 0.45);
+  background: rgba(60, 232, 255, 0.28);
 }
 
 .hud-pdf-canvas-wrap .textLayer span.hud-pdf-match {
-  background-color: rgba(255, 176, 32, 0.55);
+  background-color: rgba(255, 176, 32, 0.35);
   border-radius: 2px;
 }
 

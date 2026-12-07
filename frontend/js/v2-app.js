@@ -1191,6 +1191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         "maserati_sticker",
         "mitsubishi_sticker",
         "nissan_sticker_ds",
+        "nissan_sticker_ocr",
         "porsche_sticker",
         "subaru_sticker",
         "toyota_sticker_ddoa",

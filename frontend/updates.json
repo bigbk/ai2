@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Added Nissan Window Sticker (Searchable OCR) alongside the standard Nissan sticker so scanned Nissan stickers support text selection, Ctrl+F search, and Option Inspector scanning."
+  },
+  {
+    "date": "2026-12-06",
     "note": "Added Stat VIN Report (PDF) right below Stat VIN History: builds a downloadable multi-page PDF with auction specs, sale history, and gallery photos in the PDF viewer (removed duplicate entries from Universal Modules and Additional Research Tools)."
   },
   {

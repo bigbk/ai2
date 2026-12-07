@@ -197,6 +197,7 @@ async function renderAllPages(pdfjsLib) {
 
         const textLayerDiv = document.createElement("div");
         textLayerDiv.className = "textLayer";
+        textLayerDiv.style.setProperty("--scale-factor", String(scale));
 
         canvasWrap.append(canvas, textLayerDiv);
         card.append(pageHdr, canvasWrap);
@@ -384,7 +385,11 @@ async function fetchAndRenderPdf() {
     }
 
     initHeader();
-    showLoading("Fetching factory PDF...");
+    showLoading(
+        targetId.endsWith("_ocr")
+            ? "Fetching factory PDF & running OCR (up to ~15s on first lookup)..."
+            : "Fetching factory PDF...",
+    );
     btnDownload.disabled = true;
     btnPrint.disabled = true;
     elServerBadge.classList.add("is-hidden");
