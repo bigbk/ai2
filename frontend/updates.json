@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Refined PDF Viewer option scanner to the exact 20 CarMax vehicle option filters, adding dedicated Air Suspension (MagneRide, Quadra-Lift, AIRMATIC) and Seat Massagers presets while removing non-CarMax noise."
+  },
+  {
+    "date": "2026-12-06",
     "note": "Fixed PDF Viewer option matching for Unicode en-dashes/em-dashes and curly quotes (Stellantis/OEM stickers), added the Lighting & Driver Assist preset (26 presets total), and expanded OEM terms across wheels, seats, ADAS, suspension, and truck utility."
   },
   {
