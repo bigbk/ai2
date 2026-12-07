@@ -11,7 +11,19 @@ export const CATEGORY_META = Object.freeze({
     search: { label: "Search", priority: 3 },
 });
 
-const WHEEL_CONTEXT_RE = /\b(?:wheels?|alloys?|forged|aluminum|steel|rims?|tires?)\b/i;
+/**
+ * Normalize Unicode dashes, curly quotes, and non-breaking spaces strictly 1-char-to-1-char
+ * so match [start, end) indices remain exact against the unnormalized original PDF.js spans.
+ */
+export function normalizeForMatch(str) {
+    return String(str || "")
+        .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-")
+        .replace(/[\u2018\u2019\u201B\u2032]/g, "'")
+        .replace(/[\u201C\u201D\u201F\u2033]/g, '"')
+        .replace(/[\u00A0\u2007\u202F]/g, " ");
+}
+
+const WHEEL_CONTEXT_RE = /\b(?:whls?|wheels?|alum|aluminum|alloy|forged|machined|polished|painted|steel|rims?|tires?)\b/i;
 
 export const OPTION_PRESETS = Object.freeze([
     // --- Core ---
@@ -21,9 +33,9 @@ export const OPTION_PRESETS = Object.freeze([
         category: "core",
         priority: 2,
         patterns: [
-            /(?<!\d)(?:1[5-9]|2[0-4])\s*(?:(?:"|”|''|″)(?!\d)|-?\s*in(?:ch(?:es)?)?\.?(?!\s*(?:fuel|city|hwy|highway|combined|years?|miles?|total|this|a|an|the)\b)\b)/gi,
+            /(?<!\d)(?:1[5-9]|2[0-4])\s*(?:"|''|-?\s*in(?:ch(?:es)?)?\.?(?!\s*(?:fuel|city|hwy|highway|combined|years?|miles?|total|this|a|an|the)\b)\b)(?:\s*x\s*\d+(?:\.\d+)?\s*(?:"|''|-?\s*in(?:ch(?:es)?)?\.?))?/gi,
         ],
-        preferLine: (line) => WHEEL_CONTEXT_RE.test(line),
+        preferLine: (line) => WHEEL_CONTEXT_RE.test(normalizeForMatch(line)),
     },
     {
         id: "packages",
@@ -112,6 +124,15 @@ export const OPTION_PRESETS = Object.freeze([
             /\bstop\s*(?:&|and)\s*go\b/gi,
             /\blow-?speed follow\b/gi,
             /\bautopilot\b/gi,
+            /\bmazda radar cruise\b/gi,
+            /\bmrcc\b/gi,
+            /\bi-?activsense\b/gi,
+            /\bfollowing distance indicator\b/gi,
+            /\btraffic jam assist\b/gi,
+            /\btja\b/gi,
+            /\bdriver assistance\b/gi,
+            /\bdriving assistant\b/gi,
+            /\bhands[- ]?free active driving\b/gi,
         ],
     },
     {
@@ -139,6 +160,12 @@ export const OPTION_PRESETS = Object.freeze([
             /\blfa\b/gi,
             /\bactive steering assist\b/gi,
             /\bautosteer\b/gi,
+            /\bactive lane[- ]?management\b/gi,
+            /\blane[- ]?management\b/gi,
+            /\bhands[- ]?free active driving assist\b/gi,
+            /\bactive driving assist\b/gi,
+            /\bevasive steering assist\b/gi,
+            /\blane keep assist w\/lane\b/gi,
         ],
     },
     {
@@ -161,6 +188,10 @@ export const OPTION_PRESETS = Object.freeze([
             /\bside assist\b/gi,
             /\bcross[- ]?traffic\b/gi,
             /\brcta\b/gi,
+            /\bcross[- ]?path(?: detection)?\b/gi,
+            /\brear cross[- ]?traffic braking\b/gi,
+            /\btrailer side blind zone\b/gi,
+            /\bsafe exit (?:assist|warning)\b/gi,
         ],
     },
     {
@@ -186,6 +217,11 @@ export const OPTION_PRESETS = Object.freeze([
             /\bclearance sonar\b/gi,
             /\breverse sensing\b/gi,
             /\bultrasonic\b/gi,
+            /\bparallel (?:and|&) perpendicular park[- ]?assist\b/gi,
+            /\bpark[- ]?assist(?: with stop)?\b/gi,
+            /\b(?:front and )?rear park[- ]?assist\b/gi,
+            /\btrailer reverse guidance\b/gi,
+            /\bpro trailer backup\b/gi,
         ],
     },
     {
@@ -224,6 +260,39 @@ export const OPTION_PRESETS = Object.freeze([
             /\bpedestrian detection\b/gi,
             /\brear automatic braking\b/gi,
             /\brab\b/gi,
+            /\bfull[- ]?speed forward[- ]?collision\b/gi,
+            /\bforward[- ]?collision alert\b/gi,
+            /\bfca\b/gi,
+            /\bfront pedestrian braking\b/gi,
+            /\brear pedestrian alert\b/gi,
+            /\bpedestrian\s*\/\s*cyclist emergency braking\b/gi,
+            /\bsmart brake support\b/gi,
+            /\bsbs\b/gi,
+            /\badvanced brake assist\b/gi,
+            /\bintersection collision assist\b/gi,
+            /\bcity safety\b/gi,
+            /\bpre sense\b/gi,
+            /\bactive brake assist\b/gi,
+        ],
+    },
+    {
+        id: "lighting_driver_assist",
+        label: "Lighting & Driver Assist",
+        category: "safety",
+        priority: 2,
+        patterns: [
+            /\bintellibeam\b/gi,
+            /\bauto(?:matic)? high[- ]?beam\b/gi,
+            /\bhigh beam control\b/gi,
+            /\bhbc\b/gi,
+            /\bmatrix led\b/gi,
+            /\badaptive (?:led|headlights?|headlamps?)\b/gi,
+            /\blaserlight\b/gi,
+            /\btraffic sign recognition\b/gi,
+            /\broad sign assist\b/gi,
+            /\bnight vision\b/gi,
+            /\bdrowsy driver\b/gi,
+            /\bdriver attention\b/gi,
         ],
     },
 
@@ -331,6 +400,10 @@ export const OPTION_PRESETS = Object.freeze([
             /\bquad seating\b/gi,
             /\bstow\s*'?n\s*go\b/gi,
             /\bmagic slide\b/gi,
+            /\b(?:2nd|second)[- ]?row captain\b/gi,
+            /\b6[- ]?passenger\b/gi,
+            /\btip[- ]?and[- ]?slide\b/gi,
+            /\bpower[- ]?folding 3rd\b/gi,
         ],
     },
     {
@@ -366,6 +439,12 @@ export const OPTION_PRESETS = Object.freeze([
             /\bheated front\b/gi,
             /\bheated rear\b/gi,
             /\bheated steering\b/gi,
+            /\bheated (?:front|rear|first|1st|second|2nd|third|3rd|outboard)[- ]?(?:row )?(?:seats?)?\b/gi,
+            /\bheated\/ventilated\b/gi,
+            /\bhtd\b/gi,
+            /\bseat heaters?\b/gi,
+            /\bwarmth\s*(?:&|and)\s*comfort\b/gi,
+            /\bventilated (?:front|rear|second|2nd)[- ]?(?:row )?seats?\b/gi,
             /\bventilated\b/gi,
             /\bcooled seats?\b/gi,
             /\bclimate controlled\b/gi,
@@ -386,6 +465,12 @@ export const OPTION_PRESETS = Object.freeze([
             /\bpower passenger seat\b/gi,
             /\b(?:8|10|12|14|16|18)[- ]?way\b/gi,
             /\bpower lumbar\b/gi,
+            /\bpwr\/htd\b/gi,
+            /\bdrv\/mem\b/gi,
+            /\bdriver seat memory\b/gi,
+            /\bmemory for radio\b/gi,
+            /\blumbar adjust\b/gi,
+            /\bergoactive\b/gi,
         ],
     },
     {
@@ -483,6 +568,9 @@ export const OPTION_PRESETS = Object.freeze([
             /\bmax trailering\b/gi,
             /\bgooseneck\b/gi,
             /\b5th wheel\b/gi,
+            /\btrailer camera provisions\b/gi,
+            /\baxle ratio\b/gi,
+            /\bgvwr package\b/gi,
         ],
     },
     {
@@ -519,6 +607,15 @@ export const OPTION_PRESETS = Object.freeze([
             /\bpaddle shifters?\b/gi,
             /\boff-?road\b/gi,
             /\bskid plates?\b/gi,
+            /\bquadra[- ]?lift\b/gi,
+            /\bselec[- ]?terrain\b/gi,
+            /\bterrain response\b/gi,
+            /\bcrawl control\b/gi,
+            /\bmulti[- ]?terrain select\b/gi,
+            /\be[- ]?locker\b/gi,
+            /\badaptive damping\b/gi,
+            /\bdcc\b/gi,
+            /\b4xe\b/gi,
         ],
     },
     {
@@ -542,6 +639,9 @@ export const OPTION_PRESETS = Object.freeze([
             /\btailgate step\b/gi,
             /\bmulti-?pro\b/gi,
             /\bmultiflex\b/gi,
+            /\brambox\b/gi,
+            /\b120[- ]?volt\b/gi,
+            /\bpower outlet\b/gi,
         ],
     },
 ]);
@@ -555,21 +655,22 @@ export function escapeRegExp(text) {
 }
 
 /**
- * Scan a single line of text for all active presets (and optional free-text search terms).
- * Returns raw match intervals sorted by start index; each hit includes preset/category metadata.
+ * Scan a single line of text (using 1:1 normalized copy) for all active presets and optional search terms.
+ * Returns exact match intervals aligned cleanly to the unnormalized input string.
  */
 export function findRawLineMatches(lineText, { activePresetIds = null, searchTerms = [] } = {}) {
     const rawHits = [];
     if (!lineText) return rawHits;
+    const normalized = normalizeForMatch(lineText);
 
     for (const preset of OPTION_PRESETS) {
         if (activePresetIds && !activePresetIds.has(preset.id)) continue;
-        const preferred = typeof preset.preferLine === "function" ? preset.preferLine(lineText) : false;
+        const preferred = typeof preset.preferLine === "function" ? preset.preferLine(normalized) : false;
 
         for (const pattern of preset.patterns) {
             const rx = new RegExp(pattern.source, pattern.flags);
             let m;
-            while ((m = rx.exec(lineText)) !== null) {
+            while ((m = rx.exec(normalized)) !== null) {
                 if (!m[0]) {
                     rx.lastIndex += 1;
                     continue;
@@ -582,18 +683,18 @@ export function findRawLineMatches(lineText, { activePresetIds = null, searchTer
                     category: preset.category,
                     priority: preset.priority ?? 2,
                     preferred,
-                    matchedText: m[0],
+                    matchedText: lineText.slice(m.index, m.index + m[0].length),
                 });
             }
         }
     }
 
     for (const term of searchTerms) {
-        const needle = String(term || "").trim();
+        const needle = normalizeForMatch(String(term || "")).trim();
         if (needle.length < 2) continue;
         const rx = new RegExp(escapeRegExp(needle), "gi");
         let m;
-        while ((m = rx.exec(lineText)) !== null) {
+        while ((m = rx.exec(normalized)) !== null) {
             if (!m[0]) {
                 rx.lastIndex += 1;
                 continue;
@@ -602,11 +703,11 @@ export function findRawLineMatches(lineText, { activePresetIds = null, searchTer
                 start: m.index,
                 end: m.index + m[0].length,
                 presetId: `search:${needle.toLowerCase()}`,
-                label: `Search: "${needle}"`,
+                label: `Search: "${term.trim()}"`,
                 category: "search",
                 priority: CATEGORY_META.search.priority,
                 preferred: true,
-                matchedText: m[0],
+                matchedText: lineText.slice(m.index, m.index + m[0].length),
             });
         }
     }

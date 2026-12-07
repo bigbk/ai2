@@ -4,6 +4,7 @@ import {
     PRESET_BY_ID,
     findRawLineMatches,
     mergeSpanRanges,
+    normalizeForMatch,
 } from "./sticker-presets.js";
 
 const PDFJS_CDN_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs";
@@ -658,10 +659,11 @@ function renderOptionDrawer() {
             btn.className = "hud-pdf-opt-snippet";
             btn.textContent = `P.${m.pageNum}: ${m.line}`;
             btn.addEventListener("click", () => {
+                const normTerm = normalizeForMatch(res.term).toLowerCase();
                 const matchModel = pageLineModels.find(
-                    (lm) => lm.pageNum === m.pageNum && lm.cleanLine.toLowerCase().includes(res.term.toLowerCase()),
+                    (lm) => lm.pageNum === m.pageNum && normalizeForMatch(lm.cleanLine).toLowerCase().includes(normTerm),
                 );
-                jumpToPdfAnchor(matchModel ? { pageNum: m.pageNum, anchorSpan: matchModel.spans[0] } : { pageNum: m.pageNum });
+                jumpToPdfAnchor(matchModel ? { pageNum: m.pageNum, spans: matchModel.spans, anchorSpan: matchModel.spans[0] } : { pageNum: m.pageNum });
             });
             card.appendChild(btn);
         });
@@ -763,11 +765,11 @@ function parseOptionTerms(raw) {
 export function analyzePdfOptions(pages, queryInput) {
     const terms = parseOptionTerms(queryInput);
     return terms.map((term) => {
-        const needle = term.toLowerCase();
+        const needle = normalizeForMatch(term).toLowerCase();
         const matches = [];
         for (const page of pages) {
             for (const line of page.lines) {
-                if (line.toLowerCase().includes(needle)) {
+                if (normalizeForMatch(line).toLowerCase().includes(needle)) {
                     matches.push({ pageNum: page.pageNum, line });
                 }
             }

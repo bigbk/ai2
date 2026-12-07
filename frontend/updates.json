@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Fixed PDF Viewer option matching for Unicode en-dashes/em-dashes and curly quotes (Stellantis/OEM stickers), added the Lighting & Driver Assist preset (26 presets total), and expanded OEM terms across wheels, seats, ADAS, suspension, and truck utility."
+  },
+  {
+    "date": "2026-12-06",
     "note": "Expanded PDF Viewer to 25 CarMax-style vehicle option presets (adding Hard Top/Convertible, Park Sensors, Emergency Braking, Smart Key, CarPlay/Android Auto, Power/Memory Seats, Wireless Charging, Performance Suspension, and Truck & Cargo Utility), plus Open Local PDF, Drag-and-Drop, and Direct HTTPS PDF URL loading with optional OCR."
   },
   {
