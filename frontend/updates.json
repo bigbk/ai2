@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Switched PDF Viewer option highlights to high-contrast, colorblind-safe Sharpie yellow over white PDF pages (with distinct deep orange for manual keyword searches)."
+  },
+  {
+    "date": "2026-12-06",
     "note": "Upgraded PDF Viewer with auto-highlighted CarMax-style vehicle options across 16 cross-OEM presets (Wheel Size, Packages, Navigation, 3rd Row, ADAS safety, Sunroof, Leather, Heated/Cooled, 360/Park, Audio, Tow, HUD, Liftgate/Remote Start, AWD/4WD) with Highlight All, solo chip filtering, matched-line jump navigation, and overlap-safe OCR/native highlighting."
   },
   {
