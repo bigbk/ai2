@@ -1,5 +1,5 @@
 /**
- * CarMax-aligned cross-OEM vehicle option preset taxonomy (20 presets) and 1:1 Unicode-safe matcher.
+ * CarMax-aligned cross-OEM vehicle option preset taxonomy (22 presets) and 1:1 Unicode-safe matcher.
  * Supports both native text PDFs and OCR'd window stickers with zero span index shift.
  */
 
@@ -207,8 +207,23 @@ export const OPTION_PRESETS = Object.freeze([
             /\breverse sensing\b/gi,
         ],
     },
+    {
+        id: "rear_view_camera",
+        label: "Rear View Camera",
+        category: "safety",
+        priority: 2,
+        patterns: [
+            /\brear[- ]?view camera\b/gi,
+            /\brear[- ]?view monitor\b/gi,
+            /\b(?:rear )?back[- ]?up camera\b/gi,
+            /\brear vision camera\b/gi,
+            /\bparkview\b/gi,
+            /\brevers(?:e|ing) camera\b/gi,
+            /\bmulti[- ]?angle rear[- ]?view\b/gi,
+        ],
+    },
 
-    // --- Comfort & Tech (11) ---
+    // --- Comfort & Tech (12) ---
     {
         id: "seat_massagers",
         label: "Seat Massagers",
@@ -241,6 +256,20 @@ export const OPTION_PRESETS = Object.freeze([
         ],
     },
     {
+        id: "rear_ac_climate",
+        label: "Rear A/C / Multi-Zone",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\b(?:3|three|4|four)[- ]?zone\b/gi,
+            /\btri[- ]?zone\b/gi,
+            /\bquad[- ]?zone\b/gi,
+            /\brear (?:a\/c|air conditioning|climate|temperature control)\b/gi,
+            /\bindependent rear climate\b/gi,
+            /\b(?:2nd|second)[- ]?row climate\b/gi,
+        ],
+    },
+    {
         id: "leather_suede",
         label: "Leather / Suede",
         category: "comfort",
@@ -269,9 +298,10 @@ export const OPTION_PRESETS = Object.freeze([
         category: "comfort",
         priority: 2,
         patterns: [
-            /\bmemory seats?\b/gi,
-            /\bdriver memory\b/gi,
-            /\bdriver seat memory\b/gi,
+            /\bmemory[- ]?seats?\b/gi,
+            /\bseat[- ]?memory\b/gi,
+            /\bdriver[- ]?memory\b/gi,
+            /\bdriver[- ]?seat[- ]?memory\b/gi,
             /\bmemory package\b/gi,
             /\bmemory for radio\b/gi,
             /\bdrv\/mem\b/gi,
@@ -317,9 +347,11 @@ export const OPTION_PRESETS = Object.freeze([
             /\bpower[- ]?folding 3rd\b/gi,
             /\bpowerfold\b/gi,
             /\bfold[- ]?away\b/gi,
-            /\bcaptain'?s? chairs?\b/gi,
-            /\b(?:2nd|second)[- ]?row captain\b/gi,
-            /\bquad seat(?:ing|s)?\b/gi,
+            /\bcaptain'?s? (?:chairs?|seats?)\b/gi,
+            /\b(?:2nd|second)[- ]?row captain(?:s|'?s)?(?: (?:chairs?|seats?))?\b/gi,
+            /\brear bucket(?: seats?)?\b/gi,
+            /\b(?:2nd|second)[- ]?row bucket(?: seats?)?\b/gi,
+            /\bquad[- ]?seat(?:s|ing)?\b/gi,
             /\bstow\s*'?n\s*go\b/gi,
             /\bmagic slide\b/gi,
         ],

@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Expanded PDF Viewer CarMax option filters to 22 presets: added Rear View Camera and Rear A/C / Multi-Zone Climate, expanded Quad Seats for rear bucket/captain seats, and added hyphen-tolerant Driver-Seat Memory matching."
+  },
+  {
+    "date": "2026-12-06",
     "note": "Refined PDF Viewer option scanner to the exact 20 CarMax vehicle option filters, adding dedicated Air Suspension (MagneRide, Quadra-Lift, AIRMATIC) and Seat Massagers presets while removing non-CarMax noise."
   },
   {
