@@ -1428,6 +1428,69 @@ a:hover {
   color: var(--accent-cyan);
 }
 
+.hud-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.hud-pdf-source-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.hud-pdf-url-form {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hud-pdf-url-input {
+  flex: 1 1 auto;
+  min-width: 180px;
+  height: 28px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.hud-pdf-ocr-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hud-pdf-drop-overlay {
+  position: fixed;
+  inset: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(255, 234, 0, 0.85);
+  border-radius: var(--radius-md);
+  background-color: rgba(11, 21, 35, 0.88);
+  color: #ffea00;
+  font-size: 16px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
 .hud-pdf-doc-title {
   font-size: 13px;
   font-weight: 600;

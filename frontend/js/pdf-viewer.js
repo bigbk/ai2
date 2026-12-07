@@ -1,4 +1,4 @@
-import { getActionUrl, getAuthToken, getClientId, getServiceUrl } from "./api.js";
+import { getActionUrl, getAuthToken, getClientId, getProxyPdfUrl, getServiceUrl } from "./api.js";
 import {
     OPTION_PRESETS,
     PRESET_BY_ID,
@@ -23,7 +23,9 @@ const year = params.get("year") || "";
 const make = params.get("make") || "";
 const model = params.get("model") || "";
 const trim = params.get("trim") || "";
-const docTitle = params.get("title") || targetId.replace(/_/g, " ").toUpperCase() || "Document";
+const initialPdfUrl = (params.get("pdf_url") || "").trim();
+const initialPdfOcr = params.get("ocr") === "1" || params.get("ocr") === "true";
+const docTitle = params.get("title") || targetId.replace(/_/g, " ").toUpperCase() || "PDF Document";
 let activeServer = (params.get("server") || "auto").toLowerCase();
 
 const elTitle = document.getElementById("pdfDocTitle");
@@ -40,6 +42,8 @@ const elErrorState = document.getElementById("pdfErrorState");
 const elErrorTitle = document.getElementById("pdfErrorTitle");
 const elErrorDetail = document.getElementById("pdfErrorDetail");
 const elErrorRawLink = document.getElementById("btnErrorRawLink");
+const elReadyState = document.getElementById("pdfReadyState");
+const elDropOverlay = document.getElementById("pdfDropOverlay");
 const elPagesContainer = document.getElementById("pdfPagesContainer");
 const elShell = document.getElementById("pdfShell");
 const elStage = document.getElementById("pdfStage");
@@ -49,6 +53,10 @@ const elPresetChips = document.getElementById("pdfPresetChips");
 const elOptionResults = document.getElementById("pdfOptionResults");
 const elExtractedText = document.getElementById("pdfExtractedText");
 const elTextStats = document.getElementById("pdfTextStats");
+const elInputLocalPdf = document.getElementById("inputLocalPdf");
+const elFormLoadUrl = document.getElementById("formLoadPdfUrl");
+const elInputPdfUrl = document.getElementById("inputPdfUrl");
+const elChkUrlOcr = document.getElementById("chkUrlOcr");
 
 const btnDownload = document.getElementById("btnDownloadPdf");
 const btnPrint = document.getElementById("btnPrintPdf");
@@ -73,6 +81,12 @@ let highlightMode = "all"; // "all" | "solo" | "none"
 let activeSoloPresetId = null;
 let pageLineModels = []; // [{ pageNum, spans, lineText, charMap }]
 let presetScanState = { totalHits: 0, matchedPresetCount: 0, countsById: {}, linesById: {} };
+let sourceState = initialPdfUrl
+    ? { mode: "url", url: initialPdfUrl, ocr: initialPdfOcr, localName: "" }
+    : { mode: targetId ? kind : "idle", url: "", ocr: false, localName: "" };
+
+if (elInputPdfUrl && initialPdfUrl) elInputPdfUrl.value = initialPdfUrl;
+if (elChkUrlOcr && initialPdfOcr) elChkUrlOcr.checked = true;
 
 function loadPdfJs() {
     if (!pdfjsLibPromise) {
@@ -85,6 +99,9 @@ function loadPdfJs() {
 }
 
 function buildBackendUrl(withWrapperFlag = false) {
+    if (sourceState.mode === "url") {
+        return getProxyPdfUrl(sourceState.url, sourceState.ocr);
+    }
     const query = {
         vin,
         year,
@@ -98,7 +115,7 @@ function buildBackendUrl(withWrapperFlag = false) {
     if (withWrapperFlag) {
         query.wrap = "1";
     }
-    if (kind === "service") {
+    if (sourceState.mode === "service") {
         const svcParams = {};
         if (targetId === "hyundai" && model) svcParams.model = model;
         if (withWrapperFlag) svcParams.wrap = "1";
@@ -108,6 +125,32 @@ function buildBackendUrl(withWrapperFlag = false) {
 }
 
 function initHeader() {
+    if (sourceState.mode === "local") {
+        const name = sourceState.localName || "Local PDF";
+        elTitle.textContent = name;
+        document.title = `${name} // LINKS_AI`;
+        elVinBadge.textContent = "LOCAL PDF";
+        elServerWrap.classList.add("is-hidden");
+        btnRaw.href = currentBlobUrl || "#";
+        return;
+    }
+    if (sourceState.mode === "url") {
+        let hostLabel = "DIRECT PDF URL";
+        try {
+            hostLabel = new URL(sourceState.url).hostname;
+        } catch {
+            // Keep default label
+        }
+        elTitle.textContent = `Direct PDF — ${hostLabel}`;
+        document.title = `${hostLabel} // LINKS_AI`;
+        elVinBadge.textContent = sourceState.ocr ? "URL + OCR" : "DIRECT URL";
+        elServerWrap.classList.add("is-hidden");
+        const rawUrl = buildBackendUrl(false);
+        btnRaw.href = rawUrl;
+        elErrorRawLink.href = rawUrl;
+        return;
+    }
+
     const veh = [year, make, model].filter(Boolean).join(" ");
     elTitle.textContent = veh ? `${docTitle} — ${veh}` : docTitle;
     document.title = vin ? `${docTitle} (${vin}) // LINKS_AI` : `${docTitle} // LINKS_AI`;
@@ -121,24 +164,35 @@ function initHeader() {
         }
     }
 
-    const rawUrl = buildBackendUrl(false);
+    const rawUrl = targetId ? buildBackendUrl(false) : "#";
     btnRaw.href = rawUrl;
     elErrorRawLink.href = rawUrl;
+}
+
+function showReadyState() {
+    elLoadingState.classList.add("is-hidden");
+    elErrorState.classList.add("is-hidden");
+    elReadyState?.classList.remove("is-hidden");
+    elPagesContainer.replaceChildren();
+    elTitle.textContent = "PDF & Option Analyzer";
+    elVinBadge.textContent = "LOCAL / URL";
 }
 
 function showLoading(msg) {
     elLoadingMsg.textContent = msg;
     elLoadingState.classList.remove("is-hidden");
     elErrorState.classList.add("is-hidden");
+    elReadyState?.classList.add("is-hidden");
     elPagesContainer.replaceChildren();
 }
 
 function showError(title, detail) {
     elLoadingState.classList.add("is-hidden");
+    elReadyState?.classList.add("is-hidden");
     elErrorTitle.textContent = title;
     elErrorDetail.textContent = detail;
     elErrorState.classList.remove("is-hidden");
-    const rawUrl = buildBackendUrl(false);
+    const rawUrl = sourceState.mode === "local" ? "#" : buildBackendUrl(false);
     btnRaw.href = rawUrl;
     elErrorRawLink.href = rawUrl;
 }
@@ -744,17 +798,78 @@ function renderIframeFallback(blob) {
     elExtractedText.value = "PDF rendered via native browser fallback (text extractor unavailable).";
 }
 
-async function fetchAndRenderPdf() {
-    if (!targetId) {
-        showError("Missing Document Target", "No action or service ID was provided.");
+async function renderPdfBuffer(bytes) {
+    currentPdfBytes = bytes;
+    const blob = new Blob([currentPdfBytes], { type: "application/pdf" });
+    clearBlobUrl();
+    currentBlobUrl = URL.createObjectURL(blob);
+    if (sourceState.mode === "local") {
+        btnRaw.href = currentBlobUrl;
+    }
+    btnDownload.disabled = false;
+    btnPrint.disabled = false;
+
+    try {
+        showLoading("Rendering PDF & auto-highlighting vehicle options...");
+        const pdfjsLib = await loadPdfJs();
+        // Pass a copy because PDF.js transfers the buffer to its Web Worker
+        pdfDoc = await pdfjsLib.getDocument({ data: currentPdfBytes.slice() }).promise;
+        elPageCount.textContent = `Pages: ${pdfDoc.numPages}`;
+        elLoadingState.classList.add("is-hidden");
+        elReadyState?.classList.add("is-hidden");
+        await renderAllPages(pdfjsLib);
+        await extractAllText();
+    } catch (renderErr) {
+        console.warn("PDF.js canvas render fell back to native viewer:", renderErr);
+        elLoadingState.classList.add("is-hidden");
+        renderIframeFallback(blob);
+    }
+}
+
+async function loadLocalPdfFile(file) {
+    if (!file) return;
+    const isPdfExt = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+    if (!isPdfExt && file.type) {
+        showError("Unsupported File", `"${file.name}" does not look like a PDF file.`);
         return;
     }
 
+    sourceState = { mode: "local", url: "", ocr: false, localName: file.name || "local.pdf" };
+    currentFilename = file.name || "local.pdf";
+    rotationDeg = 0;
+    zoomMode = "fit";
+    elServerBadge.classList.add("is-hidden");
+    elCacheBadge.classList.add("is-hidden");
     initHeader();
+    showLoading(`Reading ${currentFilename}...`);
+
+    try {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        const headerText = new TextDecoder("ascii").decode(bytes.subarray(0, 16)).trimStart();
+        if (!headerText.startsWith("%PDF-")) {
+            showError("Invalid PDF File", `"${file.name}" is missing a valid %PDF- file header.`);
+            return;
+        }
+        await renderPdfBuffer(bytes);
+    } catch (err) {
+        showError("Local File Error", err?.message || "Could not read the selected PDF file.");
+    }
+}
+
+async function fetchAndRenderPdf() {
+    if (sourceState.mode === "idle" || (!targetId && sourceState.mode !== "url")) {
+        showReadyState();
+        return;
+    }
+    if (sourceState.mode === "local") return;
+
+    initHeader();
+    const runningOcr = sourceState.mode === "url" ? sourceState.ocr : targetId.endsWith("_ocr");
     showLoading(
-        targetId.endsWith("_ocr")
-            ? "Fetching factory PDF & running OCR (up to ~15s on first lookup)..."
-            : "Fetching factory PDF...",
+        runningOcr
+            ? "Fetching PDF & running OCR (up to ~15s on first lookup)..."
+            : "Fetching PDF document...",
     );
     btnDownload.disabled = true;
     btnPrint.disabled = true;
@@ -807,31 +922,64 @@ async function fetchAndRenderPdf() {
         }
 
         const buffer = await resp.arrayBuffer();
-        currentPdfBytes = new Uint8Array(buffer);
-        const blob = new Blob([currentPdfBytes], { type: "application/pdf" });
-        clearBlobUrl();
-        currentBlobUrl = URL.createObjectURL(blob);
-        btnDownload.disabled = false;
-        btnPrint.disabled = false;
-
-        try {
-            showLoading("Rendering PDF & extracting option text...");
-            const pdfjsLib = await loadPdfJs();
-            // Pass a copy because PDF.js transfers the buffer to its Web Worker
-            pdfDoc = await pdfjsLib.getDocument({ data: currentPdfBytes.slice() }).promise;
-            elPageCount.textContent = `Pages: ${pdfDoc.numPages}`;
-            elLoadingState.classList.add("is-hidden");
-            await renderAllPages(pdfjsLib);
-            await extractAllText();
-        } catch (renderErr) {
-            console.warn("PDF.js canvas render fell back to native viewer:", renderErr);
-            elLoadingState.classList.add("is-hidden");
-            renderIframeFallback(blob);
-        }
+        await renderPdfBuffer(new Uint8Array(buffer));
     } catch (err) {
         showError("Connection Error", err?.message || "Could not load the PDF document.");
     }
 }
+
+elInputLocalPdf?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (file) loadLocalPdfFile(file);
+    e.target.value = "";
+});
+
+elFormLoadUrl?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const rawUrl = (elInputPdfUrl?.value || "").trim();
+    if (!rawUrl) {
+        showError("Missing URL", "Paste a valid https:// PDF URL before clicking Load PDF URL.");
+        return;
+    }
+    if (!rawUrl.toLowerCase().startsWith("https://")) {
+        showError("Invalid URL Scheme", "Only https:// PDF URLs are supported.");
+        return;
+    }
+    rotationDeg = 0;
+    zoomMode = "fit";
+    sourceState = {
+        mode: "url",
+        url: rawUrl,
+        ocr: Boolean(elChkUrlOcr?.checked),
+        localName: "",
+    };
+    fetchAndRenderPdf();
+});
+
+let dragDepth = 0;
+elStage?.addEventListener("dragenter", (e) => {
+    e.preventDefault();
+    dragDepth += 1;
+    elDropOverlay?.classList.remove("is-hidden");
+});
+elStage?.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+});
+elStage?.addEventListener("dragleave", (e) => {
+    e.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) {
+        elDropOverlay?.classList.add("is-hidden");
+    }
+});
+elStage?.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dragDepth = 0;
+    elDropOverlay?.classList.add("is-hidden");
+    const file = e.dataTransfer?.files?.[0];
+    if (file) loadLocalPdfFile(file);
+});
 
 document.getElementById("btnReloadServer")?.addEventListener("click", () => {
     activeServer = elServerSelect?.value || "auto";

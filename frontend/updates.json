@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-06",
+    "note": "Expanded PDF Viewer to 25 CarMax-style vehicle option presets (adding Hard Top/Convertible, Park Sensors, Emergency Braking, Smart Key, CarPlay/Android Auto, Power/Memory Seats, Wireless Charging, Performance Suspension, and Truck & Cargo Utility), plus Open Local PDF, Drag-and-Drop, and Direct HTTPS PDF URL loading with optional OCR."
+  },
+  {
+    "date": "2026-12-06",
     "note": "Switched PDF Viewer option highlights to high-contrast, colorblind-safe Sharpie yellow over white PDF pages (with distinct deep orange for manual keyword searches)."
   },
   {

@@ -54,8 +54,33 @@
     </div>
   </header>
 
+  <section class="hud-pdf-source-bar" aria-label="Load Local PDF or Direct HTTPS URL">
+    <label class="hud-btn hud-btn-xs" for="inputLocalPdf" title="Open a PDF file from your computer or drag and drop below">
+      Open Local PDF
+    </label>
+    <input type="file" id="inputLocalPdf" accept="application/pdf,.pdf" class="hud-sr-only">
+
+    <form class="hud-pdf-url-form" id="formLoadPdfUrl">
+      <input
+        type="url"
+        class="hud-input hud-pdf-url-input"
+        id="inputPdfUrl"
+        placeholder="Paste direct https://... PDF URL"
+        aria-label="Direct HTTPS PDF URL"
+      >
+      <label class="hud-pdf-ocr-toggle" title="Run server-side Tesseract OCR on image-only PDFs">
+        <input type="checkbox" id="chkUrlOcr">
+        <span>Run OCR</span>
+      </label>
+      <button type="submit" class="hud-btn hud-btn-xs hud-btn-primary" id="btnLoadUrl">Load PDF URL</button>
+    </form>
+  </section>
+
   <main class="hud-pdf-shell" id="pdfShell">
     <section class="hud-pdf-stage" id="pdfStage" aria-label="PDF Page Canvas Container">
+      <div class="hud-pdf-drop-overlay is-hidden" id="pdfDropOverlay">
+        Drop PDF file here to load &amp; auto-highlight options
+      </div>
       <div class="hud-pdf-status-card" id="pdfLoadingState">
         <div class="hud-pdf-spinner"></div>
         <div class="hud-pdf-status-title" id="pdfLoadingMsg">Fetching document from factory source...</div>
@@ -69,6 +94,11 @@
           <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnRetryPdf">Retry</button>
           <a class="hud-btn hud-btn-xs" id="btnErrorRawLink" href="#" target="_blank" rel="noopener">Open Direct URL</a>
         </div>
+      </div>
+
+      <div class="hud-pdf-status-card hud-pdf-ready is-hidden" id="pdfReadyState">
+        <div class="hud-pdf-status-title">Ready to Inspect Any Window Sticker or PDF</div>
+        <div class="hud-cell-sub">Drag &amp; drop a PDF here, click <strong>Open Local PDF</strong>, or paste an HTTPS PDF URL above.</div>
       </div>
 
       <div class="hud-pdf-pages" id="pdfPagesContainer"></div>

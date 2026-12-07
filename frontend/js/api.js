@@ -124,6 +124,14 @@ export function getActionUrl(actionId, params = {}) {
     return `${API_BASE_URL}/api/v1/actions/${encodeURIComponent(actionId)}?${qs}`;
 }
 
+export function getProxyPdfUrl(pdfUrl, ocr = false) {
+    const merged = { url: pdfUrl, ocr: ocr ? "1" : "0", cid: getClientId() };
+    const token = getAuthToken();
+    if (token) merged.t = token;
+    const qs = new URLSearchParams(merged).toString();
+    return `${API_BASE_URL}/api/v1/proxy/pdf?${qs}`;
+}
+
 /**
  * Fire-and-forget telemetry beacon (zero lookup-quota cost; keepalive survives tab opens).
  */
