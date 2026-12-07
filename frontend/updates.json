@@ -1,7 +1,7 @@
 [
   {
     "date": "2026-12-06",
-    "note": "Added Stat VIN Report (PDF) right below Stat VIN History and in Universal Modules: builds a downloadable multi-page PDF with full auction specs, sale history, and gallery photos in the PDF viewer."
+    "note": "Added Stat VIN Report (PDF) right below Stat VIN History: builds a downloadable multi-page PDF with auction specs, sale history, and gallery photos in the PDF viewer (removed duplicate entries from Universal Modules and Additional Research Tools)."
   },
   {
     "date": "2026-12-06",
