@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-08",
+    "note": "Added automatic bimmer.work/vin/... build sheet PDF generation inside the PDF Viewer's Load PDF URL bar: fetches specs and English options into a searchable PDF ready for CarMax preset highlighting."
+  },
+  {
     "date": "2026-12-06",
     "note": "Expanded PDF Viewer CarMax option filters to 22 presets: added Rear View Camera and Rear A/C / Multi-Zone Climate, expanded Quad Seats for rear bucket/captain seats, and added hyphen-tolerant Driver-Seat Memory matching."
   },
