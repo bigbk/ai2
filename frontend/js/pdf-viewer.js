@@ -24,7 +24,14 @@ const year = params.get("year") || "";
 const make = params.get("make") || "";
 const model = params.get("model") || "";
 const trim = params.get("trim") || "";
-const initialPdfUrl = (params.get("pdf_url") || "").trim();
+function resolveInitialPdfUrl(searchParams) {
+    const direct = (searchParams.get("pdf_url") || searchParams.get("url") || "").trim();
+    if (direct) return direct;
+    const sharedText = searchParams.get("text") || "";
+    const match = sharedText.match(/https:\/\/[^\s<>"{}|\\^`[\]]+/i);
+    return match ? match[0] : "";
+}
+const initialPdfUrl = resolveInitialPdfUrl(params);
 const initialPdfOcr = params.get("ocr") === "1" || params.get("ocr") === "true";
 const docTitle = params.get("title") || targetId.replace(/_/g, " ").toUpperCase() || "PDF Document";
 let activeServer = (params.get("server") || "auto").toLowerCase();

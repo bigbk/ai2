@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-08",
+    "note": "Added PWA share_target support so Android Share -> VIN Links opens bimmer.work links or HTTPS PDF URLs directly in the PDF Viewer and auto-highlights options."
+  },
+  {
+    "date": "2026-12-08",
     "note": "Added automatic bimmer.work/vin/... build sheet PDF generation inside the PDF Viewer's Load PDF URL bar: fetches specs and English options into a searchable PDF ready for CarMax preset highlighting."
   },
   {

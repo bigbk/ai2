@@ -9,6 +9,15 @@
   "orientation": "any",
   "background_color": "#090E17",
   "theme_color": "#090E17",
+  "share_target": {
+    "action": "./pdf-viewer.html",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
   "icons": [
     {
       "src": "./assets/icon-192.png",
