@@ -80,7 +80,7 @@ let currentBlobUrl = null;
 let currentFilename = `${targetId || "document"}_${vin || "vin"}.pdf`;
 let activeVin = /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) ? vin : "";
 let pdfDoc = null;
-let zoomMode = "fit"; // "fit" or numeric scale
+let zoomMode = "fit-width"; // "fit-width" | "fit-page" | "manual"
 let currentScale = 1.2;
 let rotationDeg = 0;
 let extractedPages = []; // [{ pageNum, text, lines }]
@@ -293,11 +293,28 @@ function parseFilename(disposition) {
     }
 }
 
-function computeFitScale(page) {
+function getAvailableStageSize() {
+    const style = window.getComputedStyle(elStage);
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const padTop = parseFloat(style.paddingTop) || 0;
+    const width = Math.max(280, elStage.clientWidth - padX - 4);
+    const stageRect = elStage.getBoundingClientRect();
+    // Account for toolbar/source bar above stage, stage top padding, page header bar (~28px), and bottom breathing room
+    const visibleHeight = Math.max(240, window.innerHeight - Math.max(0, stageRect.top) - padTop - 44);
+    return { width, height: visibleHeight };
+}
+
+function computeFitWidthScale(page) {
     const baseViewport = page.getViewport({ scale: 1, rotation: rotationDeg });
-    const stageWidth = Math.max(320, elStage.clientWidth - 44);
-    const maxDesktopWidth = Math.min(stageWidth, 980);
-    return Math.max(0.5, Math.min(2.6, maxDesktopWidth / baseViewport.width));
+    const { width } = getAvailableStageSize();
+    return Math.max(0.4, Math.min(4.5, width / baseViewport.width));
+}
+
+function computeFitPageScale(page) {
+    const baseViewport = page.getViewport({ scale: 1, rotation: rotationDeg });
+    const { width, height } = getAvailableStageSize();
+    const fitScale = Math.min(width / baseViewport.width, height / baseViewport.height);
+    return Math.max(0.3, Math.min(4.5, fitScale));
 }
 
 async function renderAllPages(pdfjsLib) {
@@ -308,16 +325,30 @@ async function renderAllPages(pdfjsLib) {
 
     const firstPage = await pdfDoc.getPage(1);
     if (gen !== renderGeneration) return;
-    const scale = zoomMode === "fit" ? computeFitScale(firstPage) : currentScale;
+    let scale = currentScale;
+    if (zoomMode === "fit-width") {
+        scale = computeFitWidthScale(firstPage);
+    } else if (zoomMode === "fit-page") {
+        scale = computeFitPageScale(firstPage);
+    }
     currentScale = scale;
-    elZoomLabel.textContent = zoomMode === "fit" ? `FIT (${Math.round(scale * 100)}%)` : `${Math.round(scale * 100)}%`;
+    const pct = Math.round(scale * 100);
+    elZoomLabel.textContent =
+        zoomMode === "fit-width" ? `WIDTH (${pct}%)`
+            : zoomMode === "fit-page" ? `FIT (${pct}%)`
+                : `${pct}%`;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const maxCanvasPixels = 16000000;
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
         if (gen !== renderGeneration) return;
         const page = pageNum === 1 ? firstPage : await pdfDoc.getPage(pageNum);
         const viewport = page.getViewport({ scale, rotation: rotationDeg });
+        const rawPixels = viewport.width * viewport.height * baseDpr * baseDpr;
+        const dpr = rawPixels > maxCanvasPixels
+            ? Math.max(1, baseDpr * Math.sqrt(maxCanvasPixels / rawPixels))
+            : baseDpr;
 
         const card = document.createElement("div");
         card.className = "hud-pdf-page-card";
@@ -924,7 +955,7 @@ async function loadLocalPdfFile(file) {
     sourceState = { mode: "local", url: "", ocr: false, localName: file.name || "local.pdf" };
     currentFilename = file.name || "local.pdf";
     rotationDeg = 0;
-    zoomMode = "fit";
+    zoomMode = "fit-width";
     elServerBadge.classList.add("is-hidden");
     elCacheBadge.classList.add("is-hidden");
     initHeader();
@@ -1037,7 +1068,7 @@ elFormLoadUrl?.addEventListener("submit", (e) => {
         return;
     }
     rotationDeg = 0;
-    zoomMode = "fit";
+    zoomMode = "fit-width";
     sourceState = {
         mode: "url",
         url: rawUrl,
@@ -1080,20 +1111,26 @@ document.getElementById("btnReloadServer")?.addEventListener("click", () => {
 document.getElementById("btnZoomIn")?.addEventListener("click", async () => {
     if (!pdfDoc) return;
     zoomMode = "manual";
-    currentScale = Math.min(3.0, +(currentScale + 0.25).toFixed(2));
+    currentScale = Math.min(5.0, +(currentScale + 0.25).toFixed(2));
     renderAllPages(await loadPdfJs());
 });
 
 document.getElementById("btnZoomOut")?.addEventListener("click", async () => {
     if (!pdfDoc) return;
     zoomMode = "manual";
-    currentScale = Math.max(0.5, +(currentScale - 0.25).toFixed(2));
+    currentScale = Math.max(0.35, +(currentScale - 0.25).toFixed(2));
+    renderAllPages(await loadPdfJs());
+});
+
+document.getElementById("btnZoomWidth")?.addEventListener("click", async () => {
+    if (!pdfDoc) return;
+    zoomMode = "fit-width";
     renderAllPages(await loadPdfJs());
 });
 
 document.getElementById("btnZoomFit")?.addEventListener("click", async () => {
     if (!pdfDoc) return;
-    zoomMode = "fit";
+    zoomMode = "fit-page";
     renderAllPages(await loadPdfJs());
 });
 
@@ -1110,9 +1147,27 @@ btnToggleInspector?.addEventListener("click", async () => {
     if (!hidden) {
         elOptionInput?.focus();
     }
-    if (pdfDoc && zoomMode === "fit") {
+    if (pdfDoc && (zoomMode === "fit-width" || zoomMode === "fit-page")) {
         renderAllPages(await loadPdfJs());
     }
+});
+
+let resizeTimer = null;
+let lastStageW = 0;
+let lastWinH = 0;
+window.addEventListener("resize", () => {
+    if (!pdfDoc || (zoomMode !== "fit-width" && zoomMode !== "fit-page")) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(async () => {
+        const w = elStage?.clientWidth || 0;
+        const h = window.innerHeight || 0;
+        if (Math.abs(w - lastStageW) < 4 && (zoomMode !== "fit-page" || Math.abs(h - lastWinH) < 4)) {
+            return;
+        }
+        lastStageW = w;
+        lastWinH = h;
+        renderAllPages(await loadPdfJs());
+    }, 180);
 });
 
 document.getElementById("btnRunOptionCheck")?.addEventListener("click", () => {

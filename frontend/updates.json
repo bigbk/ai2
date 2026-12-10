@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "PDF Viewer now opens window stickers filling the full screen horizontally (removing the 980px width cap), adds a Width button, and updates the Fit button to fit pages both horizontally and vertically inside the viewport."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Added direct PDF Viewer link under Photos W in General Inventory Research and added a direct Manheim MMR button for the active/detected VIN inside the PDF Viewer toolbar."
   },
   {
