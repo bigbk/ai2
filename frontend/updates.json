@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Expanded PDF Viewer CarMax option patterns for Volvo and European/Asian OEM phrasing: flexible power tailgate/hatch/trunk/back door coverage, Power Front Seats, Nordico/V-Tex/vegan leather, Four-C/pneumatic suspension, Park Assist Camera, Heated & Ventilated seats, Sun Curtains/Sunblinds, Sonos/Naim audio, and Comfort Key."
+  },
+  {
+    "date": "2026-12-10",
     "note": "PDF Viewer now opens window stickers filling the full screen horizontally (removing the 980px width cap), adds a Width button, and updates the Fit button to fit pages both horizontally and vertically inside the viewport."
   },
   {
