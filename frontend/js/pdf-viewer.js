@@ -1,4 +1,5 @@
 import { getActionUrl, getAuthToken, getClientId, getProxyPdfUrl, getServiceUrl } from "./api.js";
+import { attachSharedTabTimer } from "./timer.js";
 import {
     OPTION_PRESETS,
     PRESET_BY_ID,
@@ -38,6 +39,7 @@ let activeServer = (params.get("server") || "auto").toLowerCase();
 
 const elTitle = document.getElementById("pdfDocTitle");
 const elVinBadge = document.getElementById("pdfVinBadge");
+const elTimerBadge = document.getElementById("pdfTimerBadge");
 const elServerBadge = document.getElementById("pdfServerBadge");
 const elCacheBadge = document.getElementById("pdfCacheBadge");
 const elServerWrap = document.getElementById("pdfServerSwitchWrap");
@@ -79,6 +81,7 @@ let currentPdfBytes = null;
 let currentBlobUrl = null;
 let currentFilename = `${targetId || "document"}_${vin || "vin"}.pdf`;
 let activeVin = /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) ? vin : "";
+let baseDocTitle = document.title;
 let pdfDoc = null;
 let zoomMode = "fit-width"; // "fit-width" | "fit-page" | "manual"
 let currentScale = 1.2;
@@ -201,11 +204,34 @@ function updateMmrLink(candidateVin) {
     }
 }
 
+const sharedTabTimer = attachSharedTabTimer({
+    getBaseTitle: () => baseDocTitle,
+    onRender: ({ running, expired, hudStr }) => {
+        if (!elTimerBadge) return;
+        if (!running) {
+            elTimerBadge.classList.add("is-hidden");
+            elTimerBadge.classList.remove("hud-badge-warn");
+            elTimerBadge.classList.add("hud-badge-info");
+            elTimerBadge.textContent = "";
+            return;
+        }
+        elTimerBadge.textContent = expired ? `🔔 +${hudStr}` : `⏱ ${hudStr}`;
+        elTimerBadge.classList.remove("is-hidden");
+        elTimerBadge.classList.toggle("hud-badge-warn", expired);
+        elTimerBadge.classList.toggle("hud-badge-info", !expired);
+    },
+});
+
+function setDocumentTitle(nextTitle) {
+    baseDocTitle = String(nextTitle || "LINKS_AI // PDF Document Viewer");
+    sharedTabTimer.refreshTitle();
+}
+
 function initHeader() {
     if (sourceState.mode === "local") {
         const name = sourceState.localName || "Local PDF";
         elTitle.textContent = name;
-        document.title = `${name} // LINKS_AI`;
+        setDocumentTitle(`${name} // LINKS_AI`);
         elVinBadge.textContent = "LOCAL PDF";
         updateMmrLink(detectVinFromPdf("", name));
         elServerWrap.classList.add("is-hidden");
@@ -220,7 +246,7 @@ function initHeader() {
             // Keep default label
         }
         elTitle.textContent = `Direct PDF — ${hostLabel}`;
-        document.title = `${hostLabel} // LINKS_AI`;
+        setDocumentTitle(`${hostLabel} // LINKS_AI`);
         elVinBadge.textContent = sourceState.ocr ? "URL + OCR" : "DIRECT URL";
         updateMmrLink(detectVinFromPdf("", sourceState.url));
         elServerWrap.classList.add("is-hidden");
@@ -232,7 +258,7 @@ function initHeader() {
 
     const veh = [year, make, model].filter(Boolean).join(" ");
     elTitle.textContent = veh ? `${docTitle} — ${veh}` : docTitle;
-    document.title = vin ? `${docTitle} (${vin}) // LINKS_AI` : `${docTitle} // LINKS_AI`;
+    setDocumentTitle(vin ? `${docTitle} (${vin}) // LINKS_AI` : `${docTitle} // LINKS_AI`);
     elVinBadge.textContent = vin ? `VIN: ${vin}` : "PDF DOCUMENT";
     updateMmrLink(vin);
 
@@ -1251,6 +1277,9 @@ document.getElementById("btnRetryPdf")?.addEventListener("click", () => {
     fetchAndRenderPdf();
 });
 
-window.addEventListener("beforeunload", clearBlobUrl);
+window.addEventListener("beforeunload", () => {
+    clearBlobUrl();
+    sharedTabTimer.destroy();
+});
 
 fetchAndRenderPdf();

@@ -1,4 +1,151 @@
 const DURATION_MS = 390 * 1000; // 6 minutes 30 seconds
+export const SHARED_TIMER_STORAGE_KEY = "linksai_shared_timer_v1";
+export const SHARED_TIMER_CHANNEL = "linksai-shared-timer";
+const MAX_SHARED_TIMER_AGE_MS = 4 * 60 * 60 * 1000; // 4 hours
+const MAX_OVERTIME_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+export function formatTimerValues(ms, running = true) {
+    const expired = running ? ms <= 0 : ms < 0;
+    const totalSecs = ms > 0 ? Math.ceil(ms / 1000) : Math.floor(Math.abs(ms) / 1000);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    const tabStr = `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    const hudStr = `${mins < 10 ? "0" : ""}${mins}:${secs < 10 ? "0" : ""}${secs}`;
+    return { expired, tabStr, hudStr };
+}
+
+export function readSharedTimerState() {
+    try {
+        const raw = localStorage.getItem(SHARED_TIMER_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return null;
+        const now = Date.now();
+        const updatedAt = Number(parsed.updatedAt) || 0;
+        if (updatedAt && now - updatedAt > MAX_SHARED_TIMER_AGE_MS) return null;
+        const running = Boolean(parsed.running);
+        const endTime = running && Number.isFinite(Number(parsed.endTime)) ? Number(parsed.endTime) : null;
+        if (running && (endTime === null || now - endTime > MAX_OVERTIME_MS)) return null;
+        const remainingMs = Number.isFinite(Number(parsed.remainingMs)) ? Number(parsed.remainingMs) : DURATION_MS;
+        return { running, endTime, remainingMs, updatedAt };
+    } catch {
+        return null;
+    }
+}
+
+export function publishSharedTimerState({ running, endTime, remainingMs }) {
+    const payload = {
+        running: Boolean(running),
+        endTime: running && Number.isFinite(Number(endTime)) ? Number(endTime) : null,
+        remainingMs: Number.isFinite(Number(remainingMs)) ? Number(remainingMs) : DURATION_MS,
+        updatedAt: Date.now(),
+    };
+    try {
+        localStorage.setItem(SHARED_TIMER_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+        // Ignore storage restrictions
+    }
+    try {
+        if (typeof BroadcastChannel === "function") {
+            const ch = new BroadcastChannel(SHARED_TIMER_CHANNEL);
+            ch.postMessage(payload);
+            ch.close();
+        }
+    } catch {
+        // Ignore BroadcastChannel errors
+    }
+    return payload;
+}
+
+/**
+ * Mirror the main tab's live 6:30 countdown onto a secondary tab (e.g. PDF Viewer)
+ * via localStorage + BroadcastChannel without playing duplicate audio chimes.
+ */
+export function attachSharedTabTimer({ getBaseTitle, onRender } = {}) {
+    let state = null;
+    let lastRenderKey = "";
+    let channel = null;
+
+    function resolveBaseTitle() {
+        const t = typeof getBaseTitle === "function" ? getBaseTitle() : "";
+        return String(t || "LINKS_AI");
+    }
+
+    function render(force = false) {
+        const baseTitle = resolveBaseTitle();
+        if (!state || !state.running || state.endTime === null) {
+            const key = `idle:${baseTitle}`;
+            if (!force && key === lastRenderKey) return;
+            lastRenderKey = key;
+            document.title = baseTitle;
+            onRender?.({ running: false, expired: false, tabStr: "", hudStr: "" });
+            return;
+        }
+        const ms = state.endTime - Date.now();
+        const { expired, tabStr, hudStr } = formatTimerValues(ms, true);
+        const key = `run:${expired ? "1" : "0"}:${tabStr}:${baseTitle}`;
+        if (!force && key === lastRenderKey) return;
+        lastRenderKey = key;
+
+        document.title = expired ? `🔔 (+${tabStr}) ${baseTitle}` : `(${tabStr}) ${baseTitle}`;
+        onRender?.({ running: true, expired, tabStr, hudStr });
+    }
+
+    const ticker = createBackgroundTicker(() => render(false), 250);
+
+    function applyState(nextState) {
+        state = nextState && nextState.running && nextState.endTime !== null ? nextState : null;
+        lastRenderKey = "";
+        if (state) {
+            ticker.start();
+        } else {
+            ticker.stop();
+        }
+        render(true);
+    }
+
+    const handleStorage = (event) => {
+        if (event.key !== SHARED_TIMER_STORAGE_KEY) return;
+        applyState(readSharedTimerState());
+    };
+    window.addEventListener("storage", handleStorage);
+
+    try {
+        if (typeof BroadcastChannel === "function") {
+            channel = new BroadcastChannel(SHARED_TIMER_CHANNEL);
+            channel.onmessage = (event) => {
+                const data = event?.data;
+                if (data && typeof data === "object") {
+                    applyState(data);
+                } else {
+                    applyState(readSharedTimerState());
+                }
+            };
+        }
+    } catch {
+        channel = null;
+    }
+
+    applyState(readSharedTimerState());
+
+    return {
+        refreshTitle() {
+            render(true);
+        },
+        destroy() {
+            ticker.stop();
+            window.removeEventListener("storage", handleStorage);
+            if (channel) {
+                try {
+                    channel.close();
+                } catch {
+                    // Ignore
+                }
+                channel = null;
+            }
+        },
+    };
+}
 
 /**
  * Create a timer ticker backed by an inline Web Worker (plus Web Lock + visibility resync)

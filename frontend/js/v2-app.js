@@ -1,5 +1,5 @@
 import { clearAuthToken, fetchApiJson, getActionUrl, getAuthToken, getServiceUrl, loginWithPasscode, trackTelemetryEvent } from "./api.js";
-import { createBackgroundTicker, createTimerChime } from "./timer.js";
+import { createBackgroundTicker, createTimerChime, publishSharedTimerState } from "./timer.js";
 import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
 import { initVinScanner } from "./vin-scanner.js";
 
@@ -1497,6 +1497,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (btnTimerToggle) btnTimerToggle.textContent = "Pause";
         bgTicker.start();
         renderTimer(remainingMs);
+        publishSharedTimerState({ running: true, endTime, remainingMs });
         appendLog("ok", `6:30 timer active on HUD + tab (${source}).`);
     }
 
@@ -1526,6 +1527,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             timerBox?.classList.remove("is-running");
             btnTimerToggle.textContent = "Resume";
             document.title = originalTitle;
+            publishSharedTimerState({ running: false, endTime: null, remainingMs });
             appendLog("warn", `Timer paused at ${timerValue?.textContent || ""}.`);
             return;
         }
@@ -1542,6 +1544,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (btnTimerToggle) btnTimerToggle.textContent = "Start";
         document.title = originalTitle;
         renderTimer(DURATION_MS);
+        publishSharedTimerState({ running: false, endTime: null, remainingMs: DURATION_MS });
         appendLog("info", "Timer reset to 06:30.");
     });
 
@@ -1559,6 +1562,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             lastRenderKey = "";
             renderTimer(remainingMs);
         }
+        publishSharedTimerState({ running: timerRunning, endTime, remainingMs });
         const sign = deltaSecs > 0 ? `+${deltaSecs}s` : `${deltaSecs}s`;
         appendLog("info", `Timer adjusted ${sign} -> ${timerValue?.textContent || ""}.`);
     }
@@ -1578,6 +1582,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     syncSoundButton();
+    publishSharedTimerState({ running: false, endTime: null, remainingMs: DURATION_MS });
 
     // Camera VIN Barcode + OCR Scanner
     initVinScanner({
