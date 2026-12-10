@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Added 1-click Nissan Trim Level and Infiniti Trim Level recall pop-up lookups alongside manual portal fallbacks."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Added instant 1-click VW Trim Level (Volkswagen trim, drivetrain & open recall count) and Kia Trim Level pop-up lookups that automatically populate the Vehicle Search trim field."
   },
   {

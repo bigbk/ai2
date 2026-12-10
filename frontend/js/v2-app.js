@@ -109,6 +109,8 @@ function formatServiceName(service) {
         siriusxm: "SiriusXM",
         vw: "Volkswagen",
         kia: "Kia",
+        nissan: "Nissan",
+        infiniti: "Infiniti",
     };
     return names[service] || service.toUpperCase();
 }
@@ -1175,7 +1177,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                     }
                 }
                 if (!vehicleState.make) {
-                    const fallbackMakes = { subaru: "SUBARU", acura: "ACURA", vw: "VOLKSWAGEN", kia: "KIA" };
+                    const fallbackMakes = {
+                        subaru: "SUBARU",
+                        acura: "ACURA",
+                        vw: "VOLKSWAGEN",
+                        kia: "KIA",
+                        nissan: "NISSAN",
+                        infiniti: "INFINITI",
+                    };
                     vehicleState.make = data.make || fallbackMakes[service] || "HONDA";
                 }
                 if (!vehicleState.model && data.model) vehicleState.model = data.model;

@@ -166,8 +166,10 @@
     "NISSAN": [
       { "title": "Window Sticker (DS)", "desc": "Monroney PDF for recent models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "nissan_sticker_ds" },
       { "title": "Window Sticker (Searchable OCR)", "desc": "Server-OCR copy with selectable text & Ctrl+F search.", "type": "PDF", "status": "OCR TEXT", "badge": "ok", "action": "nissan_sticker_ocr" },
-      { "title": "Nissan Trim Level", "desc": "Recall lookup that displays trim level.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "action": "nissan_recalls", "copyVin": true },
-      { "title": "Infiniti Trim Level", "desc": "Recall lookup that displays trim level.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "action": "infiniti_recalls", "copyVin": true }
+      { "title": "Nissan Trim Level", "desc": "Instant recall-based trim & open recall count (returns trim when recall exists).", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "nissan" },
+      { "title": "Infiniti Trim Level", "desc": "Instant recall-based trim & open recall count (returns trim when recall exists).", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "infiniti" },
+      { "title": "Nissan Recall Portal", "desc": "Manual Nissan recall lookup fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "action": "nissan_recalls", "copyVin": true },
+      { "title": "Infiniti Recall Portal", "desc": "Manual Infiniti recall lookup fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "action": "infiniti_recalls", "copyVin": true }
     ],
     "PORSCHE": [
       { "title": "Window Sticker", "desc": "Available for most Porsche models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "porsche_sticker" }
