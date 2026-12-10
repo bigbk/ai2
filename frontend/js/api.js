@@ -132,6 +132,14 @@ export function getProxyPdfUrl(pdfUrl, ocr = false) {
     return `${API_BASE_URL}/api/v1/proxy/pdf?${qs}`;
 }
 
+export function getProxyOcrUrl(filename = "document.pdf") {
+    const merged = { filename, cid: getClientId() };
+    const token = getAuthToken();
+    if (token) merged.t = token;
+    const qs = new URLSearchParams(merged).toString();
+    return `${API_BASE_URL}/api/v1/proxy/ocr?${qs}`;
+}
+
 /**
  * Fire-and-forget telemetry beacon (zero lookup-quota cost; keepalive survives tab opens).
  */

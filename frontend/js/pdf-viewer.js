@@ -1,4 +1,4 @@
-import { getActionUrl, getAuthToken, getClientId, getProxyPdfUrl, getServiceUrl } from "./api.js";
+import { getActionUrl, getAuthToken, getClientId, getProxyOcrUrl, getProxyPdfUrl, getServiceUrl } from "./api.js";
 import { attachSharedTabTimer } from "./timer.js";
 import {
     OPTION_PRESETS,
@@ -73,6 +73,7 @@ const elChkUrlOcr = document.getElementById("chkUrlOcr");
 const btnDownload = document.getElementById("btnDownloadPdf");
 const btnPrint = document.getElementById("btnPrintPdf");
 const btnRaw = document.getElementById("btnRawPdf");
+const btnRunViewerOcr = document.getElementById("btnRunViewerOcr");
 const btnMmrLink = document.getElementById("btnMmrLink");
 const btnCopyText = document.getElementById("btnCopyPdfText");
 const btnToggleInspector = document.getElementById("btnToggleInspector");
@@ -81,6 +82,8 @@ const btnClearHighlights = document.getElementById("btnClearHighlights");
 
 let currentPdfBytes = null;
 let currentBlobUrl = null;
+let currentPdfOcrApplied = false;
+let isRunningViewerOcr = false;
 let currentFilename = `${targetId || "document"}_${vin || "vin"}.pdf`;
 let activeVin = /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) ? vin : "";
 let baseDocTitle = document.title;
@@ -497,6 +500,7 @@ async function extractAllText() {
     elExtractedText.value = fullExtractedText || "(No embedded text layer detected — image-only PDF)";
     elTextStats.textContent = `Extracted ${extractedPages.reduce((acc, p) => acc + p.lines.length, 0)} lines across ${extractedPages.length} page(s)`;
     btnCopyText.disabled = !fullExtractedText;
+    syncViewerOcrButton();
 
     if (!activeVin) {
         const detected = detectVinFromPdf(fullExtractedText, currentFilename);
@@ -873,7 +877,9 @@ function renderOptionDrawer() {
         if (!detected.length && !searchResults.length) {
             const empty = document.createElement("div");
             empty.className = "text-muted-hud";
-            empty.textContent = "No standard vehicle options detected in this PDF's text layer (use Searchable OCR for image-only stickers).";
+            empty.textContent = currentPdfOcrApplied
+                ? "No standard vehicle options detected in this PDF's text layer."
+                : "No standard vehicle options detected in this PDF's text layer (click Run OCR in the toolbar for scanned/image-only stickers).";
             elOptionResults.appendChild(empty);
             return;
         }
@@ -962,6 +968,90 @@ function renderIframeFallback(blob) {
     elExtractedText.value = "PDF rendered via native browser fallback (text extractor unavailable).";
 }
 
+function syncViewerOcrButton() {
+    if (!btnRunViewerOcr) return;
+    const hasPdf = Boolean(currentPdfBytes && currentPdfBytes.length > 0);
+    btnRunViewerOcr.disabled = !hasPdf || isRunningViewerOcr;
+    if (isRunningViewerOcr) {
+        btnRunViewerOcr.textContent = "OCR Running...";
+        btnRunViewerOcr.classList.remove("hud-btn-secondary");
+        return;
+    }
+    if (currentPdfOcrApplied) {
+        btnRunViewerOcr.textContent = "OCR Applied ✓";
+        btnRunViewerOcr.classList.remove("hud-btn-secondary");
+        btnRunViewerOcr.title = "OCR already applied to this PDF — click to run again";
+        return;
+    }
+    const sparseText = hasPdf && fullExtractedText.trim().length < 250;
+    btnRunViewerOcr.textContent = sparseText ? "Run OCR ⚡" : "Run OCR";
+    btnRunViewerOcr.classList.toggle("hud-btn-secondary", sparseText);
+    btnRunViewerOcr.title = sparseText
+        ? "Low or no searchable text detected — click to run OCR and auto-highlight vehicle options"
+        : "Run server-side OCR on the currently open PDF to enable text selection & option highlighting";
+}
+
+async function runOcrOnCurrentPdf() {
+    if (!currentPdfBytes || isRunningViewerOcr) return;
+    isRunningViewerOcr = true;
+    syncViewerOcrButton();
+
+    const prevTitle = elTitle.textContent;
+    const prevBytes = currentPdfBytes;
+    showLoading("Running Tesseract OCR on current PDF (up to ~15s)...");
+    btnDownload.disabled = true;
+    btnPrint.disabled = true;
+
+    const ocrUrl = getProxyOcrUrl(currentFilename || "document.pdf");
+    const headers = {
+        "Content-Type": "application/pdf",
+        "X-Client-Id": getClientId(),
+    };
+    const token = getAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    try {
+        const resp = await fetch(ocrUrl, {
+            method: "POST",
+            headers,
+            body: prevBytes,
+        });
+        const contentType = (resp.headers.get("content-type") || "").toLowerCase();
+        if (!resp.ok) {
+            let detail = `OCR request returned HTTP ${resp.status}.`;
+            if (contentType.includes("application/json")) {
+                const payload = await resp.json().catch(() => null);
+                if (payload?.detail) detail = payload.detail;
+            }
+            throw new Error(detail);
+        }
+
+        const cacheState = resp.headers.get("x-cache");
+        if (cacheState) {
+            elCacheBadge.textContent = `CACHE: ${cacheState}`;
+            elCacheBadge.classList.remove("is-hidden");
+        }
+        elServerBadge.textContent = "SERVER: OCR";
+        elServerBadge.classList.remove("is-hidden");
+
+        const buffer = await resp.arrayBuffer();
+        const ocrBytes = new Uint8Array(buffer);
+        currentPdfOcrApplied = true;
+        isRunningViewerOcr = false;
+        await renderPdfBuffer(ocrBytes);
+        if (sourceState.mode !== "local") {
+            btnRaw.href = currentBlobUrl || btnRaw.href;
+        }
+        syncViewerOcrButton();
+    } catch (err) {
+        isRunningViewerOcr = false;
+        elTitle.textContent = prevTitle;
+        await renderPdfBuffer(prevBytes);
+        syncViewerOcrButton();
+        elTextStats.textContent = `OCR failed: ${err?.message || "unable to process PDF"}`;
+    }
+}
+
 async function renderPdfBuffer(bytes) {
     currentPdfBytes = bytes;
     const blob = new Blob([currentPdfBytes], { type: "application/pdf" });
@@ -972,6 +1062,7 @@ async function renderPdfBuffer(bytes) {
     }
     btnDownload.disabled = false;
     btnPrint.disabled = false;
+    syncViewerOcrButton();
 
     try {
         showLoading("Rendering PDF & auto-highlighting vehicle options...");
@@ -1000,6 +1091,7 @@ async function loadLocalPdfFile(file) {
 
     sourceState = { mode: "local", url: "", ocr: false, localName: file.name || "local.pdf" };
     currentFilename = file.name || "local.pdf";
+    currentPdfOcrApplied = false;
     rotationDeg = 0;
     zoomMode = "fit-width";
     elServerBadge.classList.add("is-hidden");
@@ -1030,6 +1122,7 @@ async function fetchAndRenderPdf() {
 
     initHeader();
     const runningOcr = sourceState.mode === "url" ? sourceState.ocr : targetId.endsWith("_ocr");
+    currentPdfOcrApplied = runningOcr;
     showLoading(
         runningOcr
             ? "Fetching PDF & running OCR (up to ~15s on first lookup)..."
@@ -1309,6 +1402,10 @@ btnCopyText?.addEventListener("click", async () => {
     } catch {
         // Ignore clipboard restrictions
     }
+});
+
+btnRunViewerOcr?.addEventListener("click", () => {
+    runOcrOnCurrentPdf();
 });
 
 btnDownload?.addEventListener("click", () => {

@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Added a direct 'Run OCR' button inside the PDF Viewer toolbar so any currently open image-only PDF (such as an already-loaded Nissan sticker or local PDF) can be converted to searchable text and auto-highlighted in 1 click without reloading."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Added 1-click Nissan Trim Level and Infiniti Trim Level recall pop-up lookups alongside manual portal fallbacks."
   },
   {
