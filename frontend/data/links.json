@@ -87,6 +87,7 @@
       "id": "auction_div",
       "title": "Auction & Market Links",
       "links": [
+        { "label": "Auction Scanner (Mobile PWA)", "href": "./auction-scanner.html", "tag": "APP", "tagClass": "tag-ready" },
         { "label": "Manheim MMR Lookup", "href": "https://mmr.manheim.com", "tag": "LOGIN" },
         { "label": "Manheim Inventory & CR", "action": "manheim_search", "tag": "VIN", "tagClass": "tag-ready" },
         { "label": "Manheim MD Lot Vision", "href": "https://xt.lotvision.cognosos.net/bcmp" },

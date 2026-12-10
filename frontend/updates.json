@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Added standalone installable Auction Scanner mobile PWA (at top of Auction & Market Links): auto-verifies available OEM stickers & trims on VIN scan, adds 1-click Lot Vision location dropdown and Manheim All/Simulcast/OVE CR links, shares Vehicle Search & CarMax Filters with the main page, and includes Black Book Values and General Inventory Research."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Added a direct 'Run OCR' button inside the PDF Viewer toolbar so any currently open image-only PDF (such as an already-loaded Nissan sticker or local PDF) can be converted to searchable text and auto-highlighted in 1 click without reloading."
   },
   {

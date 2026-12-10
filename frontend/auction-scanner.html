@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#090E17">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Auction Scan">
+  <title>LINKS_AI // Auction Scanner</title>
+  <link rel="manifest" href="./auction-scanner.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/theme.css">
+</head>
+<body class="hud-as-body">
+
+  <div id="particles-js" aria-hidden="true"></div>
+
+  <!-- Compact Mobile-First Header -->
+  <header class="hud-as-header">
+    <div class="hud-as-topbar">
+      <div class="hud-as-brand">
+        <span class="hud-pulse-dot" id="apiStatusDot"></span>
+        <span class="hud-as-brand-title">LINKS_AI // AUCTION SCANNER</span>
+      </div>
+      <div class="hud-as-top-actions">
+        <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnAuthLock" title="Session access lock">Unlock</button>
+        <button type="button" class="hud-btn hud-btn-primary hud-btn-xs is-hidden" id="btnInstallApp" title="Install Auction Scanner as its own mobile app">Install App</button>
+        <a class="hud-btn hud-btn-xs" href="./index.html" title="Open full VIN Links workspace">Full App</a>
+      </div>
+    </div>
+
+    <!-- VIN Scan & Input Bar -->
+    <div class="hud-as-scan-bar">
+      <div class="hud-input-group">
+        <button type="button" class="hud-btn hud-btn-primary hud-as-scan-cta" id="btnScanVin" title="Scan VIN barcode or read VIN text with camera" aria-label="Scan VIN with camera">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="8" x2="7" y2="16"></line><line x1="11" y1="8" x2="11" y2="16"></line><line x1="14" y1="8" x2="14" y2="16"></line><line x1="17" y1="8" x2="17" y2="16"></line></svg>
+          Scan VIN
+        </button>
+        <input
+          type="text"
+          id="vinInput"
+          class="hud-input hud-input-vin"
+          maxlength="17"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder="Scan or enter 17-char VIN..."
+          aria-label="VIN Search Input"
+        >
+        <button type="button" class="hud-btn" id="btnDecodeVin">Go</button>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnClearVin" title="Clear VIN">&times;</button>
+      </div>
+
+      <div class="hud-as-status-row">
+        <div class="hud-active-vehicle" id="activeVehiclePill">
+          <span class="hud-pulse-dot"></span>
+          <span>STANDBY // SCAN OR ENTER VIN</span>
+        </div>
+        <button
+          type="button"
+          class="hud-btn hud-btn-secondary hud-btn-xs hud-btn-cfx"
+          id="btnCfxHistory"
+          data-action="cfx_history"
+          title="CFX History report — available only for partnered dealer inventory vehicles"
+        >
+          CFX History <span class="hud-btn-note">Partner Inv. Only</span>
+        </button>
+      </div>
+
+      <div class="hud-exec-recent is-hidden" id="recentVinsRow" aria-label="Recent Scanned VINs"></div>
+    </div>
+  </header>
+
+  <main class="hud-as-workspace">
+
+    <!-- 1. Auto-Verified Stickers & Trim + Universal Links -->
+    <section class="hud-panel" aria-label="Verified Stickers, Trim and Universal Tools">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title">Verified Stickers &amp; Trim</h2>
+        <span class="hud-badge hud-badge-muted" id="probeStatusBadge">ENTER VIN</span>
+      </div>
+
+      <div class="hud-as-trim-banner is-hidden" id="verifiedTrimBanner"></div>
+      <div class="hud-as-verified-grid" id="verifiedLinksGrid">
+        <div class="text-muted-hud">Scan or enter a 17-character VIN to automatically check which OEM window stickers and trim lookups are available.</div>
+      </div>
+      <div class="hud-as-unavailable-note is-hidden" id="unavailableNote"></div>
+
+      <div class="hud-as-subsection-label">Universal Quick Links</div>
+      <div class="hud-as-quick-grid">
+        <a class="hud-btn hud-btn-secondary hud-as-action-btn" href="#" data-action="jdpower_sticker">
+          <span>J.D. Power Window Sticker</span>
+          <span class="hud-link-tag tag-ready">1-CLICK</span>
+        </a>
+        <a class="hud-btn hud-btn-secondary hud-as-action-btn" href="#" data-action="manheim_mmr">
+          <span>MMR Data (Manheim)</span>
+          <span class="hud-link-tag">LOGIN</span>
+        </a>
+        <a class="hud-btn hud-as-action-btn" href="./pdf-viewer.html" target="_blank" rel="noopener">
+          <span>PDF Viewer &amp; Option Scanner</span>
+          <span class="hud-link-tag tag-popup">PDF</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 2. Manheim Inventory / CR & Lot Vision Locator -->
+    <section class="hud-panel" aria-label="Manheim Inventory, Condition Reports and Lot Vision">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title">Manheim Inventory / CR &amp; Lot Vision</h2>
+        <span class="hud-badge hud-badge-warn">LOGIN ON DEVICE</span>
+      </div>
+
+      <div class="hud-as-lotvision-row">
+        <select class="hud-select hud-as-lot-select" id="lotVisionSelect" aria-label="Select Lot Vision Auction Location"></select>
+        <button type="button" class="hud-btn hud-btn-primary" id="btnOpenLotVision" title="Copy VIN and open selected Lot Vision site">
+          Find on Lot Vision &#8599;
+        </button>
+      </div>
+      <div class="hud-cell-sub" id="lotVisionHint">Select your auction location once (saved on device). Clicking copies the VIN and opens Lot Vision.</div>
+
+      <div class="hud-as-subsection-label">Manheim Direct Inventory &amp; Condition Report</div>
+      <div class="hud-as-quick-grid">
+        <button type="button" class="hud-btn hud-btn-primary hud-as-action-btn" data-manheim-mode="all">
+          <span>Manheim Search (All Channels)</span>
+          <span class="hud-link-tag tag-ready">VIN</span>
+        </button>
+        <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" data-manheim-mode="simulcast">
+          <span>Simulcast CR / Details</span>
+          <span class="hud-link-tag tag-ready">DIRECT</span>
+        </button>
+        <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" data-manheim-mode="ove">
+          <span>OVE CR / Details</span>
+          <span class="hud-link-tag tag-ready">DIRECT</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Shared Vehicle Search & CarMax Filters (Synced with index.html via vehicle-search.js) -->
+    <section class="hud-panel" aria-label="Vehicle Search and CarMax Filters">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title">Vehicle Search &amp; CarMax Filters</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnToggleFilters">Toggle Filters</button>
+      </div>
+      <div class="hud-collapse-body is-hidden" id="searchFieldsBody">
+        <input type="text" class="hud-input" id="fYear" placeholder="Year (e.g., 2022)" aria-label="Year">
+        <input type="text" class="hud-input" id="fMake" placeholder="Make (e.g., Honda)" aria-label="Make">
+        <input type="text" class="hud-input" id="fModel" placeholder="Model (e.g., CR-V)" aria-label="Model">
+        <input type="text" class="hud-input" id="fTrim" placeholder="Trim (e.g., EX-L)" aria-label="Trim">
+        <input type="text" class="hud-input" id="fCyl" placeholder="Cyl (e.g., 4)" aria-label="Cylinders">
+        <button type="button" class="hud-btn hud-btn-primary" id="btnLaunchCarmax">Search CarMax</button>
+        <div class="hud-options-wrap" id="carmaxOptionsWrap"></div>
+      </div>
+    </section>
+
+    <!-- 4. Two-Column Valuation & Research Grid: Black Book Values + General Inventory Research -->
+    <div class="hud-as-two-col">
+      <section class="hud-sidebar" aria-label="Black Book Values">
+        <div class="hud-panel-header">
+          <h2 class="hud-panel-title">Black Book Values</h2>
+        </div>
+        <ul class="hud-link-list" id="blackBookList"></ul>
+      </section>
+
+      <section class="hud-sidebar" aria-label="General Inventory Research">
+        <div class="hud-panel-header">
+          <h2 class="hud-panel-title">General Inventory Research</h2>
+        </div>
+        <ul class="hud-link-list" id="generalInventoryList"></ul>
+      </section>
+    </div>
+
+  </main>
+
+  <div class="hud-as-toast is-hidden" id="scannerToast" role="status" aria-live="polite"></div>
+
+  <!-- Service Pop-up Modal (OEM Trim Details) -->
+  <div class="hud-modal-backdrop" id="serviceModal" role="dialog" aria-modal="true" aria-labelledby="serviceModalTitle">
+    <div class="hud-modal-dialog">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title" id="serviceModalTitle">Vehicle Details</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCloseServiceModal">Close &times;</button>
+      </div>
+      <div class="hud-modal-body" id="serviceModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Camera VIN Barcode & OCR Scanner Modal (reuses vin-scanner.js) -->
+  <div class="hud-modal-backdrop" id="vinScannerModal" role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
+    <div class="hud-modal-dialog">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title" id="scannerTitle">Camera VIN Scanner (Barcode / Text)</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCloseScanner">Close &times;</button>
+      </div>
+      <div class="hud-modal-body">
+        <div class="hud-scanner-stage" id="scannerStage">
+          <video id="scannerVideo" class="hud-scanner-video" autoplay muted playsinline></video>
+          <div class="hud-scanner-reticle" id="scannerReticle" aria-hidden="true"></div>
+        </div>
+        <div class="hud-scanner-status" id="scannerStatus">Starting camera...</div>
+        <div class="hud-scanner-controls">
+          <button type="button" class="hud-btn hud-btn-primary" id="btnScannerOcr">Read VIN Text</button>
+          <button type="button" class="hud-btn" id="btnScannerPhoto" title="Pick a sticker photo or paste screenshot (Ctrl+V)">Pick Photo</button>
+          <input type="file" id="scannerFileInput" accept="image/*" class="is-hidden">
+          <button type="button" class="hud-chip is-active" id="btnScannerAutoOcr" aria-pressed="true">Auto Text: ON</button>
+          <button type="button" class="hud-chip is-active" id="btnScannerOrientLock" aria-pressed="true" title="Lock screen orientation while camera is open">Orient Lock: ON</button>
+          <button type="button" class="hud-btn" id="btnScannerReticle" title="Switch guide frame for horizontal or vertical barcodes">Guide: Horz</button>
+          <button type="button" class="hud-btn" id="btnScannerZoom">Zoom: 1x</button>
+          <button type="button" class="hud-btn is-hidden" id="btnScannerTorch" aria-pressed="false">Light</button>
+          <button type="button" class="hud-btn hud-btn-primary is-hidden" id="btnScannerUseVin">Use VIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Team Access Passcode Modal -->
+  <div class="hud-modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="hud-modal-dialog">
+      <div class="hud-panel-header">
+        <h2 class="hud-panel-title" id="authModalTitle">Team Access Passcode</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnCloseAuthModal">Close &times;</button>
+      </div>
+      <form class="hud-modal-body" id="authForm">
+        <div class="text-muted-hud">Enter the access passcode once to unlock verified stickers and OEM trim lookups on this device.</div>
+        <div class="hud-input-group">
+          <input type="password" id="authPasscodeInput" class="hud-input" placeholder="Enter access passcode..." autocomplete="current-password" required>
+          <button type="submit" class="hud-btn hud-btn-primary" id="btnSubmitAuth">Unlock</button>
+        </div>
+        <div class="hud-scanner-status is-hidden" id="authStatusMsg"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./js/particles.js"></script>
+  <script type="module" src="./js/auction-scanner.js"></script>
+</body>
+</html>

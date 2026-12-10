@@ -1,0 +1,32 @@
+{
+  "id": "./auction-scanner.html",
+  "name": "LINKS_AI // Auction Scanner",
+  "short_name": "Auction Scan",
+  "description": "Mobile-first Auction VIN scanner with auto-verified window stickers, OEM trims, Lot Vision, Manheim OVE/Simulcast CR links, and Black Book values.",
+  "start_url": "./auction-scanner.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090E17",
+  "theme_color": "#090E17",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

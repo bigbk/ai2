@@ -13,6 +13,7 @@ venv/
 # Private server codebase, infra configs, provider registry & runtime data (never push to GitHub)
 backend/
 deploy/
+local_tools/
 PROJECT_BRIEF.md
 
 # OS / Editor

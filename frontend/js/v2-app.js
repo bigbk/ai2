@@ -1,5 +1,6 @@
 import { clearAuthToken, fetchApiJson, getActionUrl, getAuthToken, getServiceUrl, loginWithPasscode, trackTelemetryEvent } from "./api.js";
 import { createBackgroundTicker, createTimerChime, publishSharedTimerState } from "./timer.js";
+import { buildVehicleSearchUrl, extractDefinitiveTrim, getSelectedCarMaxOptions, renderCarMaxOptions } from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
 import { initVinScanner } from "./vin-scanner.js";
 
@@ -40,65 +41,6 @@ const vehicleState = {
     cylinders: "",
 };
 window.vehicleSearchState = vehicleState;
-
-function extractDefinitiveTrim(rawTrim, modelName = "") {
-    if (!rawTrim) return "";
-    let t = String(rawTrim).trim();
-    t = t.replace(/\s+\b(?:2WD|4WD|AWD|FWD|RWD|4x4|4x2)\b.*$/i, "").trim();
-    t = t
-        .replace(
-            /\s+\b(?:\d+[\s-]+Speed(?:\s+(?:Automatic|Manual|Dual[\s-]*Clutch|DCT))?|Continuously Variable Transmission|CVT|E-CVT|Direct Drive|Automatic|Manual)\b.*$/i,
-            ""
-        )
-        .trim();
-    if (modelName) {
-        const escapedModel = modelName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        t = t.replace(new RegExp(`^(?:XV\\s+)?${escapedModel}\\s+`, "i"), "").trim();
-    }
-    t = t.replace(/^\d+\.\d+[A-Za-z]?\s+/, "").trim();
-    return t || String(rawTrim).trim();
-}
-
-function slugifyHyphen(val) {
-    return String(val || "")
-        .trim()
-        .toLowerCase()
-        .replace(/ & /g, "-and-")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-}
-
-function slugifyCarMax(val) {
-    return String(val || "")
-        .trim()
-        .replace(/ & /g, "-and-")
-        .replace(/ /g, "-");
-}
-
-function slugifyAutoTempest(val) {
-    return String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-function slugifyCarComplaints(val) {
-    const keepUpper = new Set(["BMW", "GMC", "VW"]);
-    return String(val || "")
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((w) =>
-            w
-                .split("-")
-                .map((part) => {
-                    const upper = part.toUpperCase();
-                    if (keepUpper.has(upper) || /^[A-Z]?\d+[A-Z]*$/i.test(part) || part.length <= 2) {
-                        return upper;
-                    }
-                    return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
-                })
-                .join("-")
-        )
-        .join("_");
-}
 
 function formatServiceName(service) {
     const names = {
@@ -336,111 +278,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function buildSearchUrl(site) {
-        const { year, make, model, trim, cylinders } = vehicleState;
         const activeVin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
-        if (site === "carmax") {
-            const options = [...document.querySelectorAll("input[name='options']:checked")].map((el) => el.value);
-            const cyl = cylinders ? `cylinders-${cylinders}` : "";
-            const segments = [
-                slugifyCarMax(year),
-                slugifyCarMax(make),
-                slugifyCarMax(model),
-                slugifyCarMax(trim),
-                cyl,
-                ...options,
-            ].filter(Boolean);
-            return segments.length
-                ? `https://www.carmax.com/cars/${segments.join("/")}?zip=21162&sort=4&distance=all`
-                : "https://www.carmax.com/cars";
-        }
-        if (site === "carvana") {
-            const ms = slugifyHyphen(make);
-            const mds = slugifyHyphen(model);
-            if (ms && mds) return `https://www.carvana.com/cars/${ms}-${mds}`;
-            if (ms) return `https://www.carvana.com/cars/${ms}`;
-            return "https://www.carvana.com/cars/filters/";
-        }
-        if (site === "autotempest") {
-            const atMake = slugifyAutoTempest(make);
-            const atModel = slugifyAutoTempest(model);
-            if (!atMake && !atModel && !year) return "https://www.autotempest.com/";
-            const qs = new URLSearchParams();
-            if (atMake) qs.set("make", atMake);
-            if (atModel) qs.set("model", atModel);
-            if (year) {
-                qs.set("minyear", year);
-                qs.set("maxyear", year);
-            }
-            if (trim) qs.set("trim_kw", trim);
-            return `https://www.autotempest.com/results?${qs.toString()}`;
-        }
-        if (site === "truecar") {
-            const ms = slugifyHyphen(make);
-            const mds = slugifyHyphen(model);
-            if (year && ms && mds) {
-                return `https://www.truecar.com/used-cars-for-sale/listings/${ms}/${mds}/year-${encodeURIComponent(year)}/`;
-            }
-            return "https://www.truecar.com/";
-        }
-        if (site === "ebay") {
-            const terms = [year, make, model, trim].filter(Boolean).join(" ").trim();
-            return terms
-                ? `https://www.ebay.com/sch/Cars-Trucks/6001/i.html?_nkw=${encodeURIComponent(terms)}`
-                : "https://www.ebay.com/b/Cars-Trucks/6001/bn_1865117";
-        }
-        if (site === "etrailer") {
-            if (year && make && model) {
-                const ms = make.trim().toLowerCase().replace(/\s+/g, "-");
-                const mds = model.trim().toLowerCase().replace(/\s+/g, "-");
-                return `https://www.etrailer.com/hitch-${encodeURIComponent(year)}_${ms}_${mds}.htm`;
-            }
-            return "https://www.etrailer.com/fitguide.htm";
-        }
-        if (site === "ford_trucks") {
-            return activeVin.length === 17
-                ? `https://www.ford-trucks.com/forums/vindecoder.php?vin=${encodeURIComponent(activeVin)}`
-                : "https://www.ford-trucks.com/forums/vindecoder.php";
-        }
-        if (site === "carcomplaints") {
-            const ms = slugifyCarComplaints(make);
-            let normalizedModel = String(model || "").trim();
-            if (/^(?:CHEVROLET|GMC)$/i.test(make)) {
-                normalizedModel = normalizedModel.replace(/\s+(?:1500|2500|3500)$/i, "").trim();
-            }
-            const mds = slugifyCarComplaints(normalizedModel);
-            return year && ms && mds
-                ? `https://www.carcomplaints.com/${encodeURIComponent(ms)}/${encodeURIComponent(mds)}/${encodeURIComponent(year)}/`
-                : "https://www.carcomplaints.com/";
-        }
-        if (site === "repairpal") {
-            const ms = slugifyHyphen(make);
-            const mds = slugifyHyphen(model);
-            return ms && mds ? `https://repairpal.com/estimator/${ms}/${mds}` : "https://repairpal.com/estimator";
-        }
-        if (site === "motortrend") {
-            const ms = slugifyHyphen(make);
-            const mds = slugifyHyphen(model);
-            return year && ms && mds
-                ? `https://www.motortrend.com/cars/${ms}/${mds}/${encodeURIComponent(year)}`
-                : "https://www.motortrend.com/cars/";
-        }
-        if (site === "carsdirect") {
-            const ms = slugifyHyphen(make);
-            const mds = slugifyHyphen(model);
-            return ms && mds ? `https://www.carsdirect.com/${ms}/${mds}` : "https://www.carsdirect.com/";
-        }
-        if (site === "jdpower") {
-            const ms = slugifyHyphen(make);
-            const mds = slugifyHyphen(model);
-            return year && ms && mds
-                ? `https://www.jdpower.com/cars/${encodeURIComponent(year)}/${ms}/${mds}`
-                : "https://www.jdpower.com/cars";
-        }
-        if (site === "autobrochures") {
-            const ms = slugifyHyphen(make);
-            return ms ? `https://www.auto-brochures.com/${ms}.html` : "https://www.auto-brochures.com/";
-        }
-        return "#";
+        return buildVehicleSearchUrl(site, vehicleState, activeVin, getSelectedCarMaxOptions(document));
     }
 
     function updateSearchLinks() {
@@ -448,6 +287,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             anchor.setAttribute("href", buildSearchUrl(anchor.getAttribute("data-search-site")));
         });
     }
+
+    renderCarMaxOptions(document.getElementById("carmaxOptionsWrap"), updateSearchLinks);
 
     function syncInputsFromState() {
         if (fYear) fYear.value = vehicleState.year;

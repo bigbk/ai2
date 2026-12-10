@@ -1812,3 +1812,194 @@ a:hover {
     border-top: 1px solid var(--border-subtle);
   }
 }
+
+/* --- Standalone Auction Scanner Mobile PWA (auction-scanner.html) --- */
+.hud-as-body {
+  min-height: 100vh;
+  padding-bottom: 36px;
+}
+
+.hud-as-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: rgba(11, 21, 35, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+.hud-as-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.hud-as-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-as-brand-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-cyan);
+}
+
+.hud-as-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-as-scan-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 14px 12px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.hud-as-scan-cta {
+  padding: 8px 12px;
+  font-weight: 700;
+}
+
+.hud-as-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hud-as-workspace {
+  position: relative;
+  z-index: 1;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hud-as-trim-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 8px 12px 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-active);
+  background-color: var(--cyan-tint);
+}
+
+.hud-as-trim-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.hud-as-trim-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+}
+
+.hud-as-trim-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.hud-as-verified-grid,
+.hud-as-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.hud-as-action-btn {
+  justify-content: space-between;
+  padding: 9px 12px;
+  min-height: 38px;
+  text-align: left;
+}
+
+.hud-as-unavailable-note {
+  padding: 0 12px 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hud-as-subsection-label {
+  padding: 6px 12px 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.hud-as-lotvision-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 4px;
+}
+
+.hud-as-lot-select {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+#lotVisionHint {
+  padding: 0 12px 8px;
+}
+
+.hud-as-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.hud-as-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 90;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-active);
+  background-color: rgba(11, 21, 35, 0.96);
+  color: var(--accent-cyan);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  max-width: calc(100vw - 28px);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .hud-as-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hud-as-verified-grid,
+  .hud-as-quick-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
