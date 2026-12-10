@@ -1,5 +1,13 @@
 import { clearAuthToken, fetchApiJson, getActionUrl, getAuthToken, getServiceUrl, loginWithPasscode, trackTelemetryEvent } from "./api.js";
-import { createBackgroundTicker, createTimerChime, publishSharedTimerState } from "./timer.js";
+import {
+    claimTimerChime,
+    createBackgroundTicker,
+    createTimerChime,
+    createTimerTabId,
+    publishSharedTimerState,
+    readSharedTimerState,
+    subscribeSharedTimerState,
+} from "./timer.js";
 import { buildVehicleSearchUrl, extractDefinitiveTrim, getSelectedCarMaxOptions, renderCarMaxOptions } from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
 import { initVinScanner } from "./vin-scanner.js";
@@ -1293,6 +1301,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btnTimerAdd10 = document.getElementById("btnTimerAdd10");
     const btnInstallApp = document.getElementById("btnInstallApp");
     const timerChime = createTimerChime();
+    const timerTabId = createTimerTabId();
+    let timerOwnerTabId = timerTabId;
+    let fallbackChimeTimeout = null;
     let timerRunning = false;
     let endTime = null;
     let remainingMs = DURATION_MS;
@@ -1305,6 +1316,18 @@ document.addEventListener("DOMContentLoaded", async () => {
             return true;
         }
     })();
+
+    function clearFallbackChime() {
+        if (fallbackChimeTimeout) {
+            clearTimeout(fallbackChimeTimeout);
+            fallbackChimeTimeout = null;
+        }
+    }
+
+    // Unlock audio context on first interaction so this tab can chime as fallback if the starting tab closes
+    const unlockChimeOnce = () => timerChime.unlock();
+    window.addEventListener("pointerdown", unlockChimeOnce, { once: true, passive: true });
+    window.addEventListener("keydown", unlockChimeOnce, { once: true, passive: true });
 
     function syncSoundButton() {
         if (!btnTimerSound) return;
@@ -1346,15 +1369,67 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderTimer(remainingMs);
         if (remainingMs <= 0 && !expiredAlerted) {
             expiredAlerted = true;
-            if (soundEnabled) timerChime.play();
+            const targetEndTime = endTime;
+            if (soundEnabled) {
+                if (!timerOwnerTabId || timerOwnerTabId === timerTabId) {
+                    if (claimTimerChime(targetEndTime)) timerChime.play();
+                } else {
+                    // Fallback chime if the tab that started the timer was closed
+                    clearFallbackChime();
+                    fallbackChimeTimeout = setTimeout(() => {
+                        fallbackChimeTimeout = null;
+                        if (timerRunning && endTime === targetEndTime && soundEnabled && claimTimerChime(targetEndTime)) {
+                            timerChime.play();
+                        }
+                    }, 350);
+                }
+            }
             appendLog("warn", "6:30 timer reached 00:00 — counting overtime on tab.");
         }
     }
 
     const bgTicker = createBackgroundTicker(tickTimer, 250);
 
+    function applySharedTimerState(state, fromSync = false) {
+        if (!state || typeof state !== "object") return;
+        if (fromSync && state.senderTabId && state.senderTabId === timerTabId) return;
+
+        clearFallbackChime();
+        timerOwnerTabId = state.ownerTabId || "";
+
+        if (state.running && state.endTime !== null) {
+            endTime = state.endTime;
+            remainingMs = endTime - Date.now();
+            timerRunning = true;
+            expiredAlerted = remainingMs <= 0;
+            lastRenderKey = "";
+            timerBox?.classList.add("is-running");
+            if (btnTimerToggle) btnTimerToggle.textContent = "Pause";
+            bgTicker.start();
+            renderTimer(remainingMs);
+            return;
+        }
+
+        bgTicker.stop();
+        timerRunning = false;
+        endTime = null;
+        remainingMs = Number.isFinite(Number(state.remainingMs)) ? Number(state.remainingMs) : DURATION_MS;
+        expiredAlerted = false;
+        lastRenderKey = "";
+        timerBox?.classList.remove("is-running");
+        const isReset = Math.abs(remainingMs - DURATION_MS) < 500;
+        if (isReset) {
+            timerBox?.classList.remove("is-expired");
+        }
+        if (btnTimerToggle) btnTimerToggle.textContent = isReset ? "Start" : "Resume";
+        document.title = originalTitle;
+        renderTimer(remainingMs);
+    }
+
     function startTimer(source) {
         timerChime.unlock();
+        clearFallbackChime();
+        timerOwnerTabId = timerTabId;
         expiredAlerted = false;
         if (remainingMs <= 0) remainingMs = DURATION_MS;
         endTime = Date.now() + remainingMs;
@@ -1364,7 +1439,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (btnTimerToggle) btnTimerToggle.textContent = "Pause";
         bgTicker.start();
         renderTimer(remainingMs);
-        publishSharedTimerState({ running: true, endTime, remainingMs });
+        publishSharedTimerState({
+            running: true,
+            endTime,
+            remainingMs,
+            ownerTabId: timerOwnerTabId,
+            senderTabId: timerTabId,
+        });
         appendLog("ok", `6:30 timer active on HUD + tab (${source}).`);
     }
 
@@ -1388,13 +1469,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     btnTimerToggle?.addEventListener("click", () => {
         if (timerRunning) {
             remainingMs = endTime - Date.now();
+            clearFallbackChime();
             bgTicker.stop();
             timerRunning = false;
+            endTime = null;
             lastRenderKey = "";
             timerBox?.classList.remove("is-running");
             btnTimerToggle.textContent = "Resume";
             document.title = originalTitle;
-            publishSharedTimerState({ running: false, endTime: null, remainingMs });
+            publishSharedTimerState({
+                running: false,
+                endTime: null,
+                remainingMs,
+                ownerTabId: timerTabId,
+                senderTabId: timerTabId,
+            });
             appendLog("warn", `Timer paused at ${timerValue?.textContent || ""}.`);
             return;
         }
@@ -1402,8 +1491,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     btnTimerReset?.addEventListener("click", () => {
+        clearFallbackChime();
         bgTicker.stop();
         timerRunning = false;
+        endTime = null;
         remainingMs = DURATION_MS;
         expiredAlerted = false;
         lastRenderKey = "";
@@ -1411,12 +1502,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (btnTimerToggle) btnTimerToggle.textContent = "Start";
         document.title = originalTitle;
         renderTimer(DURATION_MS);
-        publishSharedTimerState({ running: false, endTime: null, remainingMs: DURATION_MS });
+        publishSharedTimerState({
+            running: false,
+            endTime: null,
+            remainingMs: DURATION_MS,
+            ownerTabId: timerTabId,
+            senderTabId: timerTabId,
+        });
         appendLog("info", "Timer reset to 06:30.");
     });
 
     function adjustTimerSeconds(deltaSecs) {
         const deltaMs = deltaSecs * 1000;
+        clearFallbackChime();
+        timerOwnerTabId = timerTabId;
         if (timerRunning && endTime !== null) {
             endTime += deltaMs;
             remainingMs = endTime - Date.now();
@@ -1429,7 +1528,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             lastRenderKey = "";
             renderTimer(remainingMs);
         }
-        publishSharedTimerState({ running: timerRunning, endTime, remainingMs });
+        publishSharedTimerState({
+            running: timerRunning,
+            endTime,
+            remainingMs,
+            ownerTabId: timerOwnerTabId,
+            senderTabId: timerTabId,
+        });
         const sign = deltaSecs > 0 ? `+${deltaSecs}s` : `${deltaSecs}s`;
         appendLog("info", `Timer adjusted ${sign} -> ${timerValue?.textContent || ""}.`);
     }
@@ -1449,7 +1554,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     syncSoundButton();
-    publishSharedTimerState({ running: false, endTime: null, remainingMs: DURATION_MS });
+    subscribeSharedTimerState((state) => applySharedTimerState(state, true));
+    window.addEventListener("storage", (e) => {
+        if (e.key === SOUND_PREF_KEY) {
+            soundEnabled = e.newValue !== "off";
+            syncSoundButton();
+        }
+    });
+    const existingSharedTimer = readSharedTimerState();
+    if (existingSharedTimer) {
+        applySharedTimerState(existingSharedTimer, false);
+    } else {
+        renderTimer(DURATION_MS);
+    }
 
     // Camera VIN Barcode + OCR Scanner
     initVinScanner({

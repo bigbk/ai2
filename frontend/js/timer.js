@@ -1,8 +1,27 @@
 const DURATION_MS = 390 * 1000; // 6 minutes 30 seconds
 export const SHARED_TIMER_STORAGE_KEY = "linksai_shared_timer_v1";
+export const SHARED_TIMER_CHIME_KEY = "linksai_shared_timer_chime_v1";
 export const SHARED_TIMER_CHANNEL = "linksai-shared-timer";
 const MAX_SHARED_TIMER_AGE_MS = 4 * 60 * 60 * 1000; // 4 hours
 const MAX_OVERTIME_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+export function createTimerTabId() {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function claimTimerChime(endTime) {
+    if (!Number.isFinite(Number(endTime))) return false;
+    const token = String(Math.round(Number(endTime)));
+    try {
+        if (localStorage.getItem(SHARED_TIMER_CHIME_KEY) === token) {
+            return false;
+        }
+        localStorage.setItem(SHARED_TIMER_CHIME_KEY, token);
+        return true;
+    } catch {
+        return true;
+    }
+}
 
 export function formatTimerValues(ms, running = true) {
     const expired = running ? ms <= 0 : ms < 0;
@@ -27,18 +46,22 @@ export function readSharedTimerState() {
         const endTime = running && Number.isFinite(Number(parsed.endTime)) ? Number(parsed.endTime) : null;
         if (running && (endTime === null || now - endTime > MAX_OVERTIME_MS)) return null;
         const remainingMs = Number.isFinite(Number(parsed.remainingMs)) ? Number(parsed.remainingMs) : DURATION_MS;
-        return { running, endTime, remainingMs, updatedAt };
+        const ownerTabId = typeof parsed.ownerTabId === "string" ? parsed.ownerTabId : "";
+        const senderTabId = typeof parsed.senderTabId === "string" ? parsed.senderTabId : "";
+        return { running, endTime, remainingMs, updatedAt, ownerTabId, senderTabId };
     } catch {
         return null;
     }
 }
 
-export function publishSharedTimerState({ running, endTime, remainingMs }) {
+export function publishSharedTimerState({ running, endTime, remainingMs, ownerTabId = "", senderTabId = "" }) {
     const payload = {
         running: Boolean(running),
         endTime: running && Number.isFinite(Number(endTime)) ? Number(endTime) : null,
         remainingMs: Number.isFinite(Number(remainingMs)) ? Number(remainingMs) : DURATION_MS,
         updatedAt: Date.now(),
+        ownerTabId: typeof ownerTabId === "string" ? ownerTabId : "",
+        senderTabId: typeof senderTabId === "string" ? senderTabId : "",
     };
     try {
         localStorage.setItem(SHARED_TIMER_STORAGE_KEY, JSON.stringify(payload));
@@ -55,6 +78,58 @@ export function publishSharedTimerState({ running, endTime, remainingMs }) {
         // Ignore BroadcastChannel errors
     }
     return payload;
+}
+
+/**
+ * Subscribe to cross-tab timer updates via localStorage + BroadcastChannel.
+ * Returns an unsubscribe function.
+ */
+export function subscribeSharedTimerState(onUpdate) {
+    let channel = null;
+
+    const handleStorage = (event) => {
+        if (event.key !== SHARED_TIMER_STORAGE_KEY) return;
+        onUpdate?.(readSharedTimerState());
+    };
+    window.addEventListener("storage", handleStorage);
+
+    try {
+        if (typeof BroadcastChannel === "function") {
+            channel = new BroadcastChannel(SHARED_TIMER_CHANNEL);
+            channel.onmessage = (event) => {
+                const data = event?.data;
+                if (data && typeof data === "object") {
+                    const running = Boolean(data.running);
+                    const endTime = running && Number.isFinite(Number(data.endTime)) ? Number(data.endTime) : null;
+                    const remainingMs = Number.isFinite(Number(data.remainingMs)) ? Number(data.remainingMs) : DURATION_MS;
+                    onUpdate?.({
+                        running,
+                        endTime,
+                        remainingMs,
+                        updatedAt: Number(data.updatedAt) || Date.now(),
+                        ownerTabId: typeof data.ownerTabId === "string" ? data.ownerTabId : "",
+                        senderTabId: typeof data.senderTabId === "string" ? data.senderTabId : "",
+                    });
+                } else {
+                    onUpdate?.(readSharedTimerState());
+                }
+            };
+        }
+    } catch {
+        channel = null;
+    }
+
+    return () => {
+        window.removeEventListener("storage", handleStorage);
+        if (channel) {
+            try {
+                channel.close();
+            } catch {
+                // Ignore
+            }
+            channel = null;
+        }
+    };
 }
 
 /**
@@ -162,10 +237,12 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
         if (active) onTick();
     };
 
+    const lockName = `linksai-session-timer-${Math.random().toString(36).slice(2, 10)}`;
+
     function acquireLock() {
         if (!navigator.locks || releaseLock) return;
         navigator.locks
-            .request("linksai-session-timer", () => new Promise((resolve) => {
+            .request(lockName, () => new Promise((resolve) => {
                 releaseLock = resolve;
             }))
             .catch(() => {});
