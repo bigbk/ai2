@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Fixed Manheim Search (All Channels) across both the main page and Auction Scanner using OneSearch's official ?deeplink=/?filters=Keyword~\"<VIN>\" format, and upgraded Lot Vision links to pass /assets?q=<VIN> for 1-click lot lookup."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Synchronized the 6:30 HUD & tab timer across all open main page tabs (alongside PDF Viewer and Auction Scanner) with live Start/Pause/Reset/±10s mirroring, new-tab hydration without resetting active timers, mute-state sync, and single-chime deduplication."
   },
   {

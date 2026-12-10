@@ -49,13 +49,14 @@ export function buildManheimDirectUrl(mode, vin) {
     if (mode === "simulcast") {
         return `https://search.manheim.com/results#/details/${enc}/Simulcast`;
     }
-    return `https://www.manheim.com/members/powersearch/keywordSearchResults.do?searchTerms=${enc}`;
+    return `https://search.manheim.com/results?deeplink=%2F%3Ffilters%3DKeyword~%22${enc}%22`;
 }
 
 export function buildLotVisionUrl(baseUrl, vin) {
-    const cleanBase = String(baseUrl || "").trim().replace(/\/+$/, "");
-    if (!cleanBase) return "https://xt.lotvision.cognosos.net/nade";
-    return cleanBase;
+    const cleanBase = String(baseUrl || "").trim().replace(/\/+$/, "") || "https://xt.lotvision.cognosos.net/nade";
+    const cleanVin = String(vin || "").trim().toUpperCase();
+    if (!cleanVin) return cleanBase;
+    return `${cleanBase}/assets?q=${encodeURIComponent(cleanVin)}`;
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -283,7 +284,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const vin = getActiveVin();
         if (vin) {
             copyTextQuietly(vin);
-            showToast(`Copied ${vin} — paste in ${selected.label}`);
+            showToast(`Opening ${selected.label} for ${vin} (copied to clipboard)`);
         } else {
             showToast(`Opening ${selected.label}`);
         }
