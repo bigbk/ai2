@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Improved PDF Viewer 403 fallback for bot-protected URLs (such as Carfax stickers): auto-opens the direct PDF URL in a new tab when triggered by Load PDF URL, links '1. Open / Save PDF' straight to the pasted URL, adds a '2. Open Saved PDF' button on the error card, and supports Ctrl+V PDF file paste."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Detected GM placeholder window sticker PDFs on the backend and returned a clean 'No window sticker available' message instead of rendering blank placeholder pages; synced the main page's 6:30 countdown timer live onto the PDF Viewer pop-up tab title and toolbar badge."
   },
   {

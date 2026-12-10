@@ -52,6 +52,8 @@ const elErrorState = document.getElementById("pdfErrorState");
 const elErrorTitle = document.getElementById("pdfErrorTitle");
 const elErrorDetail = document.getElementById("pdfErrorDetail");
 const elErrorRawLink = document.getElementById("btnErrorRawLink");
+const elErrorLocalPdf = document.getElementById("btnErrorLocalPdf");
+const btnRetryPdf = document.getElementById("btnRetryPdf");
 const elReadyState = document.getElementById("pdfReadyState");
 const elDropOverlay = document.getElementById("pdfDropOverlay");
 const elPagesContainer = document.getElementById("pdfPagesContainer");
@@ -95,8 +97,8 @@ let activeSoloPresetId = null;
 let pageLineModels = []; // [{ pageNum, spans, lineText, charMap }]
 let presetScanState = { totalHits: 0, matchedPresetCount: 0, countsById: {}, linesById: {} };
 let sourceState = initialPdfUrl
-    ? { mode: "url", url: initialPdfUrl, ocr: initialPdfOcr, localName: "" }
-    : { mode: targetId ? kind : "idle", url: "", ocr: false, localName: "" };
+    ? { mode: "url", url: initialPdfUrl, ocr: initialPdfOcr, localName: "", userTriggered: false }
+    : { mode: targetId ? kind : "idle", url: "", ocr: false, localName: "", userTriggered: false };
 
 if (elInputPdfUrl && initialPdfUrl) elInputPdfUrl.value = initialPdfUrl;
 if (elChkUrlOcr && initialPdfOcr) elChkUrlOcr.checked = true;
@@ -227,6 +229,12 @@ function setDocumentTitle(nextTitle) {
     sharedTabTimer.refreshTitle();
 }
 
+function resolveDirectOpenUrl() {
+    if (sourceState.mode === "url" && sourceState.url) return sourceState.url;
+    if (sourceState.mode === "local") return currentBlobUrl || "#";
+    return targetId ? buildBackendUrl(false) : "#";
+}
+
 function initHeader() {
     if (sourceState.mode === "local") {
         const name = sourceState.localName || "Local PDF";
@@ -250,9 +258,8 @@ function initHeader() {
         elVinBadge.textContent = sourceState.ocr ? "URL + OCR" : "DIRECT URL";
         updateMmrLink(detectVinFromPdf("", sourceState.url));
         elServerWrap.classList.add("is-hidden");
-        const rawUrl = buildBackendUrl(false);
-        btnRaw.href = rawUrl;
-        elErrorRawLink.href = rawUrl;
+        btnRaw.href = sourceState.ocr ? buildBackendUrl(false) : sourceState.url;
+        elErrorRawLink.href = sourceState.url;
         return;
     }
 
@@ -270,7 +277,7 @@ function initHeader() {
         }
     }
 
-    const rawUrl = targetId ? buildBackendUrl(false) : "#";
+    const rawUrl = resolveDirectOpenUrl();
     btnRaw.href = rawUrl;
     elErrorRawLink.href = rawUrl;
 }
@@ -293,15 +300,28 @@ function showLoading(msg) {
     elPagesContainer.replaceChildren();
 }
 
-function showError(title, detail) {
+function showError(title, detail, { blockedDirectUrl = false } = {}) {
     elLoadingState.classList.add("is-hidden");
     elReadyState?.classList.add("is-hidden");
     elErrorTitle.textContent = title;
     elErrorDetail.textContent = detail;
     elErrorState.classList.remove("is-hidden");
-    const rawUrl = sourceState.mode === "local" ? "#" : buildBackendUrl(false);
-    btnRaw.href = rawUrl;
-    elErrorRawLink.href = rawUrl;
+    const directUrl = resolveDirectOpenUrl();
+    btnRaw.href = sourceState.mode === "url" && sourceState.ocr ? buildBackendUrl(false) : directUrl;
+    elErrorRawLink.href = directUrl;
+    elErrorRawLink.classList.toggle("is-hidden", directUrl === "#");
+
+    if (blockedDirectUrl && sourceState.mode === "url" && sourceState.url) {
+        elErrorRawLink.textContent = "1. Open / Save PDF ↗";
+        elErrorRawLink.classList.add("hud-btn-primary");
+        btnRetryPdf?.classList.remove("hud-btn-primary");
+        elErrorLocalPdf?.classList.remove("is-hidden");
+    } else {
+        elErrorRawLink.textContent = "Open Direct URL";
+        elErrorRawLink.classList.remove("hud-btn-primary");
+        btnRetryPdf?.classList.add("hud-btn-primary");
+        elErrorLocalPdf?.classList.add("is-hidden");
+    }
 }
 
 function clearBlobUrl() {
@@ -1054,6 +1074,22 @@ async function fetchAndRenderPdf() {
                 const payload = await resp.json().catch(() => null);
                 if (payload?.detail) detail = payload.detail;
             }
+            if (sourceState.mode === "url" && (resp.status === 403 || resp.status === 401) && sourceState.url) {
+                let openedTab = false;
+                if (sourceState.userTriggered) {
+                    try {
+                        openedTab = Boolean(window.open(sourceState.url, "_blank", "noopener"));
+                    } catch {
+                        openedTab = false;
+                    }
+                    sourceState.userTriggered = false;
+                }
+                const guidance = openedTab
+                    ? "This site blocks server-side fetching (HTTP 403), so the PDF link was opened directly in a new tab. Save it there, then click '2. Open Saved PDF' or drag & drop the saved file here."
+                    : "This site blocks server-side fetching (HTTP 403). Click '1. Open / Save PDF' to view/save it in your browser, then click '2. Open Saved PDF' (or drag & drop the file here) to auto-highlight options.";
+                showError("Open Directly in Browser", guidance, { blockedDirectUrl: true });
+                return;
+            }
             showError(resp.status === 404 ? "Document Not Found" : "PDF Lookup Failed", detail);
             return;
         }
@@ -1100,8 +1136,20 @@ elFormLoadUrl?.addEventListener("submit", (e) => {
         url: rawUrl,
         ocr: Boolean(elChkUrlOcr?.checked),
         localName: "",
+        userTriggered: true,
     };
     fetchAndRenderPdf();
+});
+
+window.addEventListener("paste", (e) => {
+    const tag = (document.activeElement?.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const files = Array.from(e.clipboardData?.files || []);
+    const pdfFile = files.find((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+    if (pdfFile) {
+        e.preventDefault();
+        loadLocalPdfFile(pdfFile);
+    }
 });
 
 let dragDepth = 0;

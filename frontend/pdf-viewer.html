@@ -96,12 +96,13 @@
         <div class="hud-pdf-error-actions">
           <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnRetryPdf">Retry</button>
           <a class="hud-btn hud-btn-xs" id="btnErrorRawLink" href="#" target="_blank" rel="noopener">Open Direct URL</a>
+          <label class="hud-btn hud-btn-xs hud-btn-secondary is-hidden" id="btnErrorLocalPdf" for="inputLocalPdf">2. Open Saved PDF</label>
         </div>
       </div>
 
       <div class="hud-pdf-status-card hud-pdf-ready is-hidden" id="pdfReadyState">
         <div class="hud-pdf-status-title">Ready to Inspect Any Window Sticker or PDF</div>
-        <div class="hud-cell-sub">Drag &amp; drop a PDF here, click <strong>Open Local PDF</strong>, or paste an HTTPS PDF URL above.</div>
+        <div class="hud-cell-sub">Drag &amp; drop a PDF here, paste a PDF file (<strong>Ctrl+V</strong>), click <strong>Open Local PDF</strong>, or paste an HTTPS PDF URL above.</div>
       </div>
 
       <div class="hud-pdf-pages" id="pdfPagesContainer"></div>
