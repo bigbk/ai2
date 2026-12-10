@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Gracefully handled unavailable window stickers across Audi/VW, Ford, Subaru, Kia, BMW, and Mitsubishi: rejects disguised plain-text errors and 'not released/not available' placeholder PDFs cleanly with a clear Window Sticker Not Available notice."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Improved PDF Viewer 403 fallback for bot-protected URLs (such as Carfax stickers): auto-opens the direct PDF URL in a new tab when triggered by Load PDF URL, links '1. Open / Save PDF' straight to the pasted URL, adds a '2. Open Saved PDF' button on the error card, and supports Ctrl+V PDF file paste."
   },
   {

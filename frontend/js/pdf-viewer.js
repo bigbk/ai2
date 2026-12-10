@@ -300,7 +300,7 @@ function showLoading(msg) {
     elPagesContainer.replaceChildren();
 }
 
-function showError(title, detail, { blockedDirectUrl = false } = {}) {
+function showError(title, detail, { blockedDirectUrl = false, hideRawLink = false } = {}) {
     elLoadingState.classList.add("is-hidden");
     elReadyState?.classList.add("is-hidden");
     elErrorTitle.textContent = title;
@@ -309,7 +309,7 @@ function showError(title, detail, { blockedDirectUrl = false } = {}) {
     const directUrl = resolveDirectOpenUrl();
     btnRaw.href = sourceState.mode === "url" && sourceState.ocr ? buildBackendUrl(false) : directUrl;
     elErrorRawLink.href = directUrl;
-    elErrorRawLink.classList.toggle("is-hidden", directUrl === "#");
+    elErrorRawLink.classList.toggle("is-hidden", hideRawLink || directUrl === "#");
 
     if (blockedDirectUrl && sourceState.mode === "url" && sourceState.url) {
         elErrorRawLink.textContent = "1. Open / Save PDF ↗";
@@ -1090,7 +1090,11 @@ async function fetchAndRenderPdf() {
                 showError("Open Directly in Browser", guidance, { blockedDirectUrl: true });
                 return;
             }
-            showError(resp.status === 404 ? "Document Not Found" : "PDF Lookup Failed", detail);
+            const isNotFound = resp.status === 404;
+            const title = isNotFound
+                ? (sourceState.mode === "url" ? "Document Not Found" : "Window Sticker Not Available")
+                : "PDF Lookup Failed";
+            showError(title, detail, { hideRawLink: isNotFound && sourceState.mode !== "url" });
             return;
         }
 
