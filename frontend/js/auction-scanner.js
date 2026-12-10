@@ -47,9 +47,9 @@ export function buildManheimDirectUrl(mode, vin) {
         return `https://search.manheim.com/results?searchTerms=${enc}#/details/${enc}/OVE`;
     }
     if (mode === "simulcast") {
-        return `https://search.manheim.com/results?searchTerms=${enc}#/details/${enc}/Simulcast`;
+        return `https://search.manheim.com/results#/details/${enc}/Simulcast`;
     }
-    return `https://search.manheim.com/results?searchTerms=${enc}`;
+    return `https://www.manheim.com/members/powersearch/keywordSearchResults.do?searchTerms=${enc}`;
 }
 
 export function buildLotVisionUrl(baseUrl, vin) {
@@ -79,6 +79,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const btnDecodeVin = document.getElementById("btnDecodeVin");
     const btnClearVin = document.getElementById("btnClearVin");
     const activeVehiclePill = document.getElementById("activeVehiclePill");
+    const nhtsaSummaryBox = document.getElementById("nhtsaSummaryBox");
     const recentVinsRow = document.getElementById("recentVinsRow");
     const probeStatusBadge = document.getElementById("probeStatusBadge");
     const verifiedTrimBanner = document.getElementById("verifiedTrimBanner");
@@ -137,6 +138,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         scannerToast.classList.remove("is-hidden");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => scannerToast.classList.add("is-hidden"), durationMs);
+    }
+
+    function showNhtsaSummary(text, visible = true) {
+        if (!nhtsaSummaryBox) return;
+        nhtsaSummaryBox.textContent = text;
+        nhtsaSummaryBox.classList.toggle("is-hidden", !visible || !text);
     }
 
     function setActivePill(status, text) {
@@ -550,6 +557,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (clean.length < 17) {
             lastDecodedVin = "";
             vehicleState.vin = clean;
+            showNhtsaSummary("", false);
             if (clean.length >= 3) {
                 const wmiMake = getMakeFromVin(clean);
                 setActivePill("warn", wmiMake ? `${wmiMake} DETECTED // ${clean.length}/17` : `VIN ${clean.length}/17`);
@@ -576,25 +584,44 @@ document.addEventListener("DOMContentLoaded", async () => {
         syncInputsFromState();
 
         setActivePill("warn", `DECODING ${clean}...`);
+        showNhtsaSummary(`Decoding ${clean} via NHTSA vPIC...`);
         baseTitle = `${clean} // Auction Scanner`;
         sharedTimer.refreshTitle();
 
         try {
-            const decoded = await decodeVinBatch(clean);
+            const result = await decodeVinBatch(clean);
             if (clean !== lastDecodedVin) return;
-            vehicleState.year = String(decoded.ModelYear || "").trim();
-            vehicleState.make = String(decoded.Make || vehicleState.make || "").trim().toUpperCase();
-            vehicleState.model = String(decoded.Model || "").trim();
-            vehicleState.rawTrim = String(decoded.Trim || "").trim();
-            vehicleState.trim = extractDefinitiveTrim(vehicleState.rawTrim, vehicleState.model);
-            vehicleState.cylinders = String(decoded.EngineCylinders || "").trim();
+            const vehicle = result?.Results?.[0];
+            if (!vehicle) throw new Error("No NHTSA vehicle data returned.");
+
+            const disp = vehicle.DisplacementL ? `${parseFloat(vehicle.DisplacementL).toFixed(1)}L` : "";
+            const cylRaw = String(vehicle.EngineCylinders || "").trim();
+            const cyl = cylRaw ? `${cylRaw}cyl` : "";
+            const fuelTypes = [vehicle.FuelTypePrimary, vehicle.FuelTypeSecondary].filter(Boolean).join(" / ");
+
+            vehicleState.year = String(vehicle.ModelYear || "").trim();
+            vehicleState.make = String(vehicle.Make || vehicleState.make || "").trim().toUpperCase();
+            vehicleState.model = String(vehicle.Model || "").trim();
+            vehicleState.cylinders = cylRaw;
+            // Keep trim empty until verified by an OEM lookup so multi-trim NHTSA strings don't break CarMax/AutoTempest URLs
+            vehicleState.rawTrim = String(vehicle.Trim || "").trim();
+            vehicleState.trim = "";
             syncInputsFromState();
 
-            const summary = [vehicleState.year, vehicleState.make, vehicleState.model, vehicleState.trim].filter(Boolean).join(" ");
+            const summary = [vehicleState.year, vehicleState.make, vehicleState.model, disp || cyl].filter(Boolean).join(" ");
             setActivePill("ok", summary || clean);
+            const nhtsaLine = [
+                [vehicle.ModelYear, vehicle.Make, vehicle.Model, vehicle.Series, vehicle.Trim].filter(Boolean).join(" "),
+                [disp, fuelTypes, cyl].filter(Boolean).join(" "),
+                [vehicle.BodyClass, vehicle.DriveType].filter(Boolean).join(" • "),
+            ]
+                .filter(Boolean)
+                .join(" | ");
+            showNhtsaSummary(nhtsaLine);
+
             baseTitle = `${summary || clean} // Auction Scanner`;
             sharedTimer.refreshTitle();
-            saveRecentVin(clean, [vehicleState.year, vehicleState.model].filter(Boolean).join(" "));
+            saveRecentVin(clean, [vehicleState.year, vehicleState.make, vehicleState.model].filter(Boolean).join(" "));
             trackTelemetryEvent({
                 event_type: "vin_decode",
                 target: "auction_scanner",
@@ -605,6 +632,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 model: vehicleState.model,
             });
         } catch {
+            showNhtsaSummary(`NHTSA decode unavailable for ${clean} — fill Year/Make/Model below if needed.`);
             setActivePill("warn", `${vehicleState.make || "VIN"} // ${clean}`);
             saveRecentVin(clean, vehicleState.make);
         }
@@ -641,6 +669,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (vinInput) vinInput.value = "";
         Object.assign(vehicleState, { vin: "", year: "", make: "", model: "", trim: "", rawTrim: "", cylinders: "" });
         syncInputsFromState();
+        showNhtsaSummary("", false);
         baseTitle = "LINKS_AI // Auction Scanner";
         sharedTimer.refreshTitle();
         setActivePill("warn", "STANDBY // SCAN OR ENTER VIN");

@@ -74,6 +74,7 @@
         </button>
       </div>
 
+      <div class="hud-nhtsa-summary is-hidden" id="nhtsaSummaryBox"></div>
       <div class="hud-exec-recent is-hidden" id="recentVinsRow" aria-label="Recent Scanned VINs"></div>
     </div>
   </header>
@@ -127,10 +128,10 @@
 
       <div class="hud-as-subsection-label">Manheim Direct Inventory &amp; Condition Report</div>
       <div class="hud-as-quick-grid">
-        <button type="button" class="hud-btn hud-btn-primary hud-as-action-btn" data-manheim-mode="all">
+        <a class="hud-btn hud-btn-primary hud-as-action-btn" href="#" data-action="manheim_search" data-copy-vin="true">
           <span>Manheim Search (All Channels)</span>
           <span class="hud-link-tag tag-ready">VIN</span>
-        </button>
+        </a>
         <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" data-manheim-mode="simulcast">
           <span>Simulcast CR / Details</span>
           <span class="hud-link-tag tag-ready">DIRECT</span>
