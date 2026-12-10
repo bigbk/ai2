@@ -16,7 +16,8 @@
         { "label": "TrueCar", "href": "https://www.truecar.com/", "site": "truecar", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "CarsDirect", "href": "https://www.carsdirect.com/", "site": "carsdirect", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "Photos", "href": "./photos.html" },
-        { "label": "Photos W", "href": "./photos-wholesale.html" }
+        { "label": "Photos W", "href": "./photos-wholesale.html" },
+        { "label": "PDF Viewer", "href": "./pdf-viewer.html" }
       ]
     },
     {

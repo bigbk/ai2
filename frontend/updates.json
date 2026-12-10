@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-10",
+    "note": "Added direct PDF Viewer link under Photos W in General Inventory Research and added a direct Manheim MMR button for the active/detected VIN inside the PDF Viewer toolbar."
+  },
+  {
     "date": "2026-12-08",
     "note": "Added PWA share_target support so Android Share -> VIN Links opens bimmer.work links or HTTPS PDF URLs directly in the PDF Viewer and auto-highlights options."
   },

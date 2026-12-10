@@ -69,6 +69,7 @@ const elChkUrlOcr = document.getElementById("chkUrlOcr");
 const btnDownload = document.getElementById("btnDownloadPdf");
 const btnPrint = document.getElementById("btnPrintPdf");
 const btnRaw = document.getElementById("btnRawPdf");
+const btnMmrLink = document.getElementById("btnMmrLink");
 const btnCopyText = document.getElementById("btnCopyPdfText");
 const btnToggleInspector = document.getElementById("btnToggleInspector");
 const btnHighlightAll = document.getElementById("btnHighlightAll");
@@ -77,6 +78,7 @@ const btnClearHighlights = document.getElementById("btnClearHighlights");
 let currentPdfBytes = null;
 let currentBlobUrl = null;
 let currentFilename = `${targetId || "document"}_${vin || "vin"}.pdf`;
+let activeVin = /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) ? vin : "";
 let pdfDoc = null;
 let zoomMode = "fit"; // "fit" or numeric scale
 let currentScale = 1.2;
@@ -132,12 +134,80 @@ function buildBackendUrl(withWrapperFlag = false) {
     return getActionUrl(targetId, query);
 }
 
+const VIN_TRANSLIT = {
+    A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,
+    J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9,
+    S: 2, T: 3, U: 4, V: 5, W: 6, X: 7, Y: 8, Z: 9,
+};
+const VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
+
+function isValidVinCheckDigit(candidate) {
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(candidate)) return false;
+    let sum = 0;
+    for (let i = 0; i < 17; i += 1) {
+        const ch = candidate[i];
+        const val = ch >= "0" && ch <= "9" ? Number(ch) : VIN_TRANSLIT[ch];
+        if (val === undefined) return false;
+        sum += val * VIN_WEIGHTS[i];
+    }
+    const rem = sum % 11;
+    const expected = rem === 10 ? "X" : String(rem);
+    return candidate[8] === expected;
+}
+
+export function detectVinFromPdf(text = "", filename = "") {
+    if (filename) {
+        const fnMatch = String(filename).toUpperCase().match(/(?:^|[^A-Z0-9])([A-HJ-NPR-Z0-9]{17})(?:[^A-Z0-9]|$)/);
+        if (fnMatch?.[1] && /[A-Z]/.test(fnMatch[1]) && /\d/.test(fnMatch[1])) {
+            return fnMatch[1];
+        }
+    }
+    const upperText = String(text || "").toUpperCase();
+    if (!upperText) return "";
+
+    const labeledMatch = upperText.match(
+        /(?:VIN|V\.I\.N\.|VEHICLE IDENTIFICATION(?:\s+NUMBER)?)\s*[:#-]?\s*([A-HJ-NPR-Z0-9]{17})\b/,
+    );
+    if (labeledMatch?.[1] && /[A-Z]/.test(labeledMatch[1]) && /\d/.test(labeledMatch[1])) {
+        return labeledMatch[1];
+    }
+
+    const candidates = upperText.match(/\b[A-HJ-NPR-Z0-9]{17}\b/g) || [];
+    let fallback = "";
+    for (const cand of candidates) {
+        if (!/[A-Z]/.test(cand) || !/\d/.test(cand)) continue;
+        if (isValidVinCheckDigit(cand)) return cand;
+        if (!fallback) fallback = cand;
+    }
+    return fallback;
+}
+
+function updateMmrLink(candidateVin) {
+    const clean = String(candidateVin || "").trim().toUpperCase();
+    if (/^[A-HJ-NPR-Z0-9]{17}$/.test(clean)) {
+        activeVin = clean;
+        elVinBadge.textContent = `VIN: ${activeVin}`;
+        if (btnMmrLink) {
+            btnMmrLink.href = getActionUrl("manheim_mmr", { vin: activeVin });
+            btnMmrLink.title = `Open Manheim MMR lookup for ${activeVin}`;
+            btnMmrLink.classList.remove("is-hidden");
+        }
+        return;
+    }
+    activeVin = "";
+    if (btnMmrLink) {
+        btnMmrLink.href = "#";
+        btnMmrLink.classList.add("is-hidden");
+    }
+}
+
 function initHeader() {
     if (sourceState.mode === "local") {
         const name = sourceState.localName || "Local PDF";
         elTitle.textContent = name;
         document.title = `${name} // LINKS_AI`;
         elVinBadge.textContent = "LOCAL PDF";
+        updateMmrLink(detectVinFromPdf("", name));
         elServerWrap.classList.add("is-hidden");
         btnRaw.href = currentBlobUrl || "#";
         return;
@@ -152,6 +222,7 @@ function initHeader() {
         elTitle.textContent = `Direct PDF — ${hostLabel}`;
         document.title = `${hostLabel} // LINKS_AI`;
         elVinBadge.textContent = sourceState.ocr ? "URL + OCR" : "DIRECT URL";
+        updateMmrLink(detectVinFromPdf("", sourceState.url));
         elServerWrap.classList.add("is-hidden");
         const rawUrl = buildBackendUrl(false);
         btnRaw.href = rawUrl;
@@ -163,6 +234,7 @@ function initHeader() {
     elTitle.textContent = veh ? `${docTitle} — ${veh}` : docTitle;
     document.title = vin ? `${docTitle} (${vin}) // LINKS_AI` : `${docTitle} // LINKS_AI`;
     elVinBadge.textContent = vin ? `VIN: ${vin}` : "PDF DOCUMENT";
+    updateMmrLink(vin);
 
     if (FCA_MULTI_SERVER_ACTIONS.has(targetId)) {
         elServerWrap.classList.remove("is-hidden");
@@ -183,7 +255,8 @@ function showReadyState() {
     elReadyState?.classList.remove("is-hidden");
     elPagesContainer.replaceChildren();
     elTitle.textContent = "PDF & Option Analyzer";
-    elVinBadge.textContent = "LOCAL / URL";
+    elVinBadge.textContent = vin ? `VIN: ${vin}` : "LOCAL / URL";
+    updateMmrLink(vin);
 }
 
 function showLoading(msg) {
@@ -347,6 +420,11 @@ async function extractAllText() {
     elExtractedText.value = fullExtractedText || "(No embedded text layer detected — image-only PDF)";
     elTextStats.textContent = `Extracted ${extractedPages.reduce((acc, p) => acc + p.lines.length, 0)} lines across ${extractedPages.length} page(s)`;
     btnCopyText.disabled = !fullExtractedText;
+
+    if (!activeVin) {
+        const detected = detectVinFromPdf(fullExtractedText, currentFilename);
+        if (detected) updateMmrLink(detected);
+    }
 
     if (elOptionInput.value.trim()) {
         runOptionAnalysis(elOptionInput.value);
@@ -908,6 +986,10 @@ async function fetchAndRenderPdf() {
             elCacheBadge.classList.remove("is-hidden");
         }
         parseFilename(resp.headers.get("content-disposition"));
+        if (!activeVin) {
+            const fnVin = detectVinFromPdf("", currentFilename);
+            if (fnVin) updateMmrLink(fnVin);
+        }
 
         if (!resp.ok) {
             let detail = `Lookup returned HTTP ${resp.status}.`;
