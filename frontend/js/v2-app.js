@@ -101,7 +101,15 @@ function slugifyCarComplaints(val) {
 }
 
 function formatServiceName(service) {
-    const names = { honda: "Honda", acura: "Acura", subaru: "Subaru", hyundai: "Hyundai", siriusxm: "SiriusXM" };
+    const names = {
+        honda: "Honda",
+        acura: "Acura",
+        subaru: "Subaru",
+        hyundai: "Hyundai",
+        siriusxm: "SiriusXM",
+        vw: "Volkswagen",
+        kia: "Kia",
+    };
     return names[service] || service.toUpperCase();
 }
 
@@ -742,13 +750,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (data.trim) {
             const cleanTrim = extractDefinitiveTrim(data.trim, data.model || vehicleState.model);
             rows.push(["Definitive Trim", cleanTrim || data.trim, true]);
-            if (cleanTrim && cleanTrim !== data.trim) {
+            if (data.factory_spec && data.factory_spec !== (cleanTrim || data.trim)) {
+                rows.push(["Factory Spec", data.factory_spec]);
+            } else if (cleanTrim && cleanTrim !== data.trim) {
                 rows.push(["Factory Spec", data.trim]);
             }
         } else if (data.details) {
             const p = document.createElement("p");
             p.textContent = data.details;
             serviceModalBody.appendChild(p);
+        }
+        if (typeof data.open_recalls === "number") {
+            rows.push(["Open Recalls", String(data.open_recalls), data.open_recalls > 0]);
+        }
+        if (data.refresh_date) {
+            rows.push(["Data As Of", data.refresh_date]);
         }
         if (data.model_id) rows.push(["Model Code", data.model_id, true]);
         if (rows.length) serviceModalBody.appendChild(createSpecList(rows));
@@ -1159,7 +1175,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                     }
                 }
                 if (!vehicleState.make) {
-                    vehicleState.make = data.make || (service === "subaru" ? "SUBARU" : service === "acura" ? "ACURA" : "HONDA");
+                    const fallbackMakes = { subaru: "SUBARU", acura: "ACURA", vw: "VOLKSWAGEN", kia: "KIA" };
+                    vehicleState.make = data.make || fallbackMakes[service] || "HONDA";
                 }
                 if (!vehicleState.model && data.model) vehicleState.model = data.model;
                 vehicleState.rawTrim = data.trim;

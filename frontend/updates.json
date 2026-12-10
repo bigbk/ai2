@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Added instant 1-click VW Trim Level (Volkswagen trim, drivetrain & open recall count) and Kia Trim Level pop-up lookups that automatically populate the Vehicle Search trim field."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Gracefully handled unavailable window stickers across Audi/VW, Ford, Subaru, Kia, BMW, and Mitsubishi: rejects disguised plain-text errors and 'not released/not available' placeholder PDFs cleanly with a clear Window Sticker Not Available notice."
   },
   {

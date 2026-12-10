@@ -104,7 +104,8 @@
   "makeModules": {
     "AUDI": [
       { "title": "Window Sticker", "desc": "Factory window sticker for most VW & Audi models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "vw_audi_lane" },
-      { "title": "VW Recall / Trim Info", "desc": "VW recall portal — often reveals trim level on lookup.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.vw.com/en/owners-and-services/about-my-vehicle/recalls.html", "copyVin": true }
+      { "title": "VW Trim Level", "desc": "Instant official Volkswagen trim, drivetrain & recall count (VW VINs).", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "vw" },
+      { "title": "VW Recall Portal", "desc": "Manual VW recall portal fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.vw.com/en/owners-and-services/about-my-vehicle/recalls.html", "copyVin": true }
     ],
     "BMW": [
       { "title": "Datacard (bimmer.work)", "desc": "Build sheet & option codes (copies VIN before opening).", "type": "LIST", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://bimmer.work/", "copyVin": true },
@@ -137,7 +138,8 @@
     ],
     "KIA": [
       { "title": "Window Sticker", "desc": "Monroney PDF for 2012+ Kia vehicles.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "kia_sticker" },
-      { "title": "Trim Level (Kia Recalls)", "desc": "Kia recall lookup (typically displays trim level).", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://owners.kia.com/content/owners/en/recalls.html/", "copyVin": true }
+      { "title": "Kia Trim Level", "desc": "Instant official Kia year, model & definitive trim level.", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "kia" },
+      { "title": "Kia Recall Portal", "desc": "Manual Kia recall lookup fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://owners.kia.com/content/owners/en/recalls.html/", "copyVin": true }
     ],
     "LEXUS": [
       { "title": "Window Sticker", "desc": "Monroney PDF (dealer inventory vehicles).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ddoa" },
