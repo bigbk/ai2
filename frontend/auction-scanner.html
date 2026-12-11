@@ -127,14 +127,26 @@
       <div class="hud-cell-sub" id="lotVisionHint">Select your current auction location once (saved on device) for both Lot Vision and Lane/Run Search.</div>
 
       <div class="hud-as-subsection-label">Search Sale by Lane &amp; Run (No VIN Required)</div>
-      <form class="hud-as-lane-row" id="manheimLaneRunForm" autocomplete="off">
-        <input type="text" class="hud-input hud-as-lane-input" id="manheimLaneInput" inputmode="numeric" maxlength="4" placeholder="Lane #" aria-label="Lane Number">
-        <input type="text" class="hud-input hud-as-run-input" id="manheimRunInput" inputmode="numeric" maxlength="6" placeholder="Run # (opt.)" aria-label="Run Number">
-        <button type="submit" class="hud-btn hud-btn-primary" id="btnManheimLaneSearch" title="Search selected auction by Lane and Run number on Manheim">
-          Search Lane / Run &#8599;
-        </button>
+      <form class="hud-as-lane-form" id="manheimLaneRunForm" autocomplete="off">
+        <div class="hud-as-lane-row">
+          <input type="text" class="hud-input hud-as-lane-input" id="manheimLaneInput" inputmode="numeric" maxlength="4" placeholder="Lane #" aria-label="Lane Number">
+          <input type="text" class="hud-input hud-as-run-input" id="manheimRunInput" inputmode="numeric" maxlength="6" placeholder="Run # (for CR)" aria-label="Run Number">
+          <input type="date" class="hud-input hud-as-date-input" id="manheimSaleDateInput" aria-label="Sale Date (optional for OneSearch)" title="Optional Sale Date filter for OneSearch Lane list">
+        </div>
+        <div class="hud-as-lane-row hud-as-lane-row-secondary">
+          <input type="text" class="hud-input hud-as-saleid-input" id="manheimSaleIdInput" inputmode="numeric" maxlength="10" placeholder="Simulcast Sale ID (e.g. 177442)" aria-label="Simulcast Sale ID for exact Run CR">
+          <a class="hud-btn hud-btn-xs" href="https://simulcast.manheim.com/simulcast/showBuyerSales.do" target="_blank" rel="noopener" title="Open Manheim Simulcast Sales list to see today's Sale ID">
+            Sales &#8599;
+          </a>
+          <button type="submit" class="hud-btn hud-btn-primary" id="btnManheimLaneSearch" title="Open exact Run CR (with Sale ID) or OneSearch Lane list (with Sale Date)">
+            Open Run CR / Lane &#8599;
+          </button>
+          <button type="button" class="hud-btn hud-btn-secondary" id="btnManheimOneSearchLane" title="Open Manheim OneSearch filtered by Auction, Sale Date & Lane">
+            OneSearch Lane &#8599;
+          </button>
+        </div>
       </form>
-      <div class="hud-cell-sub" id="manheimLaneHint">Searches your selected auction sorted by Lane/Run — leave Run # blank to browse the entire lane.</div>
+      <div class="hud-cell-sub" id="manheimLaneHint">Enter today's <strong>Sale ID</strong> once (saved per auction) to jump straight to an exact <strong>Lane + Run CR</strong>. Without a Sale ID, opens OneSearch filtered by Auction + Sale Date + Lane.</div>
 
       <div class="hud-as-subsection-label">Manheim Direct Inventory &amp; Condition Report (VIN)</div>
       <div class="hud-as-quick-grid">

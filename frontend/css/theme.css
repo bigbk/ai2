@@ -1979,15 +1979,32 @@ a:hover {
   padding: 6px 12px 4px;
 }
 
+.hud-as-lane-row-secondary {
+  padding-top: 2px;
+}
+
 .hud-as-lane-input {
-  flex: 0 1 100px;
-  min-width: 82px;
+  flex: 0 1 92px;
+  min-width: 78px;
   font-family: var(--font-mono);
 }
 
 .hud-as-run-input {
-  flex: 1 1 120px;
-  min-width: 100px;
+  flex: 1 1 115px;
+  min-width: 96px;
+  font-family: var(--font-mono);
+}
+
+.hud-as-date-input {
+  flex: 1 1 140px;
+  min-width: 132px;
+  font-family: var(--font-mono);
+  color-scheme: dark;
+}
+
+.hud-as-saleid-input {
+  flex: 1 1 175px;
+  min-width: 150px;
   font-family: var(--font-mono);
 }
 

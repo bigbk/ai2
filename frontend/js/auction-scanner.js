@@ -8,25 +8,26 @@ const LINKS_DATA_URL = "./data/links.json";
 const RECENT_VINS_KEY = "linksai_recent_vins";
 const LOT_VISION_PREF_KEY = "linksai_lotvision_site";
 const LAST_LANE_SESSION_KEY = "linksai_manheim_last_lane";
+const SALE_IDS_STORAGE_KEY = "linksai_manheim_sale_ids_v1";
 const MAX_RECENT_VINS = 5;
 
 const EXCLUDED_INVENTORY_LABELS = new Set(["photos", "photos w", "pdf viewer"]);
 
 const DEFAULT_AUCTION_SITES = [
-    { id: "nade", label: "Manheim New Jersey (NADE)", url: "https://xt.lotvision.cognosos.net/nade", manheimId: "00000000-0000-0016-0000-000000000177" },
-    { id: "maa", label: "Manheim Pennsylvania (MAA)", url: "https://xt.lotvision.cognosos.net/maa", manheimId: "00000000-0000-0016-0000-000000000165" },
-    { id: "bcmp", label: "Manheim Baltimore-Washington (BCMP)", url: "https://xt.lotvision.cognosos.net/bcmp", manheimId: "00000000-0000-0016-0000-000000000118" },
-    { id: "paa", label: "Manheim Philadelphia (PA)", url: "https://xt.lotvision.cognosos.net/paa", manheimId: "00000000-0000-0016-0000-000000000153" },
-    { id: "skyline", label: "Manheim NY Metro Skyline (NJ)", url: "", manheimId: "00000000-0000-0016-0000-000000000191" },
-    { id: "md", label: "Manheim Maryland (MD)", url: "", manheimId: "7cd2796c-e715-403a-81ca-6b3db9902e09" },
-    { id: "keystone", label: "Manheim Keystone Pennsylvania (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000158" },
-    { id: "fredericksburg", label: "Manheim Fredericksburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000142" },
-    { id: "pittsburgh", label: "Manheim Pittsburgh (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000123" },
-    { id: "ny", label: "Manheim New York (NY)", url: "", manheimId: "00000000-0000-0016-0000-000000000178" },
-    { id: "nwe", label: "Manheim New England (MA)", url: "https://xt.lotvision.cognosos.net/nwe", manheimId: "00000000-0000-0016-0000-000000000112" },
-    { id: "alba", label: "Manheim Albany (NY)", url: "https://xt.lotvision.cognosos.net/alba", manheimId: "00000000-0000-0016-0000-000000000180" },
-    { id: "statesville", label: "Manheim Statesville (NC)", url: "", manheimId: "00000000-0000-0016-0000-000000000198" },
-    { id: "harrisonburg", label: "Manheim Harrisonburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000152" },
+    { id: "nade", simCode: "NADE", label: "Manheim New Jersey (NADE)", url: "https://xt.lotvision.cognosos.net/nade", manheimId: "00000000-0000-0016-0000-000000000177" },
+    { id: "maa", simCode: "MAA", label: "Manheim Pennsylvania (MAA)", url: "https://xt.lotvision.cognosos.net/maa", manheimId: "00000000-0000-0016-0000-000000000165" },
+    { id: "bcmp", simCode: "BWAE", label: "Manheim Baltimore-Washington (BCMP)", url: "https://xt.lotvision.cognosos.net/bcmp", manheimId: "00000000-0000-0016-0000-000000000118" },
+    { id: "paa", simCode: "PAA", label: "Manheim Philadelphia (PA)", url: "https://xt.lotvision.cognosos.net/paa", manheimId: "00000000-0000-0016-0000-000000000153" },
+    { id: "skyline", simCode: "SKYA", label: "Manheim NY Metro Skyline (NJ)", url: "", manheimId: "00000000-0000-0016-0000-000000000191" },
+    { id: "md", simCode: "MMAA", label: "Manheim Maryland (MD)", url: "", manheimId: "7cd2796c-e715-403a-81ca-6b3db9902e09" },
+    { id: "keystone", simCode: "KAA", label: "Manheim Keystone Pennsylvania (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000158" },
+    { id: "fredericksburg", simCode: "FAA", label: "Manheim Fredericksburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000142" },
+    { id: "pittsburgh", simCode: "PCAA", label: "Manheim Pittsburgh (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000123" },
+    { id: "ny", simCode: "NYAA", label: "Manheim New York (NY)", url: "", manheimId: "00000000-0000-0016-0000-000000000178" },
+    { id: "nwe", simCode: "NWE", label: "Manheim New England (MA)", url: "https://xt.lotvision.cognosos.net/nwe", manheimId: "00000000-0000-0016-0000-000000000112" },
+    { id: "alba", simCode: "ALBA", label: "Manheim Albany (NY)", url: "https://xt.lotvision.cognosos.net/alba", manheimId: "00000000-0000-0016-0000-000000000180" },
+    { id: "statesville", simCode: "SVAA", label: "Manheim Statesville (NC)", url: "", manheimId: "00000000-0000-0016-0000-000000000198" },
+    { id: "harrisonburg", simCode: "HAA", label: "Manheim Harrisonburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000152" },
 ];
 
 const vehicleState = {
@@ -67,18 +68,31 @@ export function buildManheimDirectUrl(mode, vin) {
     return `https://search.manheim.com/results?deeplink=%2F%3Ffilters%3DKeyword~%22${enc}%22`;
 }
 
-export function buildManheimLaneRunUrl(manheimLocationId, lane, run) {
+export function buildManheimLaneRunUrl(manheimLocationId, lane, saleDate = "") {
     const loc = String(manheimLocationId || "").trim();
     const cleanLane = String(lane || "").trim().replace(/[^0-9]/g, "");
-    const cleanRun = String(run || "").trim().replace(/[^0-9A-Za-z-]/g, "");
+    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(saleDate || "").trim()) ? String(saleDate).trim() : "";
     const filters = [];
     if (loc) filters.push(`FacilitationLocations~"${loc}"`);
+    if (cleanDate) filters.push(`SaleDates~"${cleanDate}"`);
     if (cleanLane) filters.push(`LaneNumbers~"${cleanLane}"`);
-    if (cleanRun) filters.push(`Keyword~"${cleanRun}"`);
     if (!filters.length) return "https://search.manheim.com/results";
-    const deeplink = `/?filters=${filters.join("|")}&sort=laneRunAsc`;
+    const deeplink = `/?filters=${filters.join("|")}`;
     const encoded = encodeURIComponent(deeplink).replace(/%7E/gi, "~");
     return `https://search.manheim.com/results?deeplink=${encoded}`;
+}
+
+export function buildSimulcastLaneRunUrl(simCode, saleId, lane, run = "") {
+    const cleanCode = String(simCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const cleanSale = String(saleId || "").trim().replace(/[^0-9]/g, "");
+    const cleanLane = String(lane || "").trim().replace(/[^0-9]/g, "");
+    const cleanRun = String(run || "").trim().replace(/[^0-9]/g, "");
+    if (!cleanCode || !cleanSale || !cleanLane) return "";
+    const groupKey = `a:${cleanCode}_s:${cleanSale}_c:OPEN_l:${cleanLane}_v:${cleanLane}_q:1-999`;
+    if (cleanRun) {
+        return `https://simulcast.manheim.com/simulcast/loadDetails.do?vehicleGroupKey=${groupKey}&linkId=presalesByLane&sort=entryNumber&runKey=${cleanLane}-${cleanRun}&detailType=ecr`;
+    }
+    return `https://simulcast.manheim.com/simulcast/showRunSummariesByLane.do?vehicleGroupKey=${groupKey}`;
 }
 
 export function buildLotVisionUrl(baseUrl, vin) {
@@ -122,6 +136,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const manheimLaneRunForm = document.getElementById("manheimLaneRunForm");
     const manheimLaneInput = document.getElementById("manheimLaneInput");
     const manheimRunInput = document.getElementById("manheimRunInput");
+    const manheimSaleDateInput = document.getElementById("manheimSaleDateInput");
+    const manheimSaleIdInput = document.getElementById("manheimSaleIdInput");
+    const btnManheimOneSearchLane = document.getElementById("btnManheimOneSearchLane");
     const blackBookList = document.getElementById("blackBookList");
     const generalInventoryList = document.getElementById("generalInventoryList");
 
@@ -288,14 +305,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         return lotVisionOptions.find((o) => o.id === lotVisionSelect?.value) || lotVisionOptions[0];
     }
 
+    function loadSavedSaleIds() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(SALE_IDS_STORAGE_KEY) || "{}");
+            return parsed && typeof parsed === "object" ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+
+    function saveSaleIdForSite(siteId, saleId) {
+        if (!siteId) return;
+        try {
+            const map = loadSavedSaleIds();
+            if (saleId) map[siteId] = saleId;
+            else delete map[siteId];
+            localStorage.setItem(SALE_IDS_STORAGE_KEY, JSON.stringify(map));
+        } catch {
+            // Ignore
+        }
+    }
+
     function syncLotVisionButtonState() {
-        if (!btnOpenLotVision) return;
         const selected = getSelectedAuctionSite();
-        const hasLv = Boolean(selected?.url);
-        btnOpenLotVision.disabled = !hasLv;
-        btnOpenLotVision.title = hasLv
-            ? `Copy VIN and open ${selected.label} Lot Vision`
-            : "Lot Vision direct site not configured for this location (Lane/Run Search still works)";
+        if (btnOpenLotVision) {
+            const hasLv = Boolean(selected?.url);
+            btnOpenLotVision.disabled = !hasLv;
+            btnOpenLotVision.title = hasLv
+                ? `Copy VIN and open ${selected.label} Lot Vision`
+                : "Lot Vision direct site not configured for this location (Lane/Run Search still works)";
+        }
+        if (manheimSaleIdInput && selected?.id) {
+            const savedMap = loadSavedSaleIds();
+            manheimSaleIdInput.value = savedMap[selected.id] || "";
+        }
     }
 
     function populateLotVisionDropdown() {
@@ -353,35 +396,76 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Ignore
     }
 
-    manheimLaneRunForm?.addEventListener("submit", (e) => {
-        e.preventDefault();
+    manheimSaleIdInput?.addEventListener("input", () => {
+        const selected = getSelectedAuctionSite();
+        const cleanSale = (manheimSaleIdInput.value || "").trim().replace(/[^0-9]/g, "");
+        if (manheimSaleIdInput.value !== cleanSale) manheimSaleIdInput.value = cleanSale;
+        saveSaleIdForSite(selected?.id, cleanSale);
+    });
+
+    function openOneSearchLane() {
         const selected = getSelectedAuctionSite();
         const lane = (manheimLaneInput?.value || "").trim().replace(/[^0-9]/g, "");
-        const run = (manheimRunInput?.value || "").trim().replace(/[^0-9A-Za-z-]/g, "");
+        const saleDate = (manheimSaleDateInput?.value || "").trim();
         if (manheimLaneInput && manheimLaneInput.value !== lane) manheimLaneInput.value = lane;
-        if (manheimRunInput && manheimRunInput.value !== run) manheimRunInput.value = run;
         try {
             if (lane) sessionStorage.setItem(LAST_LANE_SESSION_KEY, lane);
             else sessionStorage.removeItem(LAST_LANE_SESSION_KEY);
         } catch {
             // Ignore
         }
-        const url = buildManheimLaneRunUrl(selected?.manheimId || "", lane, run);
-        const scopeLabel = [
-            selected?.label || "Manheim",
-            lane ? `Lane ${lane}` : "",
-            run ? `Run ${run}` : "",
-        ]
-            .filter(Boolean)
-            .join(" · ");
-        showToast(`Opening ${scopeLabel}`);
+        const url = buildManheimLaneRunUrl(selected?.manheimId || "", lane, saleDate);
+        const scopeLabel = [selected?.label || "Manheim", saleDate || "", lane ? `Lane ${lane}` : ""].filter(Boolean).join(" · ");
+        showToast(`Opening OneSearch: ${scopeLabel}`);
         window.open(url, "_blank", "noopener");
         trackTelemetryEvent({
             event_type: "external_link",
-            target: `manheim_lane_run:${selected?.id || "all"}`,
+            target: `manheim_onesearch_lane:${selected?.id || "all"}`,
             label: scopeLabel,
             vin: "",
         });
+    }
+
+    btnManheimOneSearchLane?.addEventListener("click", openOneSearchLane);
+
+    manheimLaneRunForm?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const selected = getSelectedAuctionSite();
+        const lane = (manheimLaneInput?.value || "").trim().replace(/[^0-9]/g, "");
+        const run = (manheimRunInput?.value || "").trim().replace(/[^0-9]/g, "");
+        const saleId = (manheimSaleIdInput?.value || "").trim().replace(/[^0-9]/g, "");
+        if (manheimLaneInput && manheimLaneInput.value !== lane) manheimLaneInput.value = lane;
+        if (manheimRunInput && manheimRunInput.value !== run) manheimRunInput.value = run;
+        if (manheimSaleIdInput && manheimSaleIdInput.value !== saleId) manheimSaleIdInput.value = saleId;
+        saveSaleIdForSite(selected?.id, saleId);
+        try {
+            if (lane) sessionStorage.setItem(LAST_LANE_SESSION_KEY, lane);
+            else sessionStorage.removeItem(LAST_LANE_SESSION_KEY);
+        } catch {
+            // Ignore
+        }
+
+        // If a Simulcast Sale ID + Lane are entered, jump straight to the exact Run CR (or Lane Run List)
+        if (saleId && lane && selected?.simCode) {
+            const simUrl = buildSimulcastLaneRunUrl(selected.simCode, saleId, lane, run);
+            if (simUrl) {
+                const label = `${selected.simCode} Sale #${saleId} · Lane ${lane}${run ? ` Run ${run} CR` : " Run List"}`;
+                showToast(`Opening ${label}`);
+                window.open(simUrl, "_blank", "noopener");
+                trackTelemetryEvent({
+                    event_type: "external_link",
+                    target: `simulcast_lane_run:${selected.simCode}`,
+                    label,
+                    vin: "",
+                });
+                return;
+            }
+        }
+
+        if (run && !saleId) {
+            showToast("Tip: add today's Simulcast Sale ID for exact single-Run CR. Opening OneSearch lane list...", 4200);
+        }
+        openOneSearchLane();
     });
 
     function renderLinkList(ulEl, links) {

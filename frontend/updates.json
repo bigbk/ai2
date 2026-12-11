@@ -1,7 +1,7 @@
 [
   {
     "date": "2026-12-10",
-    "note": "Added VIN-free Lane & Run number search for your selected auction location in Auction Scanner."
+    "note": "Added VIN-free Lane & Run lookup in Auction Scanner with Sale Date filtering and direct single-Run Condition Report links via Sale ID."
   },
   {
     "date": "2026-12-10",
