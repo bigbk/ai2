@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-11",
+    "note": "Toyota and Lexus DDOA window stickers now open directly inside the PDF Viewer with automatic option highlighting and Auction Scanner verification."
+  },
+  {
+    "date": "2026-12-11",
     "note": "Gracefully handled unavailable Hyundai window stickers with a clean Window Sticker Not Available notice."
   },
   {
