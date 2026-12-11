@@ -1203,7 +1203,18 @@ async function fetchAndRenderPdf() {
         }
 
         const buffer = await resp.arrayBuffer();
-        await renderPdfBuffer(new Uint8Array(buffer));
+        const bytes = new Uint8Array(buffer);
+        const pdfHead = new TextDecoder("ascii").decode(bytes.subarray(0, 16)).trimStart();
+        if (!pdfHead.startsWith("%PDF-")) {
+            const title = sourceState.mode === "url" ? "Document Not Found" : "Window Sticker Not Available";
+            showError(
+                title,
+                "No valid window sticker PDF was returned for this VIN.",
+                { hideRawLink: sourceState.mode !== "url" },
+            );
+            return;
+        }
+        await renderPdfBuffer(bytes);
     } catch (err) {
         showError("Connection Error", err?.message || "Could not load the PDF document.");
     }
