@@ -1,155 +1,59 @@
 [
   {
     "date": "2026-12-10",
-    "note": "Upgraded Auction Scanner Manheim links: added 1-click Manheim Direct VDP (Auto-Channel) via ?deeplink=/details/<VIN>, and switched Simulcast CR and OVE CR links to ?deeplink=/details/<VIN>/<channel>/conditionInformation so they survive login redirects and jump straight to the Condition Report section."
+    "note": "Upgraded Auction Scanner Manheim and Lot Vision links with direct vehicle details, Condition Report, and lot lookup support."
   },
   {
     "date": "2026-12-10",
-    "note": "Fixed Manheim Search (All Channels) across both the main page and Auction Scanner using OneSearch's official ?deeplink=/?filters=Keyword~\"<VIN>\" format, and upgraded Lot Vision links to pass /assets?q=<VIN> for 1-click lot lookup."
+    "note": "Synchronized the 6:30 timer across all open main page, PDF Viewer, and Auction Scanner tabs."
   },
   {
     "date": "2026-12-10",
-    "note": "Synchronized the 6:30 HUD & tab timer across all open main page tabs (alongside PDF Viewer and Auction Scanner) with live Start/Pause/Reset/±10s mirroring, new-tab hydration without resetting active timers, mute-state sync, and single-chime deduplication."
+    "note": "Added standalone installable Auction Scanner mobile app with auto-verified stickers, Lot Vision, Manheim CR, and shared CarMax filters."
   },
   {
     "date": "2026-12-10",
-    "note": "Fixed Auction Scanner NHTSA vPIC decoding (Results[0]) so Year, Make, Model, and Cylinders populate all 1-click search links & summary line automatically, and wired Manheim Search (All Channels) to the working Manheim PowerSearch action."
+    "note": "Added 1-click Run OCR inside the PDF Viewer toolbar and a direct MMR link for the active VIN."
   },
   {
     "date": "2026-12-10",
-    "note": "Added standalone installable Auction Scanner mobile PWA (at top of Auction & Market Links): auto-verifies available OEM stickers & trims on VIN scan, adds 1-click Lot Vision location dropdown and Manheim All/Simulcast/OVE CR links, shares Vehicle Search & CarMax Filters with the main page, and includes Black Book Values and General Inventory Research."
+    "note": "Added 1-click trim level pop-up lookups for VW, Kia, Nissan, and Infiniti."
   },
   {
     "date": "2026-12-10",
-    "note": "Added a direct 'Run OCR' button inside the PDF Viewer toolbar so any currently open image-only PDF (such as an already-loaded Nissan sticker or local PDF) can be converted to searchable text and auto-highlighted in 1 click without reloading."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "Added 1-click Nissan Trim Level and Infiniti Trim Level recall pop-up lookups alongside manual portal fallbacks."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "Added instant 1-click VW Trim Level (Volkswagen trim, drivetrain & open recall count) and Kia Trim Level pop-up lookups that automatically populate the Vehicle Search trim field."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "Gracefully handled unavailable window stickers across Audi/VW, Ford, Subaru, Kia, BMW, and Mitsubishi: rejects disguised plain-text errors and 'not released/not available' placeholder PDFs cleanly with a clear Window Sticker Not Available notice."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "Improved PDF Viewer 403 fallback for bot-protected URLs (such as Carfax stickers): auto-opens the direct PDF URL in a new tab when triggered by Load PDF URL, links '1. Open / Save PDF' straight to the pasted URL, adds a '2. Open Saved PDF' button on the error card, and supports Ctrl+V PDF file paste."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "Detected GM placeholder window sticker PDFs on the backend and returned a clean 'No window sticker available' message instead of rendering blank placeholder pages; synced the main page's 6:30 countdown timer live onto the PDF Viewer pop-up tab title and toolbar badge."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "Expanded PDF Viewer CarMax option patterns for Volvo and European/Asian OEM phrasing: flexible power tailgate/hatch/trunk/back door coverage, Power Front Seats, Nordico/V-Tex/vegan leather, Four-C/pneumatic suspension, Park Assist Camera, Heated & Ventilated seats, Sun Curtains/Sunblinds, Sonos/Naim audio, and Comfort Key."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "PDF Viewer now opens window stickers filling the full screen horizontally (removing the 980px width cap), adds a Width button, and updates the Fit button to fit pages both horizontally and vertically inside the viewport."
-  },
-  {
-    "date": "2026-12-10",
-    "note": "Added direct PDF Viewer link under Photos W in General Inventory Research and added a direct Manheim MMR button for the active/detected VIN inside the PDF Viewer toolbar."
+    "note": "Improved PDF Viewer full-width display, unavailable sticker notices, and local/URL PDF fallback."
   },
   {
     "date": "2026-12-08",
-    "note": "Added PWA share_target support so Android Share -> VIN Links opens bimmer.work links or HTTPS PDF URLs directly in the PDF Viewer and auto-highlights options."
+    "note": "Added mobile Share-to-App support and BMW build sheet PDF viewing in the PDF Viewer."
   },
   {
-    "date": "2026-12-08",
-    "note": "Added automatic bimmer.work/vin/... build sheet PDF generation inside the PDF Viewer's Load PDF URL bar: fetches specs and English options into a searchable PDF ready for CarMax preset highlighting."
-  },
-  {
-    "date": "2026-12-06",
-    "note": "Expanded PDF Viewer CarMax option filters to 22 presets: added Rear View Camera and Rear A/C / Multi-Zone Climate, expanded Quad Seats for rear bucket/captain seats, and added hyphen-tolerant Driver-Seat Memory matching."
+    "date": "2026-12-07",
+    "note": "Aligned PDF Viewer option scanner to 22 CarMax vehicle option filters with local PDF and URL loading."
   },
   {
     "date": "2026-12-06",
-    "note": "Refined PDF Viewer option scanner to the exact 20 CarMax vehicle option filters, adding dedicated Air Suspension (MagneRide, Quadra-Lift, AIRMATIC) and Seat Massagers presets while removing non-CarMax noise."
+    "note": "Added automatic colorblind-safe yellow option highlighting in the PDF Viewer and searchable OCR Nissan window stickers."
   },
   {
     "date": "2026-12-06",
-    "note": "Fixed PDF Viewer option matching for Unicode en-dashes/em-dashes and curly quotes (Stellantis/OEM stickers), added the Lighting & Driver Assist preset (26 presets total), and expanded OEM terms across wheels, seats, ADAS, suspension, and truck utility."
-  },
-  {
-    "date": "2026-12-06",
-    "note": "Expanded PDF Viewer to 25 CarMax-style vehicle option presets (adding Hard Top/Convertible, Park Sensors, Emergency Braking, Smart Key, CarPlay/Android Auto, Power/Memory Seats, Wireless Charging, Performance Suspension, and Truck & Cargo Utility), plus Open Local PDF, Drag-and-Drop, and Direct HTTPS PDF URL loading with optional OCR."
-  },
-  {
-    "date": "2026-12-06",
-    "note": "Switched PDF Viewer option highlights to high-contrast, colorblind-safe Sharpie yellow over white PDF pages (with distinct deep orange for manual keyword searches)."
-  },
-  {
-    "date": "2026-12-06",
-    "note": "Upgraded PDF Viewer with auto-highlighted CarMax-style vehicle options across 16 cross-OEM presets (Wheel Size, Packages, Navigation, 3rd Row, ADAS safety, Sunroof, Leather, Heated/Cooled, 360/Park, Audio, Tow, HUD, Liftgate/Remote Start, AWD/4WD) with Highlight All, solo chip filtering, matched-line jump navigation, and overlap-safe OCR/native highlighting."
-  },
-  {
-    "date": "2026-12-06",
-    "note": "Added Nissan Window Sticker (Searchable OCR) alongside the standard Nissan sticker so scanned Nissan stickers support text selection, Ctrl+F search, and Option Inspector scanning."
-  },
-  {
-    "date": "2026-12-06",
-    "note": "Added Stat VIN Report (PDF) right below Stat VIN History: builds a downloadable multi-page PDF with auction specs, sale history, and gallery photos in the PDF viewer (removed duplicate entries from Universal Modules and Additional Research Tools)."
-  },
-  {
-    "date": "2026-12-06",
-    "note": "VIN Camera Scanner now locks app screen orientation while scanning and adds a Horizontal/Vertical guide toggle plus automatic 90-degree rotated frame detection for sideways door-jamb barcodes."
+    "note": "Added downloadable Stat VIN PDF reports with auction specs and photos, plus orientation lock for the VIN camera scanner."
   },
   {
     "date": "2026-12-05",
-    "note": "Added J.D. Power Window Sticker Lookup & Decoder as the top Universal Module."
+    "note": "Added J.D. Power Window Sticker Lookup as the top Universal Module."
   },
   {
     "date": "2026-12-04",
-    "note": "Updated header banner (VIN LINKS.AI v:2.0) and refreshed browser tab and mobile PWA app icons."
+    "note": "Refreshed VIN LINKS.AI v2.0 banner and icons, added CFX History (partnered dealer inventory), and wrapped stickers in a dark PDF Viewer."
   },
   {
     "date": "2026-12-04",
-    "note": "Added partnered-dealer CFX History quick lookup button (partnered inventory only) and wrapped PDF documents in a dark HUD viewer with zoom, rotate, Chrysler/FCA server switching, text extraction, and an Option & Keyword Inspector."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Upgraded Acura Trim Level lookup to match Honda: added factory color car photo, Model Code, Acura SUV/car WMI auto-detection (5J8, 5FR, 2HN), and cleaner trim parsing for Acura transmission strings."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Improved multi-user shared-network compatibility so office coworkers work independently without interfering with each other."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Added VIN input validation and optional session lock support."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Upgraded VIN Scanner OCR to browser-native PP-OCRv4 (zero OpenCV): handles misaligned/angled stickers up to 45 deg, screen glare/moire normalization, Pick Photo / Ctrl+V screenshot upload, and VIN-line box extension."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Added 2x QR/Barcode upscaling + jsQR decoder and automatic sticker OCR fallback, clickable previous VIN history in the bottom Exec bar, and consolidated Chrysler/Jeep/Dodge/RAM Window Sticker & Build Sheet with auto server failover."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Upgraded Camera VIN Scanner with ZXing-C++ WASM (all 1D/2D barcode formats + 1x/2x/3x zoom) and sliding-window, contrast-stretched OCR for VINs mixed inside manufacturer door-jamb stickers."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Added +/- 10s timer step buttons, made the site installable on iOS/Android as a PWA app, and added a live camera VIN Scanner (Code 39/128/DataMatrix barcode reader + printed VIN text OCR)."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Upgraded timer to run via Web Worker + Web Lock (keeps tab title ticking in background without sleeping) and added a mild Web Audio timeout chime with mute toggle. Fixed Nissan Window Sticker (DS) binary PDF proxy decoding."
-  },
-  {
-    "date": "2026-12-04",
-    "note": "Launched Midnight Telemetry UI (VIN Links v:ai2.0), modular JSON link registry, NHTSA safety modal, 1-click links, and VIN clipboard auto-copy."
+    "note": "Added live camera VIN scanner, +/- 10s timer controls, background-safe timeout chime, and Acura trim lookup improvements."
   },
   {
     "date": "2026-12-03",
-    "note": "Migrated to LinksAI v2 HTTPS architecture and inline vehicle detail popups."
+    "note": "Launched VIN Links v2.0 Midnight Telemetry UI with mobile PWA install support and inline vehicle detail popups."
   },
   {
     "date": "2026-11-28",
