@@ -43,11 +43,14 @@ export function buildManheimDirectUrl(mode, vin) {
     const clean = String(vin || "").trim().toUpperCase();
     if (!clean) return "https://search.manheim.com/results";
     const enc = encodeURIComponent(clean);
+    if (mode === "vdp") {
+        return `https://search.manheim.com/results?deeplink=%2Fdetails%2F${enc}`;
+    }
     if (mode === "ove") {
-        return `https://search.manheim.com/results?searchTerms=${enc}#/details/${enc}/OVE`;
+        return `https://search.manheim.com/results?deeplink=%2Fdetails%2F${enc}%2FOVE%2FconditionInformation`;
     }
     if (mode === "simulcast") {
-        return `https://search.manheim.com/results#/details/${enc}/Simulcast`;
+        return `https://search.manheim.com/results?deeplink=%2Fdetails%2F${enc}%2FSimulcast%2FconditionInformation`;
     }
     return `https://search.manheim.com/results?deeplink=%2F%3Ffilters%3DKeyword~%22${enc}%22`;
 }

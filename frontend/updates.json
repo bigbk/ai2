@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Upgraded Auction Scanner Manheim links: added 1-click Manheim Direct VDP (Auto-Channel) via ?deeplink=/details/<VIN>, and switched Simulcast CR and OVE CR links to ?deeplink=/details/<VIN>/<channel>/conditionInformation so they survive login redirects and jump straight to the Condition Report section."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Fixed Manheim Search (All Channels) across both the main page and Auction Scanner using OneSearch's official ?deeplink=/?filters=Keyword~\"<VIN>\" format, and upgraded Lot Vision links to pass /assets?q=<VIN> for 1-click lot lookup."
   },
   {
