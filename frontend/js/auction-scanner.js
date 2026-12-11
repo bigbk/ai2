@@ -7,14 +7,26 @@ import { initVinScanner } from "./vin-scanner.js";
 const LINKS_DATA_URL = "./data/links.json";
 const RECENT_VINS_KEY = "linksai_recent_vins";
 const LOT_VISION_PREF_KEY = "linksai_lotvision_site";
+const LAST_LANE_SESSION_KEY = "linksai_manheim_last_lane";
 const MAX_RECENT_VINS = 5;
 
 const EXCLUDED_INVENTORY_LABELS = new Set(["photos", "photos w", "pdf viewer"]);
 
-const DEFAULT_LOT_VISION_OPTIONS = [
-    { id: "nade", label: "Manheim NJ Lot Vision (NADE)", url: "https://xt.lotvision.cognosos.net/nade" },
-    { id: "maa", label: "Manheim PA Lot Vision (MAA)", url: "https://xt.lotvision.cognosos.net/maa" },
-    { id: "bcmp", label: "Manheim MD Lot Vision (BCMP)", url: "https://xt.lotvision.cognosos.net/bcmp" },
+const DEFAULT_AUCTION_SITES = [
+    { id: "nade", label: "Manheim New Jersey (NADE)", url: "https://xt.lotvision.cognosos.net/nade", manheimId: "00000000-0000-0016-0000-000000000177" },
+    { id: "maa", label: "Manheim Pennsylvania (MAA)", url: "https://xt.lotvision.cognosos.net/maa", manheimId: "00000000-0000-0016-0000-000000000165" },
+    { id: "bcmp", label: "Manheim Baltimore-Washington (BCMP)", url: "https://xt.lotvision.cognosos.net/bcmp", manheimId: "00000000-0000-0016-0000-000000000118" },
+    { id: "paa", label: "Manheim Philadelphia (PA)", url: "https://xt.lotvision.cognosos.net/paa", manheimId: "00000000-0000-0016-0000-000000000153" },
+    { id: "skyline", label: "Manheim NY Metro Skyline (NJ)", url: "", manheimId: "00000000-0000-0016-0000-000000000191" },
+    { id: "md", label: "Manheim Maryland (MD)", url: "", manheimId: "7cd2796c-e715-403a-81ca-6b3db9902e09" },
+    { id: "keystone", label: "Manheim Keystone Pennsylvania (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000158" },
+    { id: "fredericksburg", label: "Manheim Fredericksburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000142" },
+    { id: "pittsburgh", label: "Manheim Pittsburgh (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000123" },
+    { id: "ny", label: "Manheim New York (NY)", url: "", manheimId: "00000000-0000-0016-0000-000000000178" },
+    { id: "nwe", label: "Manheim New England (MA)", url: "https://xt.lotvision.cognosos.net/nwe", manheimId: "00000000-0000-0016-0000-000000000112" },
+    { id: "alba", label: "Manheim Albany (NY)", url: "https://xt.lotvision.cognosos.net/alba", manheimId: "00000000-0000-0016-0000-000000000180" },
+    { id: "statesville", label: "Manheim Statesville (NC)", url: "", manheimId: "00000000-0000-0016-0000-000000000198" },
+    { id: "harrisonburg", label: "Manheim Harrisonburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000152" },
 ];
 
 const vehicleState = {
@@ -55,8 +67,23 @@ export function buildManheimDirectUrl(mode, vin) {
     return `https://search.manheim.com/results?deeplink=%2F%3Ffilters%3DKeyword~%22${enc}%22`;
 }
 
+export function buildManheimLaneRunUrl(manheimLocationId, lane, run) {
+    const loc = String(manheimLocationId || "").trim();
+    const cleanLane = String(lane || "").trim().replace(/[^0-9]/g, "");
+    const cleanRun = String(run || "").trim().replace(/[^0-9A-Za-z-]/g, "");
+    const filters = [];
+    if (loc) filters.push(`FacilitationLocations~"${loc}"`);
+    if (cleanLane) filters.push(`LaneNumbers~"${cleanLane}"`);
+    if (cleanRun) filters.push(`Keyword~"${cleanRun}"`);
+    if (!filters.length) return "https://search.manheim.com/results";
+    const deeplink = `/?filters=${filters.join("|")}&sort=laneRunAsc`;
+    const encoded = encodeURIComponent(deeplink).replace(/%7E/gi, "~");
+    return `https://search.manheim.com/results?deeplink=${encoded}`;
+}
+
 export function buildLotVisionUrl(baseUrl, vin) {
-    const cleanBase = String(baseUrl || "").trim().replace(/\/+$/, "") || "https://xt.lotvision.cognosos.net/nade";
+    const cleanBase = String(baseUrl || "").trim().replace(/\/+$/, "");
+    if (!cleanBase) return "";
     const cleanVin = String(vin || "").trim().toUpperCase();
     if (!cleanVin) return cleanBase;
     return `${cleanBase}/assets?q=${encodeURIComponent(cleanVin)}`;
@@ -92,6 +119,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const lotVisionSelect = document.getElementById("lotVisionSelect");
     const btnOpenLotVision = document.getElementById("btnOpenLotVision");
+    const manheimLaneRunForm = document.getElementById("manheimLaneRunForm");
+    const manheimLaneInput = document.getElementById("manheimLaneInput");
+    const manheimRunInput = document.getElementById("manheimRunInput");
     const blackBookList = document.getElementById("blackBookList");
     const generalInventoryList = document.getElementById("generalInventoryList");
 
@@ -122,7 +152,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     let lastDecodedVin = "";
     let probeGeneration = 0;
     let toastTimer = null;
-    let lotVisionOptions = [...DEFAULT_LOT_VISION_OPTIONS];
+    let lotVisionOptions = DEFAULT_AUCTION_SITES.map((o) => ({ ...o }));
     let verifiedServiceCache = new Map();
 
     let recentVins = (() => {
@@ -254,6 +284,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderCarMaxOptions(document.getElementById("carmaxOptionsWrap"), updateSearchLinks);
     [fYear, fMake, fModel, fTrim, fCyl].forEach((el) => el?.addEventListener("input", syncStateFromInputs));
 
+    function getSelectedAuctionSite() {
+        return lotVisionOptions.find((o) => o.id === lotVisionSelect?.value) || lotVisionOptions[0];
+    }
+
+    function syncLotVisionButtonState() {
+        if (!btnOpenLotVision) return;
+        const selected = getSelectedAuctionSite();
+        const hasLv = Boolean(selected?.url);
+        btnOpenLotVision.disabled = !hasLv;
+        btnOpenLotVision.title = hasLv
+            ? `Copy VIN and open ${selected.label} Lot Vision`
+            : "Lot Vision direct site not configured for this location (Lane/Run Search still works)";
+    }
+
     function populateLotVisionDropdown() {
         if (!lotVisionSelect) return;
         lotVisionSelect.replaceChildren();
@@ -261,7 +305,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             const el = document.createElement("option");
             el.value = opt.id;
             el.textContent = opt.label;
-            el.dataset.url = opt.url;
+            el.dataset.url = opt.url || "";
+            el.dataset.manheimId = opt.manheimId || "";
             lotVisionSelect.appendChild(el);
         });
         try {
@@ -272,6 +317,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         } catch {
             // Ignore
         }
+        syncLotVisionButtonState();
     }
 
     lotVisionSelect?.addEventListener("change", () => {
@@ -280,19 +326,62 @@ document.addEventListener("DOMContentLoaded", async () => {
         } catch {
             // Ignore
         }
+        syncLotVisionButtonState();
     });
 
     btnOpenLotVision?.addEventListener("click", () => {
-        const selected = lotVisionOptions.find((o) => o.id === lotVisionSelect?.value) || lotVisionOptions[0];
+        const selected = getSelectedAuctionSite();
+        if (!selected?.url) {
+            showToast("Lot Vision link not configured for this location.");
+            return;
+        }
         const vin = getActiveVin();
         if (vin) {
             copyTextQuietly(vin);
-            showToast(`Opening ${selected.label} for ${vin} (copied to clipboard)`);
+            showToast(`Opening ${selected.label} Lot Vision for ${vin} (copied)`);
         } else {
-            showToast(`Opening ${selected.label}`);
+            showToast(`Opening ${selected.label} Lot Vision`);
         }
         window.open(buildLotVisionUrl(selected.url, vin), "_blank", "noopener");
         trackTelemetryEvent({ event_type: "external_link", target: `lotvision:${selected.id}`, label: selected.label, vin });
+    });
+
+    try {
+        const lastLane = sessionStorage.getItem(LAST_LANE_SESSION_KEY);
+        if (lastLane && manheimLaneInput) manheimLaneInput.value = lastLane;
+    } catch {
+        // Ignore
+    }
+
+    manheimLaneRunForm?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const selected = getSelectedAuctionSite();
+        const lane = (manheimLaneInput?.value || "").trim().replace(/[^0-9]/g, "");
+        const run = (manheimRunInput?.value || "").trim().replace(/[^0-9A-Za-z-]/g, "");
+        if (manheimLaneInput && manheimLaneInput.value !== lane) manheimLaneInput.value = lane;
+        if (manheimRunInput && manheimRunInput.value !== run) manheimRunInput.value = run;
+        try {
+            if (lane) sessionStorage.setItem(LAST_LANE_SESSION_KEY, lane);
+            else sessionStorage.removeItem(LAST_LANE_SESSION_KEY);
+        } catch {
+            // Ignore
+        }
+        const url = buildManheimLaneRunUrl(selected?.manheimId || "", lane, run);
+        const scopeLabel = [
+            selected?.label || "Manheim",
+            lane ? `Lane ${lane}` : "",
+            run ? `Run ${run}` : "",
+        ]
+            .filter(Boolean)
+            .join(" · ");
+        showToast(`Opening ${scopeLabel}`);
+        window.open(url, "_blank", "noopener");
+        trackTelemetryEvent({
+            event_type: "external_link",
+            target: `manheim_lane_run:${selected?.id || "all"}`,
+            label: scopeLabel,
+            vin: "",
+        });
     });
 
     function renderLinkList(ulEl, links) {
@@ -893,9 +982,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const lotLinks = (aucSec?.links || []).filter((lnk) => /lotvision\.cognosos\.net/i.test(lnk.href || ""));
             if (lotLinks.length) {
-                lotVisionOptions = lotLinks.map((lnk) => {
-                    const slug = (lnk.href || "").replace(/\/+$/, "").split("/").pop() || lnk.label;
-                    return { id: slug.toLowerCase(), label: lnk.label, url: lnk.href };
+                lotLinks.forEach((lnk) => {
+                    const slug = ((lnk.href || "").replace(/\/+$/, "").split("/").pop() || lnk.label).toLowerCase();
+                    const existing = lotVisionOptions.find((o) => o.id === slug);
+                    if (existing) {
+                        existing.url = lnk.href;
+                    } else {
+                        lotVisionOptions.push({ id: slug, label: lnk.label, url: lnk.href, manheimId: "" });
+                    }
                 });
             }
         }

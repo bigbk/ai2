@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-10",
+    "note": "Added VIN-free Lane & Run number search for your selected auction location in Auction Scanner."
+  },
+  {
+    "date": "2026-12-10",
     "note": "Upgraded Auction Scanner Manheim and Lot Vision links with direct vehicle details, Condition Report, and lot lookup support."
   },
   {

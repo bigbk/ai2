@@ -111,22 +111,32 @@
       </div>
     </section>
 
-    <!-- 2. Manheim Inventory / CR & Lot Vision Locator -->
-    <section class="hud-panel" aria-label="Manheim Inventory, Condition Reports and Lot Vision">
+    <!-- 2. Manheim Inventory / CR, Lane/Run & Lot Vision Locator -->
+    <section class="hud-panel" aria-label="Manheim Inventory, Lane and Run Search, Condition Reports and Lot Vision">
       <div class="hud-panel-header">
-        <h2 class="hud-panel-title">Manheim Inventory / CR &amp; Lot Vision</h2>
+        <h2 class="hud-panel-title">Manheim Inventory, Lane/Run &amp; Lot Vision</h2>
         <span class="hud-badge hud-badge-warn">LOGIN ON DEVICE</span>
       </div>
 
       <div class="hud-as-lotvision-row">
-        <select class="hud-select hud-as-lot-select" id="lotVisionSelect" aria-label="Select Lot Vision Auction Location"></select>
+        <select class="hud-select hud-as-lot-select" id="lotVisionSelect" aria-label="Select Current Auction Location"></select>
         <button type="button" class="hud-btn hud-btn-primary" id="btnOpenLotVision" title="Copy VIN and open selected Lot Vision site">
           Find on Lot Vision &#8599;
         </button>
       </div>
-      <div class="hud-cell-sub" id="lotVisionHint">Select your auction location once (saved on device). Clicking copies the VIN and opens Lot Vision.</div>
+      <div class="hud-cell-sub" id="lotVisionHint">Select your current auction location once (saved on device) for both Lot Vision and Lane/Run Search.</div>
 
-      <div class="hud-as-subsection-label">Manheim Direct Inventory &amp; Condition Report</div>
+      <div class="hud-as-subsection-label">Search Sale by Lane &amp; Run (No VIN Required)</div>
+      <form class="hud-as-lane-row" id="manheimLaneRunForm" autocomplete="off">
+        <input type="text" class="hud-input hud-as-lane-input" id="manheimLaneInput" inputmode="numeric" maxlength="4" placeholder="Lane #" aria-label="Lane Number">
+        <input type="text" class="hud-input hud-as-run-input" id="manheimRunInput" inputmode="numeric" maxlength="6" placeholder="Run # (opt.)" aria-label="Run Number">
+        <button type="submit" class="hud-btn hud-btn-primary" id="btnManheimLaneSearch" title="Search selected auction by Lane and Run number on Manheim">
+          Search Lane / Run &#8599;
+        </button>
+      </form>
+      <div class="hud-cell-sub" id="manheimLaneHint">Searches your selected auction sorted by Lane/Run — leave Run # blank to browse the entire lane.</div>
+
+      <div class="hud-as-subsection-label">Manheim Direct Inventory &amp; Condition Report (VIN)</div>
       <div class="hud-as-quick-grid">
         <a class="hud-btn hud-btn-primary hud-as-action-btn" href="#" data-action="manheim_search" data-copy-vin="true">
           <span>Manheim Search (All Channels)</span>
