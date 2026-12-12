@@ -146,6 +146,8 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     if (site === "carvana") {
         const ms = slugifyHyphen(make);
         const mds = slugifyHyphen(model);
+        const ts = slugifyHyphen(trim);
+        if (ms && mds && ts) return `https://www.carvana.com/cars/${ms}-${mds}-${ts}`;
         if (ms && mds) return `https://www.carvana.com/cars/${ms}-${mds}`;
         if (ms) return `https://www.carvana.com/cars/${ms}`;
         return "https://www.carvana.com/cars/filters/";
@@ -169,8 +171,12 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     if (site === "truecar") {
         const ms = slugifyHyphen(make);
         const mds = slugifyHyphen(model);
-        if (year && ms && mds) {
-            return `https://www.truecar.com/used-cars-for-sale/listings/${ms}/${mds}/year-${encodeURIComponent(year)}/`;
+        const ts = slugifyHyphen(trim);
+        if (ms && mds) {
+            const base = year
+                ? `https://www.truecar.com/used-cars-for-sale/listings/${ms}/${mds}/year-${encodeURIComponent(year)}/`
+                : `https://www.truecar.com/used-cars-for-sale/listings/${ms}/${mds}/`;
+            return ts ? `${base}?trimSlug=${encodeURIComponent(ts)}` : base;
         }
         return "https://www.truecar.com/";
     }
@@ -219,6 +225,7 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     if (site === "carsdirect") {
         const ms = slugifyHyphen(make);
         const mds = slugifyHyphen(model);
+        if (ms && mds && year) return `https://www.carsdirect.com/${ms}/${mds}/${encodeURIComponent(year)}`;
         return ms && mds ? `https://www.carsdirect.com/${ms}/${mds}` : "https://www.carsdirect.com/";
     }
     if (site === "jdpower") {
