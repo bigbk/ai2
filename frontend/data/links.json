@@ -196,7 +196,7 @@
     ]
   },
   "universalModules": [
-    { "title": "Window Sticker (J.D. Power)", "desc": "J.D. Power window sticker lookup & decoder.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "action": "jdpower_sticker" },
+    { "title": "Window Sticker (J.D. Power)", "desc": "Server-built J.D. Power window sticker PDF with auto-highlighted options.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "jdpower_sticker" },
     { "title": "Window Sticker (Velocity)", "desc": "Monroney PDF (active dealer inventory only).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "velocity_sticker" },
     { "title": "Velocity Dealer Search", "desc": "Search Velocity dealer listings for this VIN.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "velocity_google" },
     { "title": "MMR Data (Manheim)", "desc": "Manheim Market Report lookup by VIN.", "type": "PORTAL", "status": "LOGIN REQUIRED", "badge": "warn", "action": "manheim_mmr" },

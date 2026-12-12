@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-11",
+    "note": "J.D. Power Window Sticker now opens directly inside the PDF Viewer with full MSRP, installed options, key features, and automatic CarMax option highlighting."
+  },
+  {
+    "date": "2026-12-11",
     "note": "Automatically cross-verifies decoded trim level against J.D. Power window sticker data and populates inventory searches only when both match."
   },
   {

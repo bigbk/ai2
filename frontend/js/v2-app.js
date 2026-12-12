@@ -1123,6 +1123,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         "toyota_sticker_ddoa",
         "toyota_sticker_ds",
         "volvo_sticker",
+        "jdpower_sticker",
         "velocity_sticker",
         "statvin_pdf",
     ]);
