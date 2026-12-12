@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-11",
+    "note": "Included ZIP code and nationwide search scope in AutoTempest 1-click links so trim-level searches load immediately on both main page and Auction Scanner."
+  },
+  {
+    "date": "2026-12-11",
     "note": "Toyota and Lexus DDOA window stickers now open directly inside the PDF Viewer with automatic option highlighting and Auction Scanner verification."
   },
   {

@@ -157,6 +157,8 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
         const qs = new URLSearchParams();
         if (atMake) qs.set("make", atMake);
         if (atModel) qs.set("model", atModel);
+        qs.set("zip", "21162");
+        qs.set("localization", "country");
         if (year) {
             qs.set("minyear", year);
             qs.set("maxyear", year);
