@@ -201,7 +201,6 @@
     { "title": "Velocity Dealer Search", "desc": "Search Velocity dealer listings for this VIN.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "velocity_google" },
     { "title": "MMR Data (Manheim)", "desc": "Manheim Market Report lookup by VIN.", "type": "PORTAL", "status": "LOGIN REQUIRED", "badge": "warn", "action": "manheim_mmr" },
     { "title": "Sales Brochures", "desc": "Model-year PDF brochures on AutoBrochures.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "autobrochures" },
-    { "title": "SiriusXM Trial Check", "desc": "Check SiriusXM factory radio, status, capabilities & plan.", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "siriusxm" },
     { "title": "VIN Decoderz", "desc": "Verify output independently.", "type": "LIST", "status": "BOT CHECK", "badge": "warn", "action": "decoderz" },
     { "title": "eTrailer Hitch & Towing Fit", "desc": "Direct Year / Make / Model towing hitch fit guide.", "type": "DIRECT URL", "status": "1-CLICK", "badge": "ok", "action": "hitcher" }
   ],
