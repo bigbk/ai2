@@ -17,6 +17,7 @@
         { "label": "CarsDirect", "href": "https://www.carsdirect.com/", "site": "carsdirect", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "Photos", "href": "./photos.html" },
         { "label": "Photos W", "href": "./photos-wholesale.html" },
+        { "label": "AC History", "action": "carmax_ac_history", "tag": "VIN", "tagClass": "tag-ready" },
         { "label": "PDF Viewer", "href": "./pdf-viewer.html" }
       ]
     },

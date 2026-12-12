@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-12",
+    "note": "Added 1-click AC History lookup under General Inventory Research and reordered collapsed mobile columns so vehicle modules appear first."
+  },
+  {
     "date": "2026-12-11",
     "note": "J.D. Power Window Sticker now opens directly inside the PDF Viewer with full MSRP, installed options, key features, and automatic CarMax option highlighting."
   },
