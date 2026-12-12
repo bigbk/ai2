@@ -1344,11 +1344,21 @@ a:hover {
   }
 
   .hud-workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .hud-sidebar-col-right {
-    grid-template-columns: 1fr;
+  .hud-workspace > .hud-main {
+    order: 1;
+  }
+
+  .hud-workspace > .hud-sidebar-col {
+    order: 2;
+  }
+
+  .hud-workspace > .hud-sidebar-col-right {
+    order: 3;
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
