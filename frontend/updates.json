@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-11",
+    "note": "Automatically cross-verifies decoded trim level against J.D. Power window sticker data and populates inventory searches only when both match."
+  },
+  {
+    "date": "2026-12-11",
     "note": "Added trim-level filtering to TrueCar and Carvana 1-click General Inventory Research links (and year to CarsDirect) across both the main page and Auction Scanner."
   },
   {

@@ -289,6 +289,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         updateSearchLinks();
     }
 
+    let trimVerifyGeneration = 0;
+    let userEditedTrim = false;
+    let oemTrimDefinitive = false;
+
     function syncStateFromInputs() {
         vehicleState.year = fYear?.value.trim() || "";
         vehicleState.make = fMake?.value.trim() || "";
@@ -300,6 +304,65 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     renderCarMaxOptions(document.getElementById("carmaxOptionsWrap"), updateSearchLinks);
     [fYear, fMake, fModel, fTrim, fCyl].forEach((el) => el?.addEventListener("input", syncStateFromInputs));
+    fTrim?.addEventListener("input", () => {
+        userEditedTrim = true;
+    });
+
+    function showVerifiedTrimBanner(trimValue, subText = "") {
+        if (!verifiedTrimBanner || !trimValue) return;
+        verifiedTrimBanner.replaceChildren();
+        const lbl = document.createElement("span");
+        lbl.className = "hud-as-trim-label";
+        lbl.textContent = "VERIFIED TRIM:";
+        const val = document.createElement("span");
+        val.className = "hud-as-trim-value font-mono";
+        val.textContent = trimValue;
+        verifiedTrimBanner.append(lbl, val);
+        if (subText && subText !== trimValue) {
+            const sub = document.createElement("span");
+            sub.className = "hud-as-trim-sub";
+            sub.textContent = `(${subText})`;
+            verifiedTrimBanner.appendChild(sub);
+        }
+        verifiedTrimBanner.classList.remove("is-hidden");
+    }
+
+    async function crossVerifyTrimWithJdPower(vin, vehicle) {
+        const nhtsaTrim = String(vehicle?.Trim || "").trim();
+        const nhtsaSeries = String(vehicle?.Series || "").trim();
+        if (!nhtsaTrim && !nhtsaSeries) return;
+        if (authRequired && !getAuthToken()) return;
+
+        const gen = ++trimVerifyGeneration;
+        const qs = new URLSearchParams();
+        if (vehicleState.year) qs.set("year", vehicleState.year);
+        if (vehicleState.make) qs.set("make", vehicleState.make);
+        if (vehicleState.model) qs.set("model", vehicleState.model);
+        if (nhtsaTrim) qs.set("nhtsa_trim", nhtsaTrim);
+        if (nhtsaSeries) qs.set("nhtsa_series", nhtsaSeries);
+
+        try {
+            const res = await fetchApiJson(
+                `/api/v1/jdpower/trim/${encodeURIComponent(vin)}?${qs.toString()}`,
+                15000,
+                { skipAuthClear: true },
+            );
+            if (gen !== trimVerifyGeneration || vehicleState.vin !== vin) return;
+            if (oemTrimDefinitive || userEditedTrim) return;
+
+            if (res?.matched && res.verified_trim) {
+                vehicleState.trim = String(res.verified_trim).trim();
+                vehicleState.rawTrim = String(res.jdp_trim || res.verified_trim).trim();
+                syncInputsFromState();
+                const summary = `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim();
+                setActivePill("ok", summary);
+                saveRecentVin(vin, `${vehicleState.year} ${vehicleState.model} ${vehicleState.trim}`.trim());
+                showVerifiedTrimBanner(vehicleState.trim, "NHTSA + J.D. Power match");
+            }
+        } catch {
+            // Silently keep trim blank if cross-verification is unavailable
+        }
+    }
 
     function getSelectedAuctionSite() {
         return lotVisionOptions.find((o) => o.id === lotVisionSelect?.value) || lotVisionOptions[0];
@@ -649,6 +712,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (resp?.trim_preview?.trim) {
                 const tp = resp.trim_preview;
                 const cleanTrim = extractDefinitiveTrim(tp.trim, tp.model || vehicleState.model);
+                oemTrimDefinitive = true;
                 vehicleState.rawTrim = tp.trim;
                 vehicleState.trim = cleanTrim || tp.trim;
                 if (!vehicleState.year && tp.year) vehicleState.year = String(tp.year);
@@ -657,24 +721,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const summary = `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim();
                 setActivePill("ok", summary);
                 saveRecentVin(vin, `${vehicleState.year} ${vehicleState.model} ${vehicleState.trim}`.trim());
-
-                if (verifiedTrimBanner) {
-                    verifiedTrimBanner.replaceChildren();
-                    const lbl = document.createElement("span");
-                    lbl.className = "hud-as-trim-label";
-                    lbl.textContent = "VERIFIED TRIM:";
-                    const val = document.createElement("span");
-                    val.className = "hud-as-trim-value font-mono";
-                    val.textContent = vehicleState.trim;
-                    verifiedTrimBanner.append(lbl, val);
-                    if (tp.factory_spec && tp.factory_spec !== vehicleState.trim) {
-                        const sub = document.createElement("span");
-                        sub.className = "hud-as-trim-sub";
-                        sub.textContent = `(${tp.factory_spec})`;
-                        verifiedTrimBanner.appendChild(sub);
-                    }
-                    verifiedTrimBanner.classList.remove("is-hidden");
-                }
+                showVerifiedTrimBanner(vehicleState.trim, tp.factory_spec || "");
             }
 
             verifiedLinksGrid.replaceChildren();
@@ -751,6 +798,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (clean === lastDecodedVin) return;
         lastDecodedVin = clean;
+        trimVerifyGeneration += 1;
+        userEditedTrim = false;
+        oemTrimDefinitive = false;
         vehicleState.vin = clean;
         vehicleState.year = "";
         vehicleState.make = getMakeFromVin(clean) || "";
@@ -784,6 +834,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.rawTrim = String(vehicle.Trim || "").trim();
             vehicleState.trim = "";
             syncInputsFromState();
+            crossVerifyTrimWithJdPower(clean, vehicle);
 
             const summary = [vehicleState.year, vehicleState.make, vehicleState.model, disp || cyl].filter(Boolean).join(" ");
             setActivePill("ok", summary || clean);

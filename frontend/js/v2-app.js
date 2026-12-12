@@ -307,6 +307,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         updateSearchLinks();
     }
 
+    let trimVerifyGeneration = 0;
+    let userEditedTrim = false;
+
     function syncStateFromInputs() {
         vehicleState.year = fYear?.value.trim() || "";
         vehicleState.make = fMake?.value.trim() || "";
@@ -316,7 +319,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         updateSearchLinks();
     }
 
+    fTrim?.addEventListener("input", () => {
+        userEditedTrim = true;
+    });
+
     function resetVehicleState() {
+        trimVerifyGeneration += 1;
+        userEditedTrim = false;
         vehicleState.vin = "";
         vehicleState.year = "";
         vehicleState.make = "";
@@ -326,6 +335,46 @@ document.addEventListener("DOMContentLoaded", async () => {
         vehicleState.trimDefinitive = false;
         vehicleState.cylinders = "";
         syncInputsFromState();
+    }
+
+    async function crossVerifyTrimWithJdPower(vin, vehicle) {
+        const nhtsaTrim = String(vehicle?.Trim || "").trim();
+        const nhtsaSeries = String(vehicle?.Series || "").trim();
+        if (!nhtsaTrim && !nhtsaSeries) return;
+        if (authRequired && !getAuthToken()) return;
+
+        const gen = ++trimVerifyGeneration;
+        const qs = new URLSearchParams();
+        if (vehicleState.year) qs.set("year", vehicleState.year);
+        if (vehicleState.make) qs.set("make", vehicleState.make);
+        if (vehicleState.model) qs.set("model", vehicleState.model);
+        if (nhtsaTrim) qs.set("nhtsa_trim", nhtsaTrim);
+        if (nhtsaSeries) qs.set("nhtsa_series", nhtsaSeries);
+
+        try {
+            const res = await fetchApiJson(
+                `/api/v1/jdpower/trim/${encodeURIComponent(vin)}?${qs.toString()}`,
+                15000,
+                { skipAuthClear: true },
+            );
+            if (gen !== trimVerifyGeneration || vehicleState.vin !== vin) return;
+            if (vehicleState.trimDefinitive || userEditedTrim) return;
+
+            if (res?.matched && res.verified_trim) {
+                vehicleState.trim = String(res.verified_trim).trim();
+                vehicleState.rawTrim = String(res.jdp_trim || res.verified_trim).trim();
+                syncInputsFromState();
+                setActivePill(
+                    "ok",
+                    `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim(),
+                );
+                appendLog("ok", `Trim verified (NHTSA + J.D. Power match): ${vehicleState.trim}`);
+            } else if (res?.available && res.jdp_trim) {
+                appendLog("info", `Trim left blank — NHTSA (${nhtsaTrim || nhtsaSeries}) vs J.D. Power (${res.jdp_trim}) did not match.`);
+            }
+        } catch {
+            // Silently keep trim blank if cross-verification is unavailable
+        }
     }
 
     [fYear, fMake, fModel, fTrim, fCyl].forEach((el) => {
@@ -788,7 +837,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.trim = "";
             vehicleState.rawTrim = "";
             vehicleState.trimDefinitive = false;
+            userEditedTrim = false;
             syncInputsFromState();
+            crossVerifyTrimWithJdPower(vin, vehicle);
 
             const fuelTypes = [vehicle.FuelTypePrimary, vehicle.FuelTypeSecondary].filter(Boolean).join(" / ");
             const summaryParts = [
