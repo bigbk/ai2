@@ -8,7 +8,13 @@ import {
     readSharedTimerState,
     subscribeSharedTimerState,
 } from "./timer.js";
-import { buildVehicleSearchUrl, extractDefinitiveTrim, getSelectedCarMaxOptions, renderCarMaxOptions } from "./vehicle-search.js";
+import {
+    buildDealerListingFragment,
+    buildVehicleSearchUrl,
+    extractDefinitiveTrim,
+    getSelectedCarMaxOptions,
+    renderCarMaxOptions,
+} from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
 import { initVinScanner } from "./vin-scanner.js";
 
@@ -57,6 +63,7 @@ function formatServiceName(service) {
         subaru: "Subaru",
         hyundai: "Hyundai",
         siriusxm: "SiriusXM",
+        dealer_listing: "Dealer Listing",
         vw: "Volkswagen",
         kia: "Kia",
         nissan: "Nissan",
@@ -583,6 +590,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!serviceModalBody || !serviceModalTitle) return;
         serviceModalBody.replaceChildren();
 
+        if (service === "dealer_listing") {
+            serviceModalTitle.textContent = `Dealer Listing Check — ${data.vin || ""}`;
+            serviceModalBody.appendChild(buildDealerListingFragment(data, createSpecList));
+            return;
+        }
+
         if (service === "siriusxm") {
             serviceModalTitle.textContent = `SiriusXM Radio & Trial — ${data.vin || ""}`;
             if (!data.equipped) {
@@ -1060,7 +1073,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         const serviceLabel = formatServiceName(service);
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
-        loading.textContent = "Checking factory records (usually takes 1–3 seconds)...";
+        loading.textContent =
+            service === "dealer_listing"
+                ? "Checking live dealership listings (Auto.dev + Visor.VIN + CarMax)..."
+                : "Checking factory records (usually takes 1–3 seconds)...";
         openServiceModal(`Looking up ${serviceLabel} Details...`, loading);
 
         try {

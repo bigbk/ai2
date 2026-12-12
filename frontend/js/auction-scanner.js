@@ -1,6 +1,12 @@
 import { clearAuthToken, fetchApiJson, getActionUrl, getAuthToken, loginWithPasscode, trackTelemetryEvent } from "./api.js";
 import { attachSharedTabTimer, createTimerChime } from "./timer.js";
-import { buildVehicleSearchUrl, extractDefinitiveTrim, getSelectedCarMaxOptions, renderCarMaxOptions } from "./vehicle-search.js";
+import {
+    buildDealerListingFragment,
+    buildVehicleSearchUrl,
+    extractDefinitiveTrim,
+    getSelectedCarMaxOptions,
+    renderCarMaxOptions,
+} from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js";
 import { initVinScanner } from "./vin-scanner.js";
 
@@ -50,6 +56,7 @@ const SERVICE_LABELS = {
     nissan: "Nissan",
     infiniti: "Infiniti",
     siriusxm: "SiriusXM",
+    dealer_listing: "Dealer Listing",
 };
 
 export function buildManheimDirectUrl(mode, vin) {
@@ -603,6 +610,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function renderServiceDetails(service, data) {
+        if (service === "dealer_listing") {
+            openServiceModal(
+                `Dealer Listing Check — ${data.vin || ""}`,
+                buildDealerListingFragment(data, createSpecList),
+            );
+            return;
+        }
         const frag = document.createDocumentFragment();
         const label = SERVICE_LABELS[service] || service.toUpperCase();
         if (data.image_url) {

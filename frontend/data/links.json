@@ -15,6 +15,7 @@
         { "label": "eBay Motors", "href": "https://www.ebay.com/b/Cars-Trucks/6001/bn_1865117", "site": "ebay", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "TrueCar", "href": "https://www.truecar.com/", "site": "truecar", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "CarsDirect", "href": "https://www.carsdirect.com/", "site": "carsdirect", "tag": "1-CLICK", "tagClass": "tag-ready" },
+        { "label": "Dealer Listing Check", "service": "dealer_listing", "tag": "POP-UP", "tagClass": "tag-popup" },
         { "label": "Photos", "href": "./photos.html" },
         { "label": "Photos W", "href": "./photos-wholesale.html" },
         { "label": "AC History", "action": "carmax_ac_history", "tag": "VIN", "tagClass": "tag-ready" },

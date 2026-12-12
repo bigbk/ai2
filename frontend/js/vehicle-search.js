@@ -241,3 +241,154 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     }
     return "#";
 }
+
+/**
+ * Render the backend dealer-listing lookup response (Auto.dev + Visor.VIN + CarMax)
+ * into a DocumentFragment shared by both index.html and auction-scanner.html modals.
+ */
+export function buildDealerListingFragment(data, createSpecList) {
+    const frag = document.createDocumentFragment();
+    const listings = Array.isArray(data?.listings) ? data.listings : [];
+    const primary = data?.primary || listings[0] || null;
+    const sources = data?.sources || {};
+    const autodevSrc = sources.autodev || {};
+    const visorSrc = sources.visor || {};
+
+    const badge = document.createElement("span");
+    if (primary) {
+        badge.className = "hud-badge hud-badge-ok";
+        const pricePart = primary.price_display ? ` // ${primary.price_display}` : "";
+        badge.textContent = `LISTED (${primary.source || "DEALER"})${pricePart}`;
+    } else if (!data?.api_key_configured) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "AUTO.DEV API KEY NOT CONFIGURED";
+    } else {
+        badge.className = "hud-badge hud-badge-muted";
+        badge.textContent = "NO ACTIVE DEALER LISTING FOUND";
+    }
+    frag.appendChild(badge);
+
+    if (primary?.image_url) {
+        const img = document.createElement("img");
+        img.src = primary.image_url;
+        img.alt = `${primary.vehicle_label || data?.vin || "Vehicle"} Listing Photo`;
+        img.className = "hud-modal-img";
+        frag.appendChild(img);
+    }
+
+    if (listings.length) {
+        listings.forEach((item, idx) => {
+            if (idx > 0) {
+                const sep = document.createElement("div");
+                sep.className = "hud-cell-sub";
+                sep.style.marginTop = "6px";
+                sep.textContent = `Additional Match (${item.source || "Source"})`;
+                frag.appendChild(sep);
+            }
+            const rows = [];
+            if (item.dealer) rows.push(["Listed At", item.dealer, true]);
+            if (item.price_display) rows.push(["Asking Price", item.price_display, true]);
+            if (item.location) rows.push(["Location", item.location]);
+            if (item.mileage_display) rows.push(["Mileage", item.mileage_display]);
+            if (item.condition) rows.push(["Condition", item.condition]);
+            if (item.vehicle_label) rows.push(["Vehicle", item.vehicle_label]);
+            if (item.stock_number) rows.push(["Stock #", item.stock_number]);
+            if (typeof item.photo_count === "number" && item.photo_count > 0) {
+                rows.push(["Photos", `${item.photo_count} listed`]);
+            }
+            if (item.source) rows.push(["Source", item.source]);
+            if (rows.length) frag.appendChild(createSpecList(rows));
+
+            const actionRow = document.createElement("div");
+            actionRow.style.display = "flex";
+            actionRow.style.flexWrap = "wrap";
+            actionRow.style.gap = "8px";
+            actionRow.style.marginTop = "4px";
+
+            if (item.vdp_url) {
+                const aVdp = document.createElement("a");
+                aVdp.href = item.vdp_url;
+                aVdp.target = "_blank";
+                aVdp.rel = "noopener";
+                aVdp.className = "hud-btn hud-btn-primary hud-btn-xs";
+                aVdp.textContent = `Open ${item.source === "CarMax" ? "CarMax" : "Dealer"} Listing ↗`;
+                actionRow.appendChild(aVdp);
+            }
+            if (item.carfax_url) {
+                const aCf = document.createElement("a");
+                aCf.href = item.carfax_url;
+                aCf.target = "_blank";
+                aCf.rel = "noopener";
+                aCf.className = "hud-btn hud-btn-secondary hud-btn-xs";
+                aCf.textContent = "Dealer CFX ↗";
+                actionRow.appendChild(aCf);
+            }
+            if (item.history_url) {
+                const aAc = document.createElement("a");
+                aAc.href = item.history_url;
+                aAc.target = "_blank";
+                aAc.rel = "noopener";
+                aAc.className = "hud-btn hud-btn-secondary hud-btn-xs";
+                aAc.textContent = "AC History ↗";
+                actionRow.appendChild(aAc);
+            }
+            if (actionRow.childElementCount > 0) {
+                frag.appendChild(actionRow);
+            }
+        });
+    } else {
+        const empty = document.createElement("div");
+        empty.className = "text-muted-hud";
+        empty.textContent =
+            autodevSrc.message ||
+            "No active retail dealership listing was returned for this VIN.";
+        frag.appendChild(empty);
+    }
+
+    // Source status + Visor.VIN direct cross-check strip
+    const foot = document.createElement("div");
+    foot.style.display = "flex";
+    foot.style.flexDirection = "column";
+    foot.style.gap = "6px";
+    foot.style.marginTop = "8px";
+    foot.style.paddingTop = "8px";
+    foot.style.borderTop = "1px solid var(--border-subtle)";
+
+    if (autodevSrc.message && listings.length > 0 && autodevSrc.status !== "listed") {
+        const note = document.createElement("div");
+        note.className = "hud-cell-sub";
+        note.textContent = `Auto.dev: ${autodevSrc.message}`;
+        foot.appendChild(note);
+    }
+
+    if (visorSrc.url) {
+        const visorRow = document.createElement("div");
+        visorRow.style.display = "flex";
+        visorRow.style.flexWrap = "wrap";
+        visorRow.style.alignItems = "center";
+        visorRow.style.justifyContent = "space-between";
+        visorRow.style.gap = "8px";
+
+        const visorNote = document.createElement("span");
+        visorNote.className = "hud-cell-sub";
+        visorNote.textContent =
+            visorSrc.status === "listed"
+                ? "Visor.VIN match included above."
+                : "Visor.VIN requires browser session — cross-check directly:";
+
+        const aVisor = document.createElement("a");
+        aVisor.href = visorSrc.url;
+        aVisor.target = "_blank";
+        aVisor.rel = "noopener";
+        aVisor.className = "hud-btn hud-btn-xs";
+        aVisor.textContent = "Open Visor.VIN ↗";
+
+        visorRow.append(visorNote, aVisor);
+        foot.appendChild(visorRow);
+    }
+
+    if (foot.childElementCount > 0) {
+        frag.appendChild(foot);
+    }
+    return frag;
+}

@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-12",
+    "note": "Added Dealer Listing Check under General Inventory Research to look up where a VIN is listed for sale, asking price, and direct dealer link."
+  },
+  {
+    "date": "2026-12-12",
     "note": "Added 1-click AC History lookup under General Inventory Research and reordered collapsed mobile columns so vehicle modules appear first."
   },
   {
