@@ -244,13 +244,13 @@ a:hover {
   gap: 6px;
 }
 
-.hud-btn-step {
+.hud-btn.hud-btn-step {
   width: 28px;
   height: 28px;
   min-width: 28px;
   padding: 0;
   font-family: var(--font-mono);
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1;
 }
