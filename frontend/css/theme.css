@@ -245,18 +245,18 @@ a:hover {
 }
 
 .hud-btn-step {
-  padding: 3px 7px;
-  min-width: 24px;
+  padding: 3px 8px;
+  min-width: 28px;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.05;
 }
 
 .hud-timer-readout {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;
