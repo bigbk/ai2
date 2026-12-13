@@ -212,15 +212,21 @@ a:hover {
   box-shadow: 0 0 8px var(--status-err);
 }
 
+.hud-pulse-dot.is-ping {
+  background-color: var(--accent-cyan);
+  box-shadow: 0 0 10px var(--accent-cyan);
+  transform: scale(1.25);
+}
+
 /* Compact HUD Session Timer Widget */
 .hud-timer-module {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 4px 8px;
+  padding: 5px 9px;
 }
 
 .hud-timer-module.is-running {
@@ -232,40 +238,28 @@ a:hover {
   background-color: var(--err-tint);
 }
 
-.hud-timer-meta {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.05;
-}
-
 .hud-timer-readout-row {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 2px;
+  gap: 6px;
 }
 
 .hud-btn-step {
-  padding: 1px 6px;
-  min-width: 20px;
+  padding: 3px 7px;
+  min-width: 24px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1.25;
-}
-
-.hud-timer-label {
-  font-size: 8.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  line-height: 1.2;
 }
 
 .hud-timer-readout {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 16px;
+  font-size: 24px;
   font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
   color: var(--accent-cyan);
 }
 

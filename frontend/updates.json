@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-13",
+    "note": "Enlarged the header timer readout by removing its label, removed the redundant Decode VIN button (VINs auto-decode on entry), and reordered Universal Modules."
+  },
+  {
     "date": "2026-12-12",
     "note": "Added Dealer Listing Check under General Inventory Research to look up where a VIN is listed for sale, asking price, and direct dealer link."
   },

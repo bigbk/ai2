@@ -160,6 +160,39 @@ document.addEventListener("DOMContentLoaded", async () => {
     const serviceModalBody = document.getElementById("serviceModalBody");
     const scannerToast = document.getElementById("scannerToast");
     const apiStatusDot = document.getElementById("apiStatusDot");
+    const statusBrandEl = document.querySelector(".hud-as-brand");
+    let dispatchBusy = false;
+    statusBrandEl?.addEventListener("click", async () => {
+        if (dispatchBusy) return;
+        const vin = getActiveVin();
+        if (!vin) return;
+        if (!ensureUnlockedOrPrompt(() => statusBrandEl.click())) return;
+        syncStateFromInputs();
+        dispatchBusy = true;
+        apiStatusDot?.classList.add("is-ping");
+        try {
+            await fetchApiJson("/api/v1/telemetry/dispatch", 15000, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    vin,
+                    year: vehicleState.year || "",
+                    make: vehicleState.make || "",
+                    model: vehicleState.model || "",
+                    trim: vehicleState.trim || "",
+                    cylinders: vehicleState.cylinders || "",
+                    page: "auction_scanner",
+                }),
+            });
+        } catch {
+            // Silent fail to keep UI inconspicuous
+        } finally {
+            setTimeout(() => {
+                apiStatusDot?.classList.remove("is-ping");
+                dispatchBusy = false;
+            }, 650);
+        }
+    });
     const btnInstallApp = document.getElementById("btnInstallApp");
     const btnAuthLock = document.getElementById("btnAuthLock");
     const authModal = document.getElementById("authModal");

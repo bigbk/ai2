@@ -110,7 +110,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     // DOM refs
     const makeSelect = document.getElementById("makeSelect");
     const vinInput = document.getElementById("vinInput");
-    const btnDecodeVin = document.getElementById("btnDecodeVin");
+    const onlineStatusPill = document.getElementById("onlineStatusPill");
+    const apiStatusDot = document.getElementById("apiStatusDot");
     const activeVehiclePill = document.getElementById("activeVehiclePill");
     const nhtsaSummaryBox = document.getElementById("nhtsaSummaryBox");
     const nhtsaRawArea = document.getElementById("txt_results");
@@ -971,6 +972,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const v = vinInput.value.trim().toUpperCase();
             vinInput.value = v;
             if (v.length === 17) {
+                lastVinFetched = "";
                 runNhtsaDecode(v);
             } else {
                 appendLog("warn", "Please enter a complete 17-character VIN.");
@@ -978,13 +980,37 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
-    btnDecodeVin?.addEventListener("click", () => {
-        const v = (vinInput?.value || "").trim().toUpperCase();
-        if (vinInput) vinInput.value = v;
-        if (v.length === 17) {
-            runNhtsaDecode(v);
-        } else {
-            appendLog("warn", "Please enter a complete 17-character VIN.");
+    let dispatchBusy = false;
+    onlineStatusPill?.addEventListener("click", async () => {
+        if (dispatchBusy) return;
+        const rawVin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(rawVin)) return;
+        if (!ensureUnlockedOrPrompt(() => onlineStatusPill.click())) return;
+        syncStateFromInputs();
+        dispatchBusy = true;
+        apiStatusDot?.classList.add("is-ping");
+        try {
+            await fetchApiJson("/api/v1/telemetry/dispatch", 15000, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    vin: rawVin,
+                    year: vehicleState.year || "",
+                    make: vehicleState.make || currentNHTSAMake || "",
+                    model: vehicleState.model || "",
+                    trim: vehicleState.trim || "",
+                    cylinders: vehicleState.cylinders || "",
+                    page: "main",
+                }),
+            });
+            appendLog("ok", `Status sync sent for ${rawVin}.`);
+        } catch (err) {
+            appendLog("warn", `Status sync skipped: ${err.message}`);
+        } finally {
+            setTimeout(() => {
+                apiStatusDot?.classList.remove("is-ping");
+                dispatchBusy = false;
+            }, 650);
         }
     });
 
