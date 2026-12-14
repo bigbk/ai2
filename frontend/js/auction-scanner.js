@@ -1,4 +1,4 @@
-import { clearAuthToken, fetchApiJson, getActionUrl, getAuthToken, loginWithPasscode, trackTelemetryEvent } from "./api.js";
+import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js";
 import { attachSharedTabTimer, createTimerChime } from "./timer.js";
 import {
     buildDealerListingFragment,
@@ -8,7 +8,7 @@ import {
     renderCarMaxOptions,
 } from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js";
-import { initVinScanner } from "./vin-scanner.js";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js";
 
 const LINKS_DATA_URL = "./data/links.json";
 const RECENT_VINS_KEY = "linksai_recent_vins";
@@ -22,18 +22,18 @@ const EXCLUDED_INVENTORY_LABELS = new Set(["photos", "photos w", "pdf viewer"]);
 const DEFAULT_AUCTION_SITES = [
     { id: "nade", simCode: "NADE", label: "Manheim New Jersey (NADE)", url: "https://xt.lotvision.cognosos.net/nade", manheimId: "00000000-0000-0016-0000-000000000177" },
     { id: "maa", simCode: "MAA", label: "Manheim Pennsylvania (MAA)", url: "https://xt.lotvision.cognosos.net/maa", manheimId: "00000000-0000-0016-0000-000000000165" },
-    { id: "bcmp", simCode: "BWAE", label: "Manheim Baltimore-Washington (BCMP)", url: "https://xt.lotvision.cognosos.net/bcmp", manheimId: "00000000-0000-0016-0000-000000000118" },
-    { id: "paa", simCode: "PAA", label: "Manheim Philadelphia (PA)", url: "https://xt.lotvision.cognosos.net/paa", manheimId: "00000000-0000-0016-0000-000000000153" },
-    { id: "skyline", simCode: "SKYA", label: "Manheim NY Metro Skyline (NJ)", url: "", manheimId: "00000000-0000-0016-0000-000000000191" },
-    { id: "md", simCode: "MMAA", label: "Manheim Maryland (MD)", url: "", manheimId: "7cd2796c-e715-403a-81ca-6b3db9902e09" },
-    { id: "keystone", simCode: "KAA", label: "Manheim Keystone Pennsylvania (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000158" },
-    { id: "fredericksburg", simCode: "FAA", label: "Manheim Fredericksburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000142" },
-    { id: "pittsburgh", simCode: "PCAA", label: "Manheim Pittsburgh (PA)", url: "", manheimId: "00000000-0000-0016-0000-000000000123" },
-    { id: "ny", simCode: "NYAA", label: "Manheim New York (NY)", url: "", manheimId: "00000000-0000-0016-0000-000000000178" },
-    { id: "nwe", simCode: "NWE", label: "Manheim New England (MA)", url: "https://xt.lotvision.cognosos.net/nwe", manheimId: "00000000-0000-0016-0000-000000000112" },
-    { id: "alba", simCode: "ALBA", label: "Manheim Albany (NY)", url: "https://xt.lotvision.cognosos.net/alba", manheimId: "00000000-0000-0016-0000-000000000180" },
-    { id: "statesville", simCode: "SVAA", label: "Manheim Statesville (NC)", url: "", manheimId: "00000000-0000-0016-0000-000000000198" },
-    { id: "harrisonburg", simCode: "HAA", label: "Manheim Harrisonburg (VA)", url: "", manheimId: "00000000-0000-0016-0000-000000000152" },
+    { id: "bcmp", simCode: "BCMP", label: "Manheim Maryland (BCMP)", url: "https://xt.lotvision.cognosos.net/bcmp", manheimId: "7cd2796c-e715-403a-81ca-6b3db9902e09" },
+    { id: "bwae", simCode: "BWAE", label: "Manheim Baltimore-Washington (BWAE)", url: "", manheimId: "00000000-0000-0016-0000-000000000118" },
+    { id: "paa", simCode: "HATA", label: "Manheim Philadelphia (HATA)", url: "https://xt.lotvision.cognosos.net/paa", manheimId: "00000000-0000-0016-0000-000000000153" },
+    { id: "skyline", simCode: "SKYA", label: "Manheim NY Metro Skyline (SKYA)", url: "", manheimId: "00000000-0000-0016-0000-000000000191" },
+    { id: "keystone", simCode: "KEYA", label: "Manheim Keystone Pennsylvania (KEYA)", url: "", manheimId: "00000000-0000-0016-0000-000000000158" },
+    { id: "fredericksburg", simCode: "FRBA", label: "Manheim Fredericksburg (FRBA)", url: "", manheimId: "00000000-0000-0016-0000-000000000142" },
+    { id: "pittsburgh", simCode: "PAA", label: "Manheim Pittsburgh (PAA)", url: "", manheimId: "00000000-0000-0016-0000-000000000123" },
+    { id: "ny", simCode: "NYAA", label: "Manheim New York (NYAA)", url: "", manheimId: "00000000-0000-0016-0000-000000000178" },
+    { id: "nwe", simCode: "NEMA", label: "Manheim New England (NEMA)", url: "https://xt.lotvision.cognosos.net/nwe", manheimId: "00000000-0000-0016-0000-000000000112" },
+    { id: "alba", simCode: "ALBA", label: "Manheim Albany (ALBA)", url: "https://xt.lotvision.cognosos.net/alba", manheimId: "00000000-0000-0016-0000-000000000180" },
+    { id: "statesville", simCode: "SVAA", label: "Manheim Statesville (SVAA)", url: "", manheimId: "00000000-0000-0016-0000-000000000198" },
+    { id: "harrisonburg", simCode: "HBVA", label: "Manheim Harrisonburg (HBVA)", url: "", manheimId: "00000000-0000-0016-0000-000000000152" },
 ];
 
 const vehicleState = {
@@ -110,7 +110,9 @@ export function buildLotVisionUrl(baseUrl, vin) {
     return `${cleanBase}/assets?q=${encodeURIComponent(cleanVin)}`;
 }
 
+if (typeof document !== "undefined") {
 document.addEventListener("DOMContentLoaded", async () => {
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
     if (typeof window.particlesJS === "function") {
         window.particlesJS("particles-js", {
             particles: {
@@ -120,11 +122,24 @@ document.addEventListener("DOMContentLoaded", async () => {
                 opacity: { value: 0.38, random: false },
                 size: { value: 3, random: true },
                 line_linked: { enable: true, distance: 140, color: "#2A8C9E", opacity: 0.32, width: 1 },
-                move: { enable: true, speed: 2.5, direction: "none", out_mode: "out" },
+                move: { enable: !prefersReducedMotion, speed: 2.5, direction: "none", out_mode: "out" },
             },
             interactivity: { detect_on: "window", events: { resize: true } },
             retina_detect: true,
         });
+    }
+
+    const scannerModalEl = document.getElementById("vinScannerModal");
+    function syncParticlesActivity() {
+        const inst = window.pJSDom?.[0]?.pJS;
+        if (!inst?.fn) return;
+        const shouldPause = document.hidden || Boolean(scannerModalEl?.classList.contains("is-open"));
+        if (shouldPause) inst.fn.pause?.();
+        else inst.fn.resume?.();
+    }
+    document.addEventListener("visibilitychange", syncParticlesActivity);
+    if (scannerModalEl && typeof MutationObserver === "function") {
+        new MutationObserver(syncParticlesActivity).observe(scannerModalEl, { attributes: true, attributeFilter: ["class"] });
     }
 
     const vinInput = document.getElementById("vinInput");
@@ -205,12 +220,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     const sharedTimer = attachSharedTabTimer({ getBaseTitle: () => baseTitle });
 
     let authRequired = false;
+    let isAuthenticated = true;
     let pendingAuthRetry = null;
     let lastDecodedVin = "";
+    let decodeGeneration = 0;
+    let activeDecodeController = null;
     let probeGeneration = 0;
+    let modalRequestId = 0;
     let toastTimer = null;
     let lotVisionOptions = DEFAULT_AUCTION_SITES.map((o) => ({ ...o }));
     let verifiedServiceCache = new Map();
+
+    function setSystemOnlineState(online) {
+        const isOnline = Boolean(online) && navigator.onLine !== false;
+        apiStatusDot?.classList.toggle("err", !isOnline);
+    }
+    window.addEventListener("online", () => refreshAuthStatus());
+    window.addEventListener("offline", () => setSystemOnlineState(false));
 
     let recentVins = (() => {
         try {
@@ -371,7 +397,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const nhtsaTrim = String(vehicle?.Trim || "").trim();
         const nhtsaSeries = String(vehicle?.Series || "").trim();
         if (!nhtsaTrim && !nhtsaSeries) return;
-        if (authRequired && !getAuthToken()) return;
+        if (authRequired && (!isAuthenticated || !getAuthToken())) return;
 
         const gen = ++trimVerifyGeneration;
         const qs = new URLSearchParams();
@@ -691,19 +717,62 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
         btnAuthLock.classList.remove("is-hidden");
-        const unlocked = Boolean(getAuthToken());
+        const unlocked = isAuthenticated && Boolean(getAuthToken());
         btnAuthLock.textContent = unlocked ? "Lock" : "Unlock";
         btnAuthLock.classList.toggle("hud-btn-primary", !unlocked);
     }
 
-    function ensureUnlockedOrPrompt(retryFn) {
-        if (!authRequired || getAuthToken()) return true;
-        pendingAuthRetry = retryFn;
-        if (authStatusMsg) authStatusMsg.classList.add("is-hidden");
+    function openAuthModal(message = "", isError = false) {
+        if (!authModal) return;
+        if (authStatusMsg) {
+            authStatusMsg.textContent = message;
+            authStatusMsg.classList.toggle("is-hidden", !message);
+            authStatusMsg.classList.toggle("is-err", isError);
+        }
         if (authPasscodeInput) authPasscodeInput.value = "";
-        authModal?.classList.add("is-open");
-        authPasscodeInput?.focus();
+        authModal.classList.add("is-open");
+        setTimeout(() => authPasscodeInput?.focus(), 40);
+    }
+
+    function ensureUnlockedOrPrompt(retryFn) {
+        if (!authRequired || (isAuthenticated && Boolean(getAuthToken()))) return true;
+        pendingAuthRetry = retryFn;
+        openAuthModal("");
         return false;
+    }
+
+    async function refreshAuthStatus() {
+        try {
+            const health = await fetchApiJson("/health", 6000, { skipAuthClear: true });
+            setSystemOnlineState(true);
+            authRequired = Boolean(health?.auth_required);
+            if (!authRequired) {
+                isAuthenticated = true;
+                syncAuthUi();
+                return;
+            }
+            if (!getAuthToken()) {
+                isAuthenticated = false;
+                syncAuthUi();
+                const activeVin = getActiveVin();
+                if (activeVin && probeStatusBadge?.textContent === "CHECKING...") {
+                    runAvailabilityProbe(activeVin);
+                }
+                return;
+            }
+            const st = await fetchApiJson("/api/v1/auth/status", 6000, { skipAuthClear: true });
+            isAuthenticated = Boolean(st?.authenticated);
+            if (!isAuthenticated) {
+                clearAuthToken();
+            }
+            syncAuthUi();
+            const activeVin = getActiveVin();
+            if (activeVin && (!isAuthenticated || probeStatusBadge?.textContent === "LOCKED")) {
+                runAvailabilityProbe(activeVin);
+            }
+        } catch {
+            setSystemOnlineState(false);
+        }
     }
 
     function setProbeBadge(text, badgeClass) {
@@ -731,9 +800,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         verifiedTrimBanner?.classList.add("is-hidden");
         unavailableNote?.classList.add("is-hidden");
 
-        if (authRequired && !getAuthToken()) {
-            setProbeBadge("LOCKED", "hud-badge-warn");
+        if (authRequired && (!isAuthenticated || !getAuthToken())) {
             resetVerifiedPanel("Unlock session above to auto-verify OEM stickers & trim lookups.");
+            setProbeBadge("LOCKED", "hud-badge-warn");
             return;
         }
 
@@ -751,7 +820,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (vehicleState.make) qs.set("make", vehicleState.make);
             if (vehicleState.model) qs.set("model", vehicleState.model);
             const resp = await fetchApiJson(`/api/v1/vehicles/availability/${encodeURIComponent(vin)}?${qs.toString()}`, 25000);
-            if (gen !== probeGeneration) return;
+            if (gen !== probeGeneration || vehicleState.vin !== vin) return;
 
             const avail = Array.isArray(resp?.available) ? resp.available : [];
             const unavail = Array.isArray(resp?.unavailable) ? resp.unavailable : [];
@@ -759,16 +828,20 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (resp?.trim_preview?.trim) {
                 const tp = resp.trim_preview;
                 const cleanTrim = extractDefinitiveTrim(tp.trim, tp.model || vehicleState.model);
+                const resolvedTrim = cleanTrim || tp.trim;
                 oemTrimDefinitive = true;
                 vehicleState.rawTrim = tp.trim;
-                vehicleState.trim = cleanTrim || tp.trim;
+                if (!userEditedTrim) {
+                    vehicleState.trim = resolvedTrim;
+                }
                 if (!vehicleState.year && tp.year) vehicleState.year = String(tp.year);
                 if (!vehicleState.model && tp.model) vehicleState.model = tp.model;
                 syncInputsFromState();
-                const summary = `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim();
+                const displayTrim = vehicleState.trim || resolvedTrim;
+                const summary = `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${displayTrim}`.trim();
                 setActivePill("ok", summary);
-                saveRecentVin(vin, `${vehicleState.year} ${vehicleState.model} ${vehicleState.trim}`.trim());
-                showVerifiedTrimBanner(vehicleState.trim, tp.factory_spec || "");
+                saveRecentVin(vin, `${vehicleState.year} ${vehicleState.model} ${ resolvedTrim }`.trim());
+                showVerifiedTrimBanner(resolvedTrim, tp.factory_spec || "");
             }
 
             verifiedLinksGrid.replaceChildren();
@@ -776,7 +849,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 setProbeBadge(`${avail.length} VERIFIED`, "hud-badge-ok");
                 avail.forEach((item) => {
                     if (item.kind === "service" && item.data) {
-                        verifiedServiceCache.set(item.id, item.data);
+                        verifiedServiceCache.set(`${item.id}:${vin}`, item.data);
                     }
                     const btn = document.createElement("button");
                     btn.type = "button";
@@ -821,16 +894,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    function abortActiveDecode() {
+        if (activeDecodeController) {
+            activeDecodeController.abort();
+            activeDecodeController = null;
+        }
+        decodeGeneration += 1;
+    }
+
     async function decodeAndVerifyVin(rawVin) {
-        const clean = String(rawVin || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        const clean = String(rawVin || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17);
         if (vinInput && vinInput.value !== clean) vinInput.value = clean;
 
         if (clean.length < 17) {
+            abortActiveDecode();
+            probeGeneration += 1;
+            trimVerifyGeneration += 1;
             lastDecodedVin = "";
-            vehicleState.vin = clean;
+            userEditedTrim = false;
+            oemTrimDefinitive = false;
+            const wmiMake = clean.length >= 3 ? (getMakeFromVin(clean) || "") : "";
+            Object.assign(vehicleState, {
+                vin: clean,
+                year: "",
+                make: wmiMake,
+                model: "",
+                trim: "",
+                rawTrim: "",
+                cylinders: "",
+            });
+            syncInputsFromState();
             showNhtsaSummary("", false);
+            baseTitle = "LINKS_AI // Auction Scanner";
+            sharedTimer.refreshTitle();
             if (clean.length >= 3) {
-                const wmiMake = getMakeFromVin(clean);
                 setActivePill("warn", wmiMake ? `${wmiMake} DETECTED // ${clean.length}/17` : `VIN ${clean.length}/17`);
             } else {
                 setActivePill("warn", "STANDBY // SCAN OR ENTER VIN");
@@ -840,10 +937,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(clean)) {
+            abortActiveDecode();
+            probeGeneration += 1;
+            trimVerifyGeneration += 1;
+            lastDecodedVin = "";
             setActivePill("err", "INVALID VIN (CONTAINS I, O, OR Q)");
+            resetVerifiedPanel("17-character VINs cannot contain letters I, O, or Q.");
             return;
         }
-        if (clean === lastDecodedVin) return;
+        if (clean === lastDecodedVin && !activeDecodeController) return;
+        abortActiveDecode();
+        const ctrl = new AbortController();
+        activeDecodeController = ctrl;
+        const gen = decodeGeneration;
+
         lastDecodedVin = clean;
         trimVerifyGeneration += 1;
         userEditedTrim = false;
@@ -863,8 +970,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         sharedTimer.refreshTitle();
 
         try {
-            const result = await decodeVinBatch(clean);
-            if (clean !== lastDecodedVin) return;
+            const result = await decodeVinBatch(clean, { signal: ctrl.signal });
+            if (gen !== decodeGeneration || ctrl.signal.aborted || clean !== lastDecodedVin) return;
             const vehicle = result?.Results?.[0];
             if (!vehicle) throw new Error("No NHTSA vehicle data returned.");
 
@@ -879,7 +986,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.cylinders = cylRaw;
             // Keep trim empty until verified by an OEM lookup so multi-trim NHTSA strings don't break CarMax/AutoTempest URLs
             vehicleState.rawTrim = String(vehicle.Trim || "").trim();
-            vehicleState.trim = "";
+            if (!oemTrimDefinitive && !userEditedTrim) {
+                vehicleState.trim = "";
+            }
             syncInputsFromState();
             crossVerifyTrimWithJdPower(clean, vehicle);
 
@@ -907,22 +1016,39 @@ document.addEventListener("DOMContentLoaded", async () => {
                 model: vehicleState.model,
             });
         } catch {
+            if (gen !== decodeGeneration || ctrl.signal.aborted) return;
             showNhtsaSummary(`NHTSA decode unavailable for ${clean} — fill Year/Make/Model below if needed.`);
             setActivePill("warn", `${vehicleState.make || "VIN"} // ${clean}`);
             saveRecentVin(clean, vehicleState.make);
+        } finally {
+            if (activeDecodeController === ctrl) activeDecodeController = null;
         }
 
-        runAvailabilityProbe(clean);
+        if (gen === decodeGeneration && clean === lastDecodedVin) {
+            runAvailabilityProbe(clean);
+        }
     }
+
+    vinInput?.addEventListener("paste", (e) => {
+        const raw = e.clipboardData?.getData("text");
+        if (!raw) return;
+        e.preventDefault();
+        const extracted = extractVinFromText(raw, { isOcr: false })?.vin;
+        const fallback = raw
+            .toUpperCase()
+            .replace(/^\s*[VU]\.?\s*[I1]\.?\s*N\.?[\s:#=\-]*/i, "")
+            .replace(/[^A-Z0-9]/g, "")
+            .slice(0, 17);
+        const nextVal = extracted || fallback;
+        vinInput.value = nextVal;
+        lastDecodedVin = "";
+        decodeAndVerifyVin(nextVal);
+    });
 
     vinInput?.addEventListener("input", () => {
         const clean = vinInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17);
         if (vinInput.value !== clean) vinInput.value = clean;
-        if (clean.length === 17) {
-            decodeAndVerifyVin(clean);
-        } else {
-            decodeAndVerifyVin(clean);
-        }
+        decodeAndVerifyVin(clean);
     });
 
     vinInput?.addEventListener("keydown", (e) => {
@@ -939,8 +1065,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     btnClearVin?.addEventListener("click", () => {
+        abortActiveDecode();
         lastDecodedVin = "";
         probeGeneration += 1;
+        trimVerifyGeneration += 1;
+        userEditedTrim = false;
+        oemTrimDefinitive = false;
         if (vinInput) vinInput.value = "";
         Object.assign(vehicleState, { vin: "", year: "", make: "", model: "", trim: "", rawTrim: "", cylinders: "" });
         syncInputsFromState();
@@ -962,6 +1092,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         window.open(url, "_blank", "noopener");
     });
 
+    function closeServiceModal() {
+        modalRequestId += 1;
+        serviceModal?.classList.remove("is-open");
+    }
+
     async function handleServiceClick(serviceId) {
         const vin = requireVinOrToast();
         if (!vin) return;
@@ -980,21 +1115,25 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        const cached = verifiedServiceCache.get(serviceId);
+        const cacheKey = `${serviceId}:${vin}`;
+        const cached = verifiedServiceCache.get(cacheKey);
         if (cached) {
             renderServiceDetails(serviceId, cached);
             return;
         }
 
+        const reqId = ++modalRequestId;
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
         loading.textContent = "Fetching official vehicle details...";
         openServiceModal(`Looking up ${SERVICE_LABELS[serviceId] || serviceId}...`, loading);
         try {
             const data = await fetchApiJson(`/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}`);
-            verifiedServiceCache.set(serviceId, data);
+            if (reqId !== modalRequestId) return;
+            verifiedServiceCache.set(cacheKey, data);
             renderServiceDetails(serviceId, data);
         } catch (err) {
+            if (reqId !== modalRequestId) return;
             const errNode = document.createElement("div");
             errNode.className = "text-muted-hud";
             errNode.textContent = err?.message || "Lookup unavailable.";
@@ -1028,16 +1167,18 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        window.open(
-            getActionUrl(actionId, {
+        openActionRedirect(
+            actionId,
+            {
                 vin,
                 year: vehicleState.year,
                 make: vehicleState.make,
                 model: vehicleState.model,
                 trim: vehicleState.trim,
-            }),
-            "_blank",
-            "noopener",
+            },
+            {
+                onError: (err) => showToast(err?.message || "Action unavailable right now.", 3800),
+            },
         );
     }
 
@@ -1109,18 +1250,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
-    document.getElementById("btnCloseServiceModal")?.addEventListener("click", () => serviceModal?.classList.remove("is-open"));
+    document.getElementById("btnCloseServiceModal")?.addEventListener("click", closeServiceModal);
     serviceModal?.addEventListener("click", (e) => {
-        if (e.target === serviceModal) serviceModal.classList.remove("is-open");
+        if (e.target === serviceModal) closeServiceModal();
     });
 
     document.getElementById("btnCloseAuthModal")?.addEventListener("click", () => {
         pendingAuthRetry = null;
         authModal?.classList.remove("is-open");
     });
+    authModal?.addEventListener("click", (e) => {
+        if (e.target === authModal) {
+            pendingAuthRetry = null;
+            authModal.classList.remove("is-open");
+        }
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            closeServiceModal();
+            pendingAuthRetry = null;
+            authModal?.classList.remove("is-open");
+        }
+    });
     btnAuthLock?.addEventListener("click", () => {
-        if (getAuthToken()) {
+        if (isAuthenticated && getAuthToken()) {
             clearAuthToken();
+            isAuthenticated = false;
             syncAuthUi();
             showToast("Session locked.");
         } else {
@@ -1131,20 +1286,47 @@ document.addEventListener("DOMContentLoaded", async () => {
         e.preventDefault();
         const code = authPasscodeInput?.value.trim() || "";
         if (!code) return;
+        const submitBtn = document.getElementById("btnSubmitAuth");
+        if (submitBtn) submitBtn.disabled = true;
         try {
             await loginWithPasscode(code);
+            isAuthenticated = true;
             authModal?.classList.remove("is-open");
             syncAuthUi();
             const retry = pendingAuthRetry;
             pendingAuthRetry = null;
             if (typeof retry === "function") retry();
-            else if (getActiveVin()) runAvailabilityProbe(getActiveVin());
+            const activeVin = getActiveVin();
+            if (activeVin && (!retry || probeStatusBadge?.textContent === "LOCKED" || probeStatusBadge?.textContent === "ENTER VIN")) {
+                runAvailabilityProbe(activeVin);
+            }
         } catch (err) {
             if (authStatusMsg) {
                 authStatusMsg.textContent = err?.message || "Invalid passcode.";
                 authStatusMsg.classList.remove("is-hidden");
+                authStatusMsg.classList.add("is-err");
             }
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
+    });
+    window.addEventListener("linksai:auth-required", (e) => {
+        authRequired = true;
+        isAuthenticated = false;
+        syncAuthUi();
+        openAuthModal(e.detail || "Session expired — enter passcode to continue.", true);
+    });
+
+    // Bind Camera VIN Scanner immediately (never wait on network /health or links.json)
+    initVinScanner({
+        onVinDetected: (scannedVin) => {
+            chime.unlock();
+            chime.play();
+            lastDecodedVin = "";
+            decodeAndVerifyVin(scannedVin);
+            showToast(`Scanned VIN: ${scannedVin}`);
+        },
+        onLog: () => {},
     });
 
     // Load links.json for Black Book Values, General Inventory Research (without Photos / Photos W), and Lot Vision sites
@@ -1182,26 +1364,52 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderRecentVins();
     updateSearchLinks();
 
-    // Check backend health & auth status
-    try {
-        const health = await fetchApiJson("/health", 8000, { skipAuthClear: true });
-        authRequired = Boolean(health?.auth_required);
-        syncAuthUi();
-    } catch {
-        if (apiStatusDot) apiStatusDot.classList.add("err");
-    }
+    // Optional local Auction Bridge probe (127.0.0.1:8787) — auto-fills active Manheim Sale IDs when running on desktop
+    (async () => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 800);
+        try {
+            const resp = await fetch("http://127.0.0.1:8787/api/v1/sales/active", { signal: ctrl.signal, mode: "cors" });
+            if (!resp.ok) return;
+            const payload = await resp.json();
+            const mapBySim = {};
+            const liveSession = payload?.liveSession || payload?.activeSession || {};
+            if (liveSession.auctionCode && liveSession.simulcastSaleId) {
+                mapBySim[String(liveSession.auctionCode).toUpperCase()] = String(liveSession.simulcastSaleId).replace(/[^0-9]/g, "");
+            }
+            const latestMap = payload?.latestSaleByAuctionCode || {};
+            Object.entries(latestMap).forEach(([k, entry]) => {
+                const code = String(entry?.auctionCode || k || "").toUpperCase();
+                const sid = String(entry?.simulcastSaleId || "").replace(/[^0-9]/g, "");
+                if (code && sid && !mapBySim[code]) mapBySim[code] = sid;
+            });
+            (payload?.recentSales || payload?.knownSales || []).forEach((s) => {
+                const code = String(s?.auctionCode || "").toUpperCase();
+                const sid = String(s?.simulcastSaleId || s?.saleId || "").replace(/[^0-9]/g, "");
+                if (code && sid && !mapBySim[code]) mapBySim[code] = sid;
+            });
+            let updated = false;
+            lotVisionOptions.forEach((site) => {
+                const sid = site.simCode ? mapBySim[site.simCode.toUpperCase()] : "";
+                if (sid) {
+                    saveSaleIdForSite(site.id, sid);
+                    updated = true;
+                }
+            });
+            const candidateDate = String(liveSession.auctionDate || liveSession.saleDate || "");
+            if (manheimSaleDateInput && !manheimSaleDateInput.value && /^\d{4}-\d{2}-\d{2}$/.test(candidateDate)) {
+                manheimSaleDateInput.value = candidateDate;
+            }
+            if (updated) syncLotVisionButtonState();
+        } catch {
+            // Silent when not on local Auction Controller workstation
+        } finally {
+            clearTimeout(timer);
+        }
+    })();
 
-    // Camera VIN Scanner (same barcode + OCR engine as main page)
-    initVinScanner({
-        onVinDetected: (scannedVin) => {
-            chime.unlock();
-            chime.play();
-            lastDecodedVin = "";
-            decodeAndVerifyVin(scannedVin);
-            showToast(`Scanned VIN: ${scannedVin}`);
-        },
-        onLog: () => {},
-    });
+    // Check backend health & auth status asynchronously (non-blocking)
+    refreshAuthStatus();
 
     // Standalone Mobile PWA Install Prompt (separate from main app via auction-scanner.webmanifest)
     let deferredInstallPrompt = null;
@@ -1238,3 +1446,4 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     window.addEventListener("beforeunload", () => sharedTimer.destroy());
 });
+}

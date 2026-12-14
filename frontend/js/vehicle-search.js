@@ -97,31 +97,51 @@ export function slugifyCarMax(val) {
     return String(val || "")
         .trim()
         .replace(/ & /g, "-and-")
-        .replace(/ /g, "-");
+        .replace(/[\/\s]+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-+|-+$/g, "");
 }
 
 export function slugifyAutoTempest(val) {
     return String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+const CAR_COMPLAINTS_UPPER_TOKENS = new Set([
+    "BMW", "GMC", "VW",
+    "CR", "HR", "BR", "FR", "WR", "CX", "MX",
+    "RX", "IS", "ES", "GS", "LS", "NX", "GX", "LX", "UX", "RZ", "TX", "RC", "LC", "SC", "HS",
+    "CT", "XT", "ATS", "CTS", "XTS", "CT4", "CT5", "CT6", "XT4", "XT5", "XT6",
+    "MDX", "RDX", "TLX", "ILX", "NSX", "RLX", "TSX", "RSX", "ZDX",
+    "GLC", "GLE", "GLS", "GLA", "GLB", "CLA", "CLS", "SLK", "SLC", "AMG", "EQB", "EQE", "EQS",
+    "GT", "SE", "LE", "CE", "XL", "XLT", "SL", "SV", "SR", "EX", "DX", "LT", "WT", "SS", "RS",
+    "EV", "ID", "IQ", "TC", "XB", "XA", "XD", "FJ", "GR",
+]);
+
 export function slugifyCarComplaints(val) {
-    const keepUpper = new Set(["BMW", "GMC", "VW"]);
     return String(val || "")
         .trim()
+        .replace(/\/+/g, "-")
         .split(/\s+/)
         .filter(Boolean)
-        .map((w) =>
-            w
+        .map((w) => {
+            const hasHyphen = w.includes("-");
+            return w
                 .split("-")
+                .filter(Boolean)
                 .map((part) => {
                     const upper = part.toUpperCase();
-                    if (keepUpper.has(upper) || /^[A-Z]?\d+[A-Z]*$/i.test(part) || part.length <= 2) {
+                    if (
+                        CAR_COMPLAINTS_UPPER_TOKENS.has(upper) ||
+                        /^[A-Z]*\d+[A-Z]*$/i.test(part) ||
+                        (hasHyphen && part.length <= 2)
+                    ) {
                         return upper;
                     }
                     return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
                 })
-                .join("-"),
-        )
+                .join("-");
+        })
+        .filter(Boolean)
         .join("_");
 }
 
@@ -130,7 +150,8 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     const cleanVin = String(activeVin || vehicleState?.vin || "").trim().toUpperCase();
 
     if (site === "carmax") {
-        const cyl = cylinders ? `cylinders-${cylinders}` : "";
+        const cleanCyl = String(cylinders || "").replace(/[^0-9]/g, "");
+        const cyl = cleanCyl ? `cylinders-${cleanCyl}` : "";
         const segments = [
             slugifyCarMax(year),
             slugifyCarMax(make),
@@ -187,9 +208,9 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
             : "https://www.ebay.com/b/Cars-Trucks/6001/bn_1865117";
     }
     if (site === "etrailer") {
-        if (year && make && model) {
-            const ms = make.trim().toLowerCase().replace(/\s+/g, "-");
-            const mds = model.trim().toLowerCase().replace(/\s+/g, "-");
+        const ms = slugifyHyphen(make);
+        const mds = slugifyHyphen(model);
+        if (year && ms && mds) {
             return `https://www.etrailer.com/hitch-${encodeURIComponent(year)}_${ms}_${mds}.htm`;
         }
         return "https://www.etrailer.com/fitguide.htm";
@@ -242,6 +263,29 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     return "#";
 }
 
+function safeExternalHttpUrl(raw) {
+    const candidate = typeof raw === "string" ? raw.trim() : "";
+    if (!candidate) return "";
+    try {
+        const parsed = new URL(candidate);
+        return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+    } catch {
+        return "";
+    }
+}
+
+function sanitizeDealerStatusMessage(msg) {
+    const raw = typeof msg === "string" ? msg.trim() : "";
+    if (!raw) return "";
+    if (/private\/|\.txt\b/i.test(raw)) {
+        if (/rejected|auth/i.test(raw)) {
+            return "Auto.dev API authentication is unavailable on the server.";
+        }
+        return "Auto.dev dealer lookup is not configured on the server.";
+    }
+    return raw;
+}
+
 /**
  * Render the backend dealer-listing lookup response (Auto.dev + Visor.VIN + CarMax)
  * into a DocumentFragment shared by both index.html and auction-scanner.html modals.
@@ -253,6 +297,7 @@ export function buildDealerListingFragment(data, createSpecList) {
     const sources = data?.sources || {};
     const autodevSrc = sources.autodev || {};
     const visorSrc = sources.visor || {};
+    const autodevMessage = sanitizeDealerStatusMessage(autodevSrc.message);
 
     const badge = document.createElement("span");
     if (primary) {
@@ -268,9 +313,10 @@ export function buildDealerListingFragment(data, createSpecList) {
     }
     frag.appendChild(badge);
 
-    if (primary?.image_url) {
+    const primaryImgUrl = safeExternalHttpUrl(primary?.image_url);
+    if (primaryImgUrl) {
         const img = document.createElement("img");
-        img.src = primary.image_url;
+        img.src = primaryImgUrl;
         img.alt = `${primary.vehicle_label || data?.vin || "Vehicle"} Listing Photo`;
         img.className = "hud-modal-img";
         frag.appendChild(img);
@@ -305,27 +351,30 @@ export function buildDealerListingFragment(data, createSpecList) {
             actionRow.style.gap = "8px";
             actionRow.style.marginTop = "4px";
 
-            if (item.vdp_url) {
+            const vdpUrl = safeExternalHttpUrl(item.vdp_url);
+            if (vdpUrl) {
                 const aVdp = document.createElement("a");
-                aVdp.href = item.vdp_url;
+                aVdp.href = vdpUrl;
                 aVdp.target = "_blank";
                 aVdp.rel = "noopener";
                 aVdp.className = "hud-btn hud-btn-primary hud-btn-xs";
                 aVdp.textContent = `Open ${item.source === "CarMax" ? "CarMax" : "Dealer"} Listing ↗`;
                 actionRow.appendChild(aVdp);
             }
-            if (item.carfax_url) {
+            const cfxUrl = safeExternalHttpUrl(item.carfax_url);
+            if (cfxUrl) {
                 const aCf = document.createElement("a");
-                aCf.href = item.carfax_url;
+                aCf.href = cfxUrl;
                 aCf.target = "_blank";
                 aCf.rel = "noopener";
                 aCf.className = "hud-btn hud-btn-secondary hud-btn-xs";
                 aCf.textContent = "Dealer CFX ↗";
                 actionRow.appendChild(aCf);
             }
-            if (item.history_url) {
+            const historyUrl = safeExternalHttpUrl(item.history_url);
+            if (historyUrl) {
                 const aAc = document.createElement("a");
-                aAc.href = item.history_url;
+                aAc.href = historyUrl;
                 aAc.target = "_blank";
                 aAc.rel = "noopener";
                 aAc.className = "hud-btn hud-btn-secondary hud-btn-xs";
@@ -340,7 +389,7 @@ export function buildDealerListingFragment(data, createSpecList) {
         const empty = document.createElement("div");
         empty.className = "text-muted-hud";
         empty.textContent =
-            autodevSrc.message ||
+            autodevMessage ||
             "No active retail dealership listing was returned for this VIN.";
         frag.appendChild(empty);
     }
@@ -354,14 +403,15 @@ export function buildDealerListingFragment(data, createSpecList) {
     foot.style.paddingTop = "8px";
     foot.style.borderTop = "1px solid var(--border-subtle)";
 
-    if (autodevSrc.message && listings.length > 0 && autodevSrc.status !== "listed") {
+    if (autodevMessage && listings.length > 0 && autodevSrc.status !== "listed") {
         const note = document.createElement("div");
         note.className = "hud-cell-sub";
-        note.textContent = `Auto.dev: ${autodevSrc.message}`;
+        note.textContent = `Auto.dev: ${autodevMessage}`;
         foot.appendChild(note);
     }
 
-    if (visorSrc.url) {
+    const visorUrl = safeExternalHttpUrl(visorSrc.url);
+    if (visorUrl) {
         const visorRow = document.createElement("div");
         visorRow.style.display = "flex";
         visorRow.style.flexWrap = "wrap";
@@ -377,7 +427,7 @@ export function buildDealerListingFragment(data, createSpecList) {
                 : "Visor.VIN requires browser session — cross-check directly:";
 
         const aVisor = document.createElement("a");
-        aVisor.href = visorSrc.url;
+        aVisor.href = visorUrl;
         aVisor.target = "_blank";
         aVisor.rel = "noopener";
         aVisor.className = "hud-btn hud-btn-xs";

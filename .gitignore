@@ -5,18 +5,31 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Environment & secrets
+# Environment, secrets, databases, keys & logs
 .env
 .env.*
 !.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite*
+*.pem
+*.key
+*.log
+providers.json
+telegram_config.json
+agent_config.json
+auto_dev_api_key.txt
 
 # Private server codebase, infra configs, provider registry & runtime data (never push to GitHub)
-backend/
-deploy/
-local_tools/
-PROJECT_BRIEF.md
+/backend/
+/deploy/
+/local_tools/
+/PROJECT_BRIEF.md
+/assets/
 
-# OS / Editor
+# OS / Editor / NTFS Alternate Data Streams
 .DS_Store
 Thumbs.db
 *.swp
+*:Zone.Identifier

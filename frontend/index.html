@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#090E17">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#070E18">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -29,7 +30,7 @@
       <div class="hud-banner-overlay" aria-label="Live Telemetry & Timer">
         <span class="hud-system-pill" id="onlineStatusPill">
           <span class="hud-pulse-dot" id="apiStatusDot"></span>
-          ONLINE
+          <span id="onlineStatusLabel">ONLINE</span>
         </span>
 
         <!-- HUD Timer synced to Tab Title + Click-Anywhere Background Start -->
@@ -184,7 +185,7 @@
           <span class="hud-panel-title">MINI Order &amp; Pricing Guides:</span>
           <input type="text" class="hud-input" id="myear" placeholder="Year" size="6">
           <input type="text" class="hud-input" id="mmodel" placeholder="Model (e.g., Cooper S)" size="16">
-          <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide">Search MINI Guides</button>
+          <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide" data-no-vin="true">Search MINI Guides</button>
         </div>
         <!-- Inline Stellantis Server Selector (shown when CHRYSLER/JEEP/DODGE/RAM active) -->
         <div class="hud-inline-inputs" id="fcaServerBar" style="display: none;">
@@ -204,7 +205,7 @@
       <!-- Vehicle Owner's Manuals (Collapsible Quick Grid) -->
       <div class="hud-panel">
         <div class="hud-panel-header">
-          <h2 class="hud-panel-title">Vehicle Owner's Manuals (31 Brands)</h2>
+          <h2 class="hud-panel-title" id="manualsHeading">Vehicle Owner's Manuals (32 Brands)</h2>
           <button type="button" class="hud-btn hud-btn-xs" id="btnToggleManuals">Hide Manuals</button>
         </div>
         <div class="hud-manuals-grid" id="manualsGrid"></div>

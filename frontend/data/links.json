@@ -106,8 +106,9 @@
   ],
   "makeModules": {
     "AUDI": [
-      { "title": "Window Sticker", "desc": "Factory window sticker for most VW & Audi models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "vw_audi_lane" },
+      { "title": "Window Sticker", "desc": "Factory window sticker for most VW, Audi & select Bentley models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "vw_audi_lane" },
       { "title": "VW Trim Level", "desc": "Instant official Volkswagen trim, drivetrain & recall count (VW VINs).", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "vw" },
+      { "title": "Bentley Recall & VIN Spec", "desc": "Official Bentley USA VIN recall & specification portal.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.bentleymotors.com/en/world-of-bentley/ownership/services/recall-information.html", "copyVin": true },
       { "title": "VW Recall Portal", "desc": "Manual VW recall portal fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.vw.com/en/owners-and-services/about-my-vehicle/recalls.html", "copyVin": true }
     ],
     "BMW": [
@@ -183,8 +184,8 @@
       { "title": "Window Sticker", "desc": "Monroney PDF (mainly recent ~2–3 year old models).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "subaru_sticker" }
     ],
     "TESLA": [
-      { "title": "Packages", "desc": "Browse trim & option packages by year and model.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "action": "tesla_packages" },
-      { "title": "Owner's Manual", "desc": "Open latest Tesla Owner's Manual by model.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "tesla_manual" },
+      { "title": "Packages", "desc": "Browse trim & option packages by year and model.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "action": "tesla_packages", "noVin": true },
+      { "title": "Owner's Manual", "desc": "Open latest Tesla Owner's Manual by model.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "tesla_manual", "noVin": true },
       { "title": "Listing Info", "desc": "Archived auction/listing details for select recent sales.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "action": "tesla_listing" }
     ],
     "TOYOTA": [
@@ -202,22 +203,23 @@
     { "title": "MMR Data (Manheim)", "desc": "Manheim Market Report lookup by VIN.", "type": "PORTAL", "status": "LOGIN REQUIRED", "badge": "warn", "action": "manheim_mmr" },
     { "title": "Window Sticker (Velocity)", "desc": "Monroney PDF (active dealer inventory only).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "velocity_sticker" },
     { "title": "Velocity Dealer Search", "desc": "Search Velocity dealer listings for this VIN.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "velocity_google" },
-    { "title": "Sales Brochures", "desc": "Model-year PDF brochures on AutoBrochures.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "autobrochures" },
+    { "title": "Sales Brochures", "desc": "Model-year brochures on AutoBrochures.", "type": "PORTAL", "status": "1-CLICK", "badge": "ok", "site": "autobrochures", "href": "https://www.auto-brochures.com/" },
     { "title": "VIN Decoderz", "desc": "Verify output independently.", "type": "LIST", "status": "BOT CHECK", "badge": "warn", "action": "decoderz" },
-    { "title": "eTrailer Hitch & Towing Fit", "desc": "Direct Year / Make / Model towing hitch fit guide.", "type": "DIRECT URL", "status": "1-CLICK", "badge": "ok", "action": "hitcher" }
+    { "title": "eTrailer Hitch & Towing Fit", "desc": "Direct Year / Make / Model towing hitch fit guide.", "type": "DIRECT URL", "status": "1-CLICK", "badge": "ok", "action": "hitcher", "noVin": true }
   ],
   "ownersManuals": [
     { "brand": "Acura", "url": "https://mygarage.honda.com/s/find-acura" },
     { "brand": "Audi", "url": "https://ownersmanual.audi.com/home/" },
+    { "brand": "Bentley", "url": "https://www.bentleymotors.com/en/world-of-bentley/ownership/guides-and-manuals.html" },
     { "brand": "BMW", "url": "https://www.bmwusa.com/owners-manuals.html" },
     { "brand": "Buick", "url": "https://www.buick.com/myaccount/dashboard" },
     { "brand": "Cadillac", "url": "https://www.cadillac.com/support" },
     { "brand": "Chevrolet", "url": "https://www.chevrolet.com/support" },
     { "brand": "Chrysler", "url": "https://www.mopar.com/chrysler/en-us/care/owners-manual.html" },
-    { "brand": "Dodge", "url": "https://www.mopar.com/chrysler/en-us/care/owners-manual.html" },
+    { "brand": "Dodge", "url": "https://www.mopar.com/dodge/en-us/care/owners-manual.html" },
     { "brand": "Fiat", "url": "https://www.mopar.com/fiat/en-us/care/owners-manual" },
     { "brand": "Ford", "url": "https://owner.ford.com/servlet/ContentServer?pagename=Owner/Page/OwnerGuidePageVehicleLookup" },
-    { "brand": "GMC", "url": "https://www.chevrolet.com/support" },
+    { "brand": "GMC", "url": "https://www.gmc.com/support" },
     { "brand": "Honda", "url": "https://mygarage.honda.com/s/manuals-search?brand=honda" },
     { "brand": "Hyundai", "url": "https://owners.hyundaiusa.com/us/en/resources/manuals-warranties.html" },
     { "brand": "Infiniti", "url": "https://www.infinitiusa.com/owners/manuals-warranties.html" },

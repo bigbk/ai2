@@ -1,9 +1,11 @@
-import { clearAuthToken, fetchApiJson, getActionUrl, getAuthToken, getServiceUrl, loginWithPasscode, trackTelemetryEvent } from "./api.js";
+import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js";
 import {
     claimTimerChime,
     createBackgroundTicker,
     createTimerChime,
     createTimerTabId,
+    DURATION_MS,
+    formatTimerValues,
     publishSharedTimerState,
     readSharedTimerState,
     subscribeSharedTimerState,
@@ -16,10 +18,10 @@ import {
     renderCarMaxOptions,
 } from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
-import { initVinScanner } from "./vin-scanner.js";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js";
 
 const LINKS_DATA_URL = "./data/links.json";
-const DURATION_MS = 390 * 1000; // 6 minutes 30 seconds
+const STRICT_VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
 const DIV_ID_TO_MAKE_KEY = {
     audi_div: "AUDI",
@@ -79,6 +81,7 @@ function resolveMakeKey(makeName) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
     // Initialize Midnight Telemetry Dynamic Cyan Particle Background
     if (typeof window.particlesJS === "function") {
         window.particlesJS("particles-js", {
@@ -89,13 +92,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                 opacity: { value: 0.45, random: false },
                 size: { value: 3.5, random: true },
                 line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.42, width: 1 },
-                move: { enable: true, speed: 3.5, direction: "none", random: false, straight: false, out_mode: "out", bounce: false },
+                move: { enable: !prefersReducedMotion, speed: 3.5, direction: "none", random: false, straight: false, out_mode: "out", bounce: false },
             },
             interactivity: {
                 detect_on: "window",
                 events: {
-                    onhover: { enable: true, mode: "grab" },
-                    onclick: { enable: true, mode: "push" },
+                    onhover: { enable: !prefersReducedMotion, mode: "grab" },
+                    onclick: { enable: false, mode: "push" },
                     resize: true,
                 },
                 modes: {
@@ -107,11 +110,33 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
+    const scannerModalEl = document.getElementById("vinScannerModal");
+    function syncParticlesActivity() {
+        const inst = window.pJSDom?.[0]?.pJS;
+        if (!inst?.fn) return;
+        const shouldPause = document.hidden || Boolean(scannerModalEl?.classList.contains("is-open"));
+        if (shouldPause) inst.fn.pause?.();
+        else inst.fn.resume?.();
+    }
+    document.addEventListener("visibilitychange", syncParticlesActivity);
+    if (scannerModalEl && typeof MutationObserver === "function") {
+        new MutationObserver(syncParticlesActivity).observe(scannerModalEl, { attributes: true, attributeFilter: ["class"] });
+    }
+
     // DOM refs
     const makeSelect = document.getElementById("makeSelect");
     const vinInput = document.getElementById("vinInput");
     const onlineStatusPill = document.getElementById("onlineStatusPill");
+    const onlineStatusLabel = document.getElementById("onlineStatusLabel");
     const apiStatusDot = document.getElementById("apiStatusDot");
+
+    function setSystemOnlineState(online) {
+        const isOnline = Boolean(online) && navigator.onLine !== false;
+        if (onlineStatusLabel) onlineStatusLabel.textContent = isOnline ? "ONLINE" : "OFFLINE";
+        apiStatusDot?.classList.toggle("err", !isOnline);
+    }
+    window.addEventListener("online", () => refreshAuthStatus());
+    window.addEventListener("offline", () => setSystemOnlineState(false));
     const activeVehiclePill = document.getElementById("activeVehiclePill");
     const nhtsaSummaryBox = document.getElementById("nhtsaSummaryBox");
     const nhtsaRawArea = document.getElementById("txt_results");
@@ -148,6 +173,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     let currentNHTSAMake = "";
     let lastVinFetched = "";
     let lastSuccessfulOutputText = "";
+    let decodeGeneration = 0;
+    let activeDecodeController = null;
+    let modalRequestId = 0;
+    let activeModalController = null;
 
     const RECENT_VINS_KEY = "linksai_recent_vins";
     const MAX_RECENT_VINS = 5;
@@ -156,7 +185,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             const raw = JSON.parse(localStorage.getItem(RECENT_VINS_KEY) || "[]");
             return Array.isArray(raw)
-                ? raw.filter((x) => x && /^[A-Z0-9]{17}$/.test(x.vin)).slice(0, MAX_RECENT_VINS)
+                ? raw.filter((x) => x && STRICT_VIN_RE.test(x.vin)).slice(0, MAX_RECENT_VINS)
                 : [];
         } catch {
             return [];
@@ -213,7 +242,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function saveRecentVin(vin, label = "") {
-        if (!/^[A-Z0-9]{17}$/.test(vin)) return;
+        if (!STRICT_VIN_RE.test(vin)) return;
         const existing = recentVins.find((x) => x.vin === vin);
         const cleanLabel = label || existing?.label || "";
         recentVins = [{ vin, label: cleanLabel }, ...recentVins.filter((x) => x.vin !== vin)].slice(0, MAX_RECENT_VINS);
@@ -226,7 +255,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function recallVin(vin) {
-        if (!vinInput || !/^[A-Z0-9]{17}$/.test(vin)) return;
+        if (!vinInput || !STRICT_VIN_RE.test(vin)) return;
         vinInput.value = vin;
         lastVinFetched = "";
         handleVinInput();
@@ -418,9 +447,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     [fYear, fMake, fModel, fTrim, fCyl].forEach((el) => {
         el?.addEventListener("input", syncStateFromInputs);
     });
-    document.querySelectorAll("input[name='options']").forEach((el) => {
-        el.addEventListener("change", updateSearchLinks);
-    });
 
     function renderSidebarColumn(containerId, sections) {
         const container = document.getElementById(containerId);
@@ -573,9 +599,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderSidebarColumn("rightSidebarContainer", linksConfig.sidebarRight);
 
         const manualsGrid = document.getElementById("manualsGrid");
+        const manualsHeading = document.getElementById("manualsHeading");
+        const manualsList = linksConfig.ownersManuals || [];
+        if (manualsHeading) {
+            manualsHeading.textContent = `Vehicle Owner's Manuals (${manualsList.length} Brands)`;
+        }
         if (manualsGrid) {
             manualsGrid.replaceChildren();
-            (linksConfig.ownersManuals || []).forEach(({ brand, url }) => {
+            manualsList.forEach(({ brand, url }) => {
                 const a = document.createElement("a");
                 a.className = "hud-manual-pill";
                 a.href = url;
@@ -784,6 +815,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    function closeServiceModal() {
+        modalRequestId += 1;
+        if (activeModalController) {
+            activeModalController.abort();
+            activeModalController = null;
+        }
+        serviceModal?.classList.remove("is-open");
+    }
+
     async function handleNhtsaSafetyClick() {
         syncStateFromInputs();
         const { year, make, model } = vehicleState;
@@ -793,6 +833,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             appendLog("warn", msg);
             return;
         }
+        if (activeModalController) activeModalController.abort();
+        const ctrl = new AbortController();
+        activeModalController = ctrl;
+        const reqId = ++modalRequestId;
+        const timeoutId = setTimeout(() => ctrl.abort(), 12000);
+
         reportClientMetric("search_site", "nhtsa_safety", "NHTSA Recalls & Complaints");
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
@@ -802,27 +848,38 @@ document.addEventListener("DOMContentLoaded", async () => {
         const qs = new URLSearchParams({ make, model, modelYear: year }).toString();
         try {
             const [recResp, compResp] = await Promise.all([
-                fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?${qs}`),
-                fetch(`https://api.nhtsa.gov/complaints/complaintsByVehicle?${qs}`),
+                fetch(`https://api.nhtsa.gov/recalls/recallsByVehicle?${qs}`, { signal: ctrl.signal }),
+                fetch(`https://api.nhtsa.gov/complaints/complaintsByVehicle?${qs}`, { signal: ctrl.signal }),
             ]);
+            if (reqId !== modalRequestId) return;
             if (!recResp.ok && !compResp.ok) throw new Error("NHTSA safety database could not be reached.");
             const [recData, compData] = await Promise.all([
                 recResp.ok ? recResp.json() : Promise.resolve({ results: [] }),
                 compResp.ok ? compResp.json() : Promise.resolve({ results: [] }),
             ]);
+            if (reqId !== modalRequestId) return;
             renderNhtsaSafetyModal(year, make, model, recData, compData);
             appendLog("ok", `NHTSA safety loaded for ${year} ${make} ${model}.`);
         } catch (err) {
+            if (reqId !== modalRequestId) return;
+            const message = err?.name === "AbortError"
+                ? "NHTSA safety database timed out. Please try again."
+                : (err?.message || "Could not load NHTSA safety records.");
             serviceModalTitle.textContent = "NHTSA Safety Lookup Unavailable";
-            serviceModalBody.textContent = err.message || "Could not load NHTSA safety records.";
-            appendLog("err", err.message);
+            serviceModalBody.textContent = message;
+            appendLog("err", message);
+        } finally {
+            clearTimeout(timeoutId);
+            if (activeModalController === ctrl) activeModalController = null;
         }
     }
 
     function getVinOrNotify() {
         const vin = (vinInput?.value || "").trim().toUpperCase();
-        if (vin.length === 17) return vin;
-        const msg = "Please enter a valid 17-character VIN first.";
+        if (STRICT_VIN_RE.test(vin)) return vin;
+        const msg = vin.length === 17
+            ? "Invalid VIN: 17-character VINs cannot contain letters I, O, or Q."
+            : "Please enter a valid 17-character VIN first.";
         showSummary(msg);
         appendLog("warn", msg);
         return null;
@@ -830,14 +887,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function copyActiveVinNotice() {
         const vin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
-        if (vin.length !== 17) return;
+        if (!STRICT_VIN_RE.test(vin)) return;
         navigator.clipboard?.writeText(vin).catch(() => {});
         appendLog("warn", `Copied VIN ${vin} to clipboard — paste on the opened page.`);
     }
 
     function reportClientMetric(eventType, target, label = "", overrideVin = "") {
         const candidate = (overrideVin || vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
-        const activeVin = candidate.length === 17 ? candidate : "";
+        const activeVin = STRICT_VIN_RE.test(candidate) ? candidate : "";
         trackTelemetryEvent({
             event_type: eventType,
             target: String(target || "").slice(0, 128),
@@ -850,13 +907,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function runNhtsaDecode(vin) {
-        if (!vin || vin === lastVinFetched) {
-            if (vin === lastVinFetched && currentNHTSAMake) {
+        if (!vin || !STRICT_VIN_RE.test(vin)) return;
+        if (vin === lastVinFetched && !activeDecodeController) {
+            if (currentNHTSAMake) {
                 applyMakeSelection(currentNHTSAMake);
                 showSummary(lastSuccessfulOutputText || `Decoded VIN ${vin} (${currentNHTSAMake}).`);
             }
             return;
         }
+
+        if (activeDecodeController) activeDecodeController.abort();
+        const ctrl = new AbortController();
+        activeDecodeController = ctrl;
+        const gen = ++decodeGeneration;
 
         lastVinFetched = vin;
         saveRecentVin(vin);
@@ -867,7 +930,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         appendLog("info", `Decoding ${vin} via NHTSA vPIC API...`);
 
         try {
-            const result = await decodeVinBatch(vin);
+            const result = await decodeVinBatch(vin, { signal: ctrl.signal });
+            if (gen !== decodeGeneration || ctrl.signal.aborted) return;
             const vehicle = result?.Results?.[0];
             if (!vehicle) throw new Error("No detailed NHTSA results.");
 
@@ -927,21 +991,49 @@ document.addEventListener("DOMContentLoaded", async () => {
             reportClientMetric("vin_decode", "nhtsa_vpic", pillSummary || vin, vin);
             appendLog("ok", `NHTSA decoded: ${pillSummary || vin}`);
         } catch (err) {
+            if (gen !== decodeGeneration || ctrl.signal.aborted) return;
+            lastVinFetched = "";
             currentNHTSAMake = "";
             lastSuccessfulOutputText = "";
             if (nhtsaRawArea) nhtsaRawArea.value = `Could not retrieve NHTSA data for VIN: ${vin}.\n${err.message}`;
-            showSummary(`Couldn't reach NHTSA for ${vin}. Check the VIN or your connection.`);
+            showSummary(`Couldn't reach NHTSA for ${vin}. Check the VIN or press Enter to retry.`);
             setActivePill("err", `NHTSA ERROR // ${vin}`);
             reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA error", vin);
             appendLog("err", `NHTSA failed for ${vin}: ${err.message}`);
+        } finally {
+            if (activeDecodeController === ctrl) activeDecodeController = null;
+        }
+    }
+
+    function cancelActiveDecodeAndClearIfStale() {
+        if (activeDecodeController) {
+            activeDecodeController.abort();
+            activeDecodeController = null;
+        }
+        decodeGeneration += 1;
+        lastVinFetched = "";
+        if (vehicleState.vin) {
+            currentNHTSAMake = "";
+            lastSuccessfulOutputText = "";
+            resetVehicleState();
+            if (nhtsaRawArea) {
+                nhtsaRawArea.value = "";
+                nhtsaRawArea.classList.add("is-hidden");
+            }
+            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Show Full Fields";
+            showSummary("", false);
         }
     }
 
     function handleVinInput() {
-        const vinValue = (vinInput?.value || "").trim().toUpperCase();
+        const cleaned = (vinInput?.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17);
+        if (vinInput && vinInput.value !== cleaned) {
+            vinInput.value = cleaned;
+        }
+        const vinValue = cleaned;
 
         if (vinValue.length === 0) {
-            lastVinFetched = "";
+            cancelActiveDecodeAndClearIfStale();
             currentNHTSAMake = "";
             lastSuccessfulOutputText = "";
             resetVehicleState();
@@ -958,7 +1050,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (vinValue.length < 3) {
-            lastVinFetched = "";
+            cancelActiveDecodeAndClearIfStale();
             currentNHTSAMake = "";
             lastSuccessfulOutputText = "";
             resetVehicleState();
@@ -976,7 +1068,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (vinValue.length < 17) {
-            lastVinFetched = "";
+            cancelActiveDecodeAndClearIfStale();
         }
 
         // >= 3 characters: auto-detect make from WMI immediately
@@ -995,19 +1087,46 @@ document.addEventListener("DOMContentLoaded", async () => {
         updateSearchLinks();
 
         if (vinValue.length === 17) {
+            if (!STRICT_VIN_RE.test(vinValue)) {
+                cancelActiveDecodeAndClearIfStale();
+                const msg = "Invalid VIN: 17-character VINs cannot contain letters I, O, or Q.";
+                showSummary(msg);
+                setActivePill("err", "INVALID VIN (I, O, OR Q)");
+                appendLog("warn", msg);
+                return;
+            }
             runNhtsaDecode(vinValue);
         }
     }
+
+    vinInput?.addEventListener("paste", (e) => {
+        const raw = e.clipboardData?.getData("text");
+        if (!raw) return;
+        e.preventDefault();
+        const extracted = extractVinFromText(raw, { isOcr: false })?.vin;
+        const fallback = raw
+            .toUpperCase()
+            .replace(/^\s*[VU]\.?\s*[I1]\.?\s*N\.?[\s:#=\-]*/i, "")
+            .replace(/[^A-Z0-9]/g, "")
+            .slice(0, 17);
+        vinInput.value = extracted || fallback;
+        lastVinFetched = "";
+        handleVinInput();
+    });
 
     vinInput?.addEventListener("input", handleVinInput);
     vinInput?.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
             e.preventDefault();
-            const v = vinInput.value.trim().toUpperCase();
+            const v = vinInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17);
             vinInput.value = v;
-            if (v.length === 17) {
+            if (STRICT_VIN_RE.test(v)) {
                 lastVinFetched = "";
                 runNhtsaDecode(v);
+            } else if (v.length === 17) {
+                const msg = "Invalid VIN: 17-character VINs cannot contain letters I, O, or Q.";
+                showSummary(msg);
+                appendLog("warn", msg);
             } else {
                 appendLog("warn", "Please enter a complete 17-character VIN.");
             }
@@ -1130,6 +1249,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
 
+        if (activeModalController) activeModalController.abort();
+        activeModalController = null;
+        const reqId = ++modalRequestId;
+
         const serviceLabel = formatServiceName(service);
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
@@ -1141,7 +1264,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         try {
             const data = await fetchApiJson(`/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}`);
-            if (data && data.trim) {
+            if (reqId !== modalRequestId) return;
+            const currentInputVin = (vinInput?.value || "").trim().toUpperCase();
+            if (data && data.trim && (!currentInputVin || currentInputVin === vin)) {
                 const modelForTrim = data.model || (data.vehicle ? data.vehicle.replace(/^\d{4}\s+/, "") : vehicleState.model);
                 vehicleState.vin = vin;
                 if (!vehicleState.year && data.year) vehicleState.year = String(data.year);
@@ -1165,7 +1290,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
                 if (!vehicleState.model && data.model) vehicleState.model = data.model;
                 vehicleState.rawTrim = data.trim;
-                vehicleState.trim = extractDefinitiveTrim(data.trim, modelForTrim);
+                if (!userEditedTrim) {
+                    vehicleState.trim = extractDefinitiveTrim(data.trim, modelForTrim);
+                }
                 vehicleState.trimDefinitive = true;
                 syncInputsFromState();
                 setActivePill("ok", `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim());
@@ -1173,6 +1300,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             renderServiceResult(service, data);
             appendLog("ok", `${serviceLabel} lookup succeeded for ${vin}.`);
         } catch (err) {
+            if (reqId !== modalRequestId) return;
             serviceModalTitle.textContent = `${serviceLabel} Lookup Unavailable`;
             serviceModalBody.textContent = err.message;
             appendLog("err", `${serviceLabel} lookup failed: ${err.message}`);
@@ -1220,7 +1348,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!vin) return;
         } else {
             const candidate = (vinInput?.value || "").trim().toUpperCase();
-            if (candidate.length === 17) vin = candidate;
+            if (STRICT_VIN_RE.test(candidate)) vin = candidate;
         }
 
         syncStateFromInputs();
@@ -1281,7 +1409,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        window.open(getActionUrl(actionId, params), "_blank", "noopener");
+        openActionRedirect(actionId, params, {
+            onError: (err) => {
+                showSummary(err.message);
+                appendLog("warn", `Action ${actionId} unavailable: ${err.message}`);
+            },
+        });
         if (actionId === "cfx_history") {
             appendLog("ok", `Launched CFX History for ${vin} (partnered dealer inventory only).`);
         } else {
@@ -1354,11 +1487,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     // Modals close handlers
-    document.getElementById("btnCloseServiceModal")?.addEventListener("click", () => {
-        serviceModal?.classList.remove("is-open");
-    });
+    document.getElementById("btnCloseServiceModal")?.addEventListener("click", closeServiceModal);
     serviceModal?.addEventListener("click", (e) => {
-        if (e.target === serviceModal) serviceModal.classList.remove("is-open");
+        if (e.target === serviceModal) closeServiceModal();
     });
 
     document.getElementById("btnOpenChangelog")?.addEventListener("click", async () => {
@@ -1399,7 +1530,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-            serviceModal?.classList.remove("is-open");
+            closeServiceModal();
             changelogModal?.classList.remove("is-open");
             pendingAuthRetry = null;
             authModal?.classList.remove("is-open");
@@ -1470,12 +1601,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function renderTimer(ms) {
-        const expired = timerRunning ? ms <= 0 : ms < 0;
-        const totalSecs = ms > 0 ? Math.ceil(ms / 1000) : Math.floor(Math.abs(ms) / 1000);
-        const mins = Math.floor(totalSecs / 60);
-        const secs = totalSecs % 60;
-        const tabStr = `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-        const hudStr = `${mins < 10 ? "0" : ""}${mins}:${secs < 10 ? "0" : ""}${secs}`;
+        const { expired, tabStr, hudStr } = formatTimerValues(ms, timerRunning);
         const renderKey = `${timerRunning ? "1" : "0"}:${expired ? "1" : "0"}:${hudStr}`;
         if (renderKey === lastRenderKey) return;
         lastRenderKey = renderKey;
@@ -1500,13 +1626,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             const targetEndTime = endTime;
             if (soundEnabled) {
                 if (!timerOwnerTabId || timerOwnerTabId === timerTabId) {
-                    if (claimTimerChime(targetEndTime)) timerChime.play();
+                    if (timerChime.canPlay() && claimTimerChime(targetEndTime)) timerChime.play();
                 } else {
-                    // Fallback chime if the tab that started the timer was closed
+                    // Fallback chime if the tab that started the timer was closed or could not play audio
                     clearFallbackChime();
                     fallbackChimeTimeout = setTimeout(() => {
                         fallbackChimeTimeout = null;
-                        if (timerRunning && endTime === targetEndTime && soundEnabled && claimTimerChime(targetEndTime)) {
+                        if (timerRunning && endTime === targetEndTime && soundEnabled && timerChime.canPlay() && claimTimerChime(targetEndTime)) {
                             timerChime.play();
                         }
                     }, 350);
@@ -1672,11 +1798,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.addEventListener("click", (e) => {
         if (
+            !timerRunning &&
             !e.target.closest(
                 "a, button, input, select, label, textarea, .hud-sidebar, .hud-panel, .hud-banner-overlay, .hud-command-bar, .hud-exec-bar, .hud-modal-backdrop"
             )
         ) {
-            remainingMs = DURATION_MS;
             startTimer("background click");
         }
     });
@@ -1759,6 +1885,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     async function refreshAuthStatus() {
         try {
             const h = await fetchApiJson("/health", 6000, { skipAuthClear: true });
+            setSystemOnlineState(true);
             if (h && typeof h.jdpower_mode === "string") {
                 applyJdPowerStatus(h.jdpower_mode === "direct_link", h.jdpower_cooldown_seconds || 0);
             }
@@ -1778,7 +1905,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!isAuthenticated) clearAuthToken();
             syncAuthUi();
         } catch {
-            // Keep UI responsive offline
+            setSystemOnlineState(false);
         }
     }
 
@@ -1838,6 +1965,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     refreshAuthStatus();
+
+    // Auto-populate and decode ?vin=<17-char-VIN> when deep-linked from CarMax OBW HUD or Analytics Studio
+    const initUrlVin = (new URLSearchParams(window.location.search).get("vin") || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+    if (/^[A-HJ-NPR-Z0-9]{17}$/.test(initUrlVin) && vinInput) {
+        vinInput.value = initUrlVin;
+        handleVinInput();
+    }
 
     // Mobile PWA Installability (Service Worker + Android Prompt + iOS Guidance)
     if ("serviceWorker" in navigator) {

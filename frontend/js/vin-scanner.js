@@ -462,6 +462,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
     let ppocrState = null;
     let ppocrPromise = null;
     let ocrBusy = false;
+    let scanSession = 0;
     let pendingCandidateVin = "";
     let lastSawCodeMsg = "";
 
@@ -547,16 +548,20 @@ export function initVinScanner({ onVinDetected, onLog }) {
         } catch (err) {
             // Non-installed Android Chrome tabs require fullscreen for ScreenOrientation.lock().
             if (allowFullscreenFallback && err?.name === "SecurityError" && modal.requestFullscreen) {
+                let enteredFullscreen = false;
                 try {
                     if (!document.fullscreenElement) {
                         await modal.requestFullscreen({ navigationUI: "hide" });
+                        enteredFullscreen = true;
                     }
                     await orient.lock(window.screen.orientation?.type || target);
                     orientLockState = "locked";
                     syncOrientLockButton();
                     return;
                 } catch {
-                    // Fall through cleanly if browser denies fullscreen or lock
+                    if (enteredFullscreen && document.fullscreenElement === modal && document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
                 }
             }
             orientLockState = err?.name === "NotSupportedError" ? "unsupported" : "off";
@@ -912,6 +917,13 @@ export function initVinScanner({ onVinDetected, onLog }) {
 
     async function handleImageBlobOrFile(file) {
         if (!file) return;
+        if (ocrBusy) {
+            setStatus("Still reading previous image — please wait a moment...");
+            return;
+        }
+        ocrBusy = true;
+        if (btnReadOcr) btnReadOcr.disabled = true;
+        if (btnPhoto) btnPhoto.disabled = true;
         clearPendingCandidate();
         if (!modal.classList.contains("is-open")) {
             modal.classList.add("is-open");
@@ -921,14 +933,27 @@ export function initVinScanner({ onVinDetected, onLog }) {
         try {
             const url = URL.createObjectURL(file);
             const img = new Image();
-            img.src = url;
-            await img.decode();
-            URL.revokeObjectURL(url);
+            try {
+                img.src = url;
+                await img.decode();
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+
+            const MAX_PHOTO_SIDE = 2200;
+            const natW = Math.max(1, img.naturalWidth || img.width || 1);
+            const natH = Math.max(1, img.naturalHeight || img.height || 1);
+            const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(natW, natH));
+            const outW = Math.max(1, Math.round(natW * scale));
+            const outH = Math.max(1, Math.round(natH * scale));
 
             const photoCanvas = document.createElement("canvas");
-            photoCanvas.width = img.naturalWidth;
-            photoCanvas.height = img.naturalHeight;
-            photoCanvas.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0);
+            photoCanvas.width = outW;
+            photoCanvas.height = outH;
+            const pctx = photoCanvas.getContext("2d", { willReadFrequently: true });
+            pctx.imageSmoothingEnabled = true;
+            pctx.imageSmoothingQuality = "high";
+            pctx.drawImage(img, 0, 0, outW, outH);
 
             // First try QR + Barcodes at 1x and 2x (handles dense GM QR codes in screenshots/photos)
             const engines = await ensureBarcodeEngines();
@@ -937,9 +962,10 @@ export function initVinScanner({ onVinDetected, onLog }) {
                 if (await detectCodesOnCanvas(rotatedCanvas, engines)) return;
             }
             if (Math.max(photoCanvas.width, photoCanvas.height) < 1600) {
+                const upScale = Math.min(2, MAX_PHOTO_SIDE / Math.max(photoCanvas.width, photoCanvas.height));
                 const up = document.createElement("canvas");
-                up.width = photoCanvas.width * 2;
-                up.height = photoCanvas.height * 2;
+                up.width = Math.round(photoCanvas.width * upScale);
+                up.height = Math.round(photoCanvas.height * upScale);
                 const uctx = up.getContext("2d", { willReadFrequently: true });
                 uctx.imageSmoothingEnabled = true;
                 uctx.imageSmoothingQuality = "high";
@@ -948,13 +974,14 @@ export function initVinScanner({ onVinDetected, onLog }) {
             }
 
             // Next run full PP-OCRv4 (natural + screen de-moired pass)
-            ocrBusy = true;
             await processCanvasForOcr(photoCanvas, { thorough: true, sourceName: "photo PP-OCR" });
         } catch (err) {
             setStatus(`Photo scan failed: ${err.message}`, true);
             onLog?.("err", `Photo scan failed: ${err.message}`);
         } finally {
             ocrBusy = false;
+            if (btnReadOcr) btnReadOcr.disabled = false;
+            if (btnPhoto) btnPhoto.disabled = false;
             if (fileInput) fileInput.value = "";
         }
     }
@@ -973,6 +1000,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
     }
 
     function stopScanner() {
+        scanSession += 1;
         running = false;
         if (scanTimer) {
             clearTimeout(scanTimer);
@@ -1011,6 +1039,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
     }
 
     async function startScanner() {
+        const session = ++scanSession;
         clearPendingCandidate();
         lastSawCodeMsg = "";
         syncAutoOcrButton();
@@ -1026,7 +1055,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
 
         setStatus("Starting rear camera...");
         try {
-            stream = await navigator.mediaDevices.getUserMedia({
+            const mediaStream = await navigator.mediaDevices.getUserMedia({
                 video: {
                     facingMode: { ideal: "environment" },
                     width: { ideal: 1920 },
@@ -1034,8 +1063,17 @@ export function initVinScanner({ onVinDetected, onLog }) {
                 },
                 audio: false,
             });
+            if (session !== scanSession || !modal.classList.contains("is-open")) {
+                mediaStream.getTracks().forEach((t) => t.stop());
+                return;
+            }
+            stream = mediaStream;
             videoEl.srcObject = stream;
             await videoEl.play();
+            if (session !== scanSession || !modal.classList.contains("is-open")) {
+                stopScanner();
+                return;
+            }
 
             videoTrack = stream.getVideoTracks()[0] || null;
             if (videoTrack) {
@@ -1054,23 +1092,27 @@ export function initVinScanner({ onVinDetected, onLog }) {
 
             running = true;
             const engines = await ensureBarcodeEngines();
+            if (session !== scanSession || !running || !modal.classList.contains("is-open")) {
+                return;
+            }
             setStatus("Scanning QR, Barcodes & Auto Sticker OCR (or pick/paste a photo)...");
             onLog?.("info", `VIN scanner active (${engines.join("+") || "ocr"}).`);
 
             const barcodeLoop = async () => {
-                if (!running) return;
+                if (!running || session !== scanSession) return;
                 try {
                     await scanBarcodeOnce(engines);
                 } catch {
                     // Continue across frames
                 }
-                if (running) {
+                if (running && session === scanSession) {
                     scanTimer = setTimeout(barcodeLoop, 180);
                 }
             };
             if (engines.length > 0) barcodeLoop();
             if (autoOcrEnabled) scheduleAutoOcr();
         } catch (err) {
+            if (session !== scanSession) return;
             setStatus(`Camera unavailable (${err.message}) — tap Pick Photo instead.`, true);
             onLog?.("err", `Camera error: ${err.message}`);
         }
@@ -1083,6 +1125,17 @@ export function initVinScanner({ onVinDetected, onLog }) {
     });
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && modal.classList.contains("is-open")) {
+            stopScanner();
+        }
+    });
+    document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement && orientLockState === "locked") {
+            orientLockState = "off";
+            syncOrientLockButton();
+        }
+    });
+    window.addEventListener("pagehide", () => {
+        if (running || stream || modal.classList.contains("is-open")) {
             stopScanner();
         }
     });

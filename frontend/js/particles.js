@@ -752,6 +752,9 @@ var pJS = function(tag_id, params){
 
   pJS.fn.modes.pushParticles = function(nb, pos){
 
+    nb = Math.max(0, Math.round(Number(nb) || 0));
+    if(nb === 0) return;
+
     pJS.tmp.pushing = true;
 
     for(var i = 0; i < nb; i++){
@@ -778,6 +781,8 @@ var pJS = function(tag_id, params){
 
   pJS.fn.modes.removeParticles = function(nb){
 
+    nb = Math.max(0, Math.round(Number(nb) || 0));
+    if(nb === 0) return;
     pJS.particles.array.splice(0, nb);
     if(!pJS.particles.move.enable){
       pJS.fn.particlesDraw();
@@ -1172,12 +1177,12 @@ var pJS = function(tag_id, params){
       }
 
       /* calc number of particles based on density area */
-      var nb_particles = area * pJS.particles.number.value / pJS.particles.number.density.value_area;
+      var nb_particles = Math.round(area * pJS.particles.number.value / pJS.particles.number.density.value_area);
 
       /* add or remove X particles */
       var missing_particles = pJS.particles.array.length - nb_particles;
       if(missing_particles < 0) pJS.fn.modes.pushParticles(Math.abs(missing_particles));
-      else pJS.fn.modes.removeParticles(missing_particles);
+      else if(missing_particles > 0) pJS.fn.modes.removeParticles(missing_particles);
 
     }
 
@@ -1309,7 +1314,29 @@ var pJS = function(tag_id, params){
   };
 
 
+  pJS.fn.pause = function(){
+    if(pJS.tmp.paused) return;
+    pJS.tmp.paused = true;
+    if(pJS.fn.drawAnimFrame){
+      cancelRequestAnimFrame(pJS.fn.drawAnimFrame);
+      pJS.fn.drawAnimFrame = null;
+    }
+  };
+
+  pJS.fn.resume = function(){
+    if(!pJS.tmp.paused) return;
+    pJS.tmp.paused = false;
+    if(pJS.particles.move.enable && !pJS.fn.drawAnimFrame){
+      pJS.fn.drawAnimFrame = requestAnimFrame(pJS.fn.vendors.draw);
+    }
+  };
+
   pJS.fn.vendors.draw = function(){
+
+    if(pJS.tmp.paused){
+      pJS.fn.drawAnimFrame = null;
+      return;
+    }
 
     if(pJS.particles.shape.type == 'image'){
 
@@ -1418,7 +1445,7 @@ Object.deepExtend = function(destination, source) {
     if (source[property] && source[property].constructor &&
      source[property].constructor === Object) {
       destination[property] = destination[property] || {};
-      arguments.callee(destination[property], source[property]);
+      Object.deepExtend(destination[property], source[property]);
     } else {
       destination[property] = source[property];
     }

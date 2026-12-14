@@ -1,4 +1,4 @@
-const CACHE_NAME = "linksai-v2-shell-v61";
+const CACHE_NAME = "linksai-v2-shell-v63";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,7 +15,6 @@ const APP_SHELL = [
   "./js/api.js",
   "./js/auction-scanner.js",
   "./js/config.js",
-  "./js/main.js",
   "./js/pdf-viewer.js",
   "./js/sticker-presets.js",
   "./js/timer.js",

@@ -1,4 +1,4 @@
-const DURATION_MS = 390 * 1000; // 6 minutes 30 seconds
+export const DURATION_MS = 390 * 1000; // 6 minutes 30 seconds
 export const SHARED_TIMER_STORAGE_KEY = "linksai_shared_timer_v1";
 export const SHARED_TIMER_CHIME_KEY = "linksai_shared_timer_chime_v1";
 export const SHARED_TIMER_CHANNEL = "linksai-shared-timer";
@@ -13,10 +13,12 @@ export function claimTimerChime(endTime) {
     if (!Number.isFinite(Number(endTime))) return false;
     const token = String(Math.round(Number(endTime)));
     try {
-        if (localStorage.getItem(SHARED_TIMER_CHIME_KEY) === token) {
+        const storage = globalThis.localStorage;
+        if (!storage) return true;
+        if (storage.getItem(SHARED_TIMER_CHIME_KEY) === token) {
             return false;
         }
-        localStorage.setItem(SHARED_TIMER_CHIME_KEY, token);
+        storage.setItem(SHARED_TIMER_CHIME_KEY, token);
         return true;
     } catch {
         return true;
@@ -35,7 +37,7 @@ export function formatTimerValues(ms, running = true) {
 
 export function readSharedTimerState() {
     try {
-        const raw = localStorage.getItem(SHARED_TIMER_STORAGE_KEY);
+        const raw = globalThis.localStorage?.getItem(SHARED_TIMER_STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== "object") return null;
@@ -64,7 +66,7 @@ export function publishSharedTimerState({ running, endTime, remainingMs, ownerTa
         senderTabId: typeof senderTabId === "string" ? senderTabId : "",
     };
     try {
-        localStorage.setItem(SHARED_TIMER_STORAGE_KEY, JSON.stringify(payload));
+        globalThis.localStorage?.setItem(SHARED_TIMER_STORAGE_KEY, JSON.stringify(payload));
     } catch {
         // Ignore storage restrictions
     }
@@ -91,7 +93,7 @@ export function subscribeSharedTimerState(onUpdate) {
         if (event.key !== SHARED_TIMER_STORAGE_KEY) return;
         onUpdate?.(readSharedTimerState());
     };
-    window.addEventListener("storage", handleStorage);
+    globalThis.addEventListener?.("storage", handleStorage);
 
     try {
         if (typeof BroadcastChannel === "function") {
@@ -120,7 +122,7 @@ export function subscribeSharedTimerState(onUpdate) {
     }
 
     return () => {
-        window.removeEventListener("storage", handleStorage);
+        globalThis.removeEventListener?.("storage", handleStorage);
         if (channel) {
             try {
                 channel.close();
@@ -152,7 +154,7 @@ export function attachSharedTabTimer({ getBaseTitle, onRender } = {}) {
             const key = `idle:${baseTitle}`;
             if (!force && key === lastRenderKey) return;
             lastRenderKey = key;
-            document.title = baseTitle;
+            if (typeof document !== "undefined") document.title = baseTitle;
             onRender?.({ running: false, expired: false, tabStr: "", hudStr: "" });
             return;
         }
@@ -162,14 +164,18 @@ export function attachSharedTabTimer({ getBaseTitle, onRender } = {}) {
         if (!force && key === lastRenderKey) return;
         lastRenderKey = key;
 
-        document.title = expired ? `🔔 (+${tabStr}) ${baseTitle}` : `(${tabStr}) ${baseTitle}`;
+        if (typeof document !== "undefined") {
+            document.title = expired ? `🔔 (+${tabStr}) ${baseTitle}` : `(${tabStr}) ${baseTitle}`;
+        }
         onRender?.({ running: true, expired, tabStr, hudStr });
     }
 
     const ticker = createBackgroundTicker(() => render(false), 250);
 
     function applyState(nextState) {
-        state = nextState && nextState.running && nextState.endTime !== null ? nextState : null;
+        const rawEnd = nextState && nextState.running ? Number(nextState.endTime) : NaN;
+        const validEnd = Number.isFinite(rawEnd) ? rawEnd : null;
+        state = nextState && nextState.running && validEnd !== null ? { ...nextState, endTime: validEnd } : null;
         lastRenderKey = "";
         if (state) {
             ticker.start();
@@ -183,7 +189,7 @@ export function attachSharedTabTimer({ getBaseTitle, onRender } = {}) {
         if (event.key !== SHARED_TIMER_STORAGE_KEY) return;
         applyState(readSharedTimerState());
     };
-    window.addEventListener("storage", handleStorage);
+    globalThis.addEventListener?.("storage", handleStorage);
 
     try {
         if (typeof BroadcastChannel === "function") {
@@ -209,7 +215,7 @@ export function attachSharedTabTimer({ getBaseTitle, onRender } = {}) {
         },
         destroy() {
             ticker.stop();
-            window.removeEventListener("storage", handleStorage);
+            globalThis.removeEventListener?.("storage", handleStorage);
             if (channel) {
                 try {
                     channel.close();
@@ -231,6 +237,8 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
     let workerUrl = null;
     let fallbackId = null;
     let releaseLock = null;
+    let lockAbort = null;
+    let runGeneration = 0;
     let active = false;
 
     const handleVisibility = () => {
@@ -239,16 +247,29 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
 
     const lockName = `linksai-session-timer-${Math.random().toString(36).slice(2, 10)}`;
 
-    function acquireLock() {
-        if (!navigator.locks || releaseLock) return;
-        navigator.locks
-            .request(lockName, () => new Promise((resolve) => {
+    function acquireLock(expectedGen) {
+        if (!globalThis.navigator?.locks || releaseLock || lockAbort) return;
+        const controller = new AbortController();
+        lockAbort = controller;
+        globalThis.navigator.locks
+            .request(lockName, { signal: controller.signal }, () => new Promise((resolve) => {
+                if (!active || expectedGen !== runGeneration || controller.signal.aborted) {
+                    resolve();
+                    return;
+                }
                 releaseLock = resolve;
             }))
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => {
+                if (lockAbort === controller) lockAbort = null;
+            });
     }
 
     function releaseTimerLock() {
+        if (lockAbort) {
+            lockAbort.abort();
+            lockAbort = null;
+        }
         if (releaseLock) {
             releaseLock();
             releaseLock = null;
@@ -258,9 +279,14 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
     function start() {
         stop();
         active = true;
-        acquireLock();
-        document.addEventListener("visibilitychange", handleVisibility);
-        window.addEventListener("focus", handleVisibility);
+        const currentGen = ++runGeneration;
+        acquireLock(currentGen);
+        if (typeof document !== "undefined") {
+            document.addEventListener("visibilitychange", handleVisibility);
+        }
+        if (typeof window !== "undefined") {
+            window.addEventListener("focus", handleVisibility);
+        }
 
         try {
             const code = `const id = setInterval(() => postMessage(0), ${Math.max(100, intervalMs)}); self.onclose = () => clearInterval(id);`;
@@ -275,19 +301,36 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
                     worker.terminate();
                     worker = null;
                 }
+                if (workerUrl) {
+                    URL.revokeObjectURL(workerUrl);
+                    workerUrl = null;
+                }
                 if (active && !fallbackId) {
                     fallbackId = setInterval(onTick, intervalMs);
                 }
             };
         } catch {
+            if (workerUrl) {
+                try {
+                    URL.revokeObjectURL(workerUrl);
+                } catch {
+                    // Ignore
+                }
+                workerUrl = null;
+            }
             fallbackId = setInterval(onTick, intervalMs);
         }
     }
 
     function stop() {
         active = false;
-        document.removeEventListener("visibilitychange", handleVisibility);
-        window.removeEventListener("focus", handleVisibility);
+        runGeneration += 1;
+        if (typeof document !== "undefined") {
+            document.removeEventListener("visibilitychange", handleVisibility);
+        }
+        if (typeof window !== "undefined") {
+            window.removeEventListener("focus", handleVisibility);
+        }
         if (worker) {
             worker.terminate();
             worker = null;
@@ -311,16 +354,22 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
  */
 export function createTimerChime() {
     let audioCtx = null;
+    let userUnlocked = false;
 
     function getContext() {
         if (audioCtx) return audioCtx;
-        const Ctx = window.AudioContext || window.webkitAudioContext;
+        const Ctx = globalThis.AudioContext || globalThis.webkitAudioContext;
         if (!Ctx) return null;
         audioCtx = new Ctx();
         return audioCtx;
     }
 
+    function canPlay() {
+        return Boolean(userUnlocked || (audioCtx && audioCtx.state === "running"));
+    }
+
     function unlock() {
+        userUnlocked = true;
         try {
             const ctx = getContext();
             if (ctx && ctx.state === "suspended") {
@@ -338,6 +387,7 @@ export function createTimerChime() {
             if (ctx.state === "suspended") {
                 await ctx.resume();
             }
+            if (ctx.state !== "running") return false;
             const now = ctx.currentTime + 0.02;
             const notes = [
                 { freq: 523.25, delay: 0.0, duration: 0.42, gain: 0.09 },  // C5 soft bell
@@ -364,58 +414,6 @@ export function createTimerChime() {
         }
     }
 
-    return { unlock, play };
+    return { unlock, canPlay, play };
 }
 
-export function initTimer(displayEl, originalTitle) {
-    let running = false;
-    let endTime = null;
-    let timerExpired = false;
-    let lastRenderKey = "";
-    const chime = createTimerChime();
-
-    function updateDisplay(timeRemaining) {
-        const isExpired = timeRemaining <= 0;
-        const absSeconds = timeRemaining > 0
-            ? Math.ceil(timeRemaining / 1000)
-            : Math.floor(Math.abs(timeRemaining) / 1000);
-        const minutes = Math.floor(absSeconds / 60);
-        const seconds = absSeconds % 60;
-        const timerText = `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
-        const displayText = isExpired ? `+${timerText}` : timerText;
-        const key = `${isExpired ? "1" : "0"}:${displayText}`;
-        if (key === lastRenderKey) return;
-        lastRenderKey = key;
-
-        displayEl.textContent = displayText;
-        document.title = isExpired ? `🔔 (${displayText}) ${originalTitle}` : `(${displayText}) ${originalTitle}`;
-    }
-
-    const ticker = createBackgroundTicker(() => {
-        if (!running || endTime === null) return;
-        const timeLeft = endTime - Date.now();
-        updateDisplay(timeLeft);
-        if (timeLeft <= 0 && !timerExpired) {
-            timerExpired = true;
-            chime.play();
-        }
-    }, 250);
-
-    function start() {
-        chime.unlock();
-        running = true;
-        timerExpired = false;
-        lastRenderKey = "";
-        endTime = Date.now() + DURATION_MS;
-
-        displayEl.style.display = "block";
-        updateDisplay(DURATION_MS);
-        ticker.start();
-    }
-
-    document.body.addEventListener("click", (event) => {
-        if (event.target === document.body) {
-            start();
-        }
-    });
-}
