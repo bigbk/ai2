@@ -21,6 +21,7 @@
 
   /* Typography */
   --text-primary: #E6F4F9;   /* Main data & body text (>12:1 contrast on void) */
+  --text-secondary: #A9C7D8; /* Subtitles, status lines, secondary values */
   --text-muted: #7FA3B8;     /* Labels, timestamps, secondary metadata */
 
   /* Status Semantics */
@@ -1148,6 +1149,7 @@ a:hover {
 }
 
 #zoomImage.zoomed,
+#zoomedImage.zoomed,
 #zoomedImage:hover {
   transform: scale(1.5);
   cursor: zoom-out;
@@ -1710,8 +1712,8 @@ a:hover {
   opacity: 0.42;
 }
 
-.hud-chip.is-active,
-.hud-chip.is-solo {
+.hud-pdf-inspector .hud-chip.is-active,
+.hud-pdf-inspector .hud-chip.is-solo {
   border-color: rgba(255, 234, 0, 0.9);
   background-color: rgba(255, 234, 0, 0.16);
   color: var(--text-primary);
@@ -1765,10 +1767,6 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.hud-pdf-opt-item.is-found {
-  border-color: var(--status-ok);
 }
 
 .hud-pdf-opt-head {

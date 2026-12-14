@@ -1,5 +1,5 @@
 /**
- * CarMax-aligned cross-OEM vehicle option preset taxonomy (22 presets) and 1:1 Unicode-safe matcher.
+ * CarMax-aligned cross-OEM vehicle option preset taxonomy (23 presets) and 1:1 Unicode-safe matcher.
  * Supports both native text PDFs and OCR'd window stickers with zero span index shift.
  */
 
@@ -33,7 +33,7 @@ export const OPTION_PRESETS = Object.freeze([
         category: "core",
         priority: 2,
         patterns: [
-            /(?<!\d)(?:1[5-9]|2[0-4])\s*(?:"|''|-?\s*in(?:ch(?:es)?)?\.?(?!\s*(?:fuel|city|hwy|highway|combined|years?|miles?|total|this|a|an|the)\b)\b)(?:\s*x\s*\d+(?:\.\d+)?\s*(?:"|''|-?\s*in(?:ch(?:es)?)?\.?))?/gi,
+            /(?<![\d.])(?:1[5-9]|2[0-4])\s*(?:"|''|-?\s*in(?:ch(?:es)?)?\b(?!\.?\s*(?:fuel|city|hwy|highway|combined|years?|miles?|total|this|a|an|the|california|all|new|order|addition|accordance)\b)\.?)(?:\s*x\s*\d+(?:\.\d+)?\s*(?:"|''|-?\s*in(?:ch(?:es)?)?\b\.?))?/gi,
         ],
         preferLine: (line) => WHEEL_CONTEXT_RE.test(normalizeForMatch(line)),
     },
@@ -246,15 +246,15 @@ export const OPTION_PRESETS = Object.freeze([
         category: "comfort",
         priority: 2,
         patterns: [
-            /\bheated (?:front|rear|first|1st|second|2nd|third|3rd|outboard)[- ]?(?:row )?(?:seats?)?\b/gi,
+            /\bheated (?:front|rear|first|1st|second|2nd|third|3rd|outboard)[- ]?(?:row )?(?:seats?|buckets?|bench|cushions?|captains?)\b/gi,
             /\bheated seats?\b/gi,
             /\bheated\/ventilated\b/gi,
             /\bheated (?:and|&) ventilated\b/gi,
             /\bheated steering\b/gi,
-            /\bhtd\b/gi,
+            /\bhtd\b(?!\s*(?:mirrors?|pwr\s+mirrors?|side\s+mirrors?|exterior\s+mirrors?|glass|windshield|wiper|washer|nozzles?)\b)/gi,
             /\b(?:front|rear) seat heaters?\b/gi,
             /\bseat heaters?\b/gi,
-            /\bventilated\b/gi,
+            /(?<!cross[- ])\bventilated\b(?!\s*(?:front\s+|rear\s+|4[- ]wheel\s+)?(?:disc|brake|rotors?)\b)/gi,
             /\bcooled seats?\b/gi,
             /\ba\/c seats?\b/gi,
             /\bclimate controlled\b/gi,
@@ -383,7 +383,7 @@ export const OPTION_PRESETS = Object.freeze([
             /\bsatellite-?linked\b/gi,
             /\bgoogle built-in\b/gi,
             /\buconnect[^\n\r]{0,40}\bnav(?:igation)?\b/gi,
-            /\bpcm\b/gi,
+            /(?<!powertrain control module\s*\()\bpcm\b(?!\s*\(?powertrain)/gi,
         ],
     },
     {
@@ -452,7 +452,7 @@ export const OPTION_PRESETS = Object.freeze([
             /\bbowers\s*(?:&|and)\s*wilkins\b/gi,
             /\bmcintosh\b/gi,
             /\bjbl\b/gi,
-            /\balpine\b/gi,
+            /\balpine\b(?!\s*(?:white|green|gr[ae]y|silver|blue|metallic|pearl|coat|tricot)\b)/gi,
             /\bbeats\b/gi,
             /\bfender\b/gi,
             /\bdynaudio\b/gi,
@@ -470,6 +470,23 @@ export const OPTION_PRESETS = Object.freeze([
             /\b(?:roller |power |rear )?sunblinds?\b/gi,
             /\bsonos\b/gi,
             /\bnaim\b/gi,
+        ],
+    },
+    {
+        id: "rear_entertainment",
+        label: "Rear Entertainment / DVD",
+        category: "comfort",
+        priority: 2,
+        patterns: [
+            /\brear[- ]?seat entertainment\b/gi,
+            /\brear entertainment\b/gi,
+            /\brse\b/gi,
+            /\bdvd(?:\s+(?:entertainment|video|system))?\b/gi,
+            /\bblu[- ]?ray\b/gi,
+            /\buconnect theater\b/gi,
+            /\brear[- ]?seat media\b/gi,
+            /\bdual[- ]?screen rear\b/gi,
+            /\bfire tv(?:\s+for\s+auto|\s+built[- ]?in)?\b/gi,
         ],
     },
 
@@ -542,6 +559,11 @@ export const PRESET_BY_ID = Object.freeze(
     Object.fromEntries(OPTION_PRESETS.map((p) => [p.id, p])),
 );
 
+const COMPILED_PRESETS = OPTION_PRESETS.map((preset) => ({
+    preset,
+    regexes: preset.patterns.map((p) => new RegExp(p.source, p.flags)),
+}));
+
 export function escapeRegExp(text) {
     return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -555,12 +577,12 @@ export function findRawLineMatches(lineText, { activePresetIds = null, searchTer
     if (!lineText) return rawHits;
     const normalized = normalizeForMatch(lineText);
 
-    for (const preset of OPTION_PRESETS) {
+    for (const { preset, regexes } of COMPILED_PRESETS) {
         if (activePresetIds && !activePresetIds.has(preset.id)) continue;
         const preferred = typeof preset.preferLine === "function" ? preset.preferLine(normalized) : false;
 
-        for (const pattern of preset.patterns) {
-            const rx = new RegExp(pattern.source, pattern.flags);
+        for (const rx of regexes) {
+            rx.lastIndex = 0;
             let m;
             while ((m = rx.exec(normalized)) !== null) {
                 if (!m[0]) {

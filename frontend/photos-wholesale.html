@@ -2,9 +2,11 @@
 <html lang="en">
 <head>
     <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#090E17">
+    <meta name="theme-color" content="#070E18">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Vehicle Images (Wholesale) — VIN Links v:ai2.0</title>
@@ -61,7 +63,7 @@
             </div>
             <div class="p-3">
                 <div class="hud-photo-frame mx-auto" style="max-width: 920px;">
-                    <img src="https://placehold.co/800x600/0B1523/7FA3B8?text=Enter+Stock+%23" id="dispframe" alt="Display Frame">
+                    <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" id="dispframe" alt="Display Frame">
                 </div>
             </div>
         </div>
@@ -81,11 +83,11 @@
         <div class="modal-dialog modal-xl modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title hud-panel-title" id="imageZoomModalLabel">Zoomed Vehicle Image (Hover to zoom 1.5x)</h5>
+                    <h5 class="modal-title hud-panel-title" id="imageZoomModalLabel">Zoomed Vehicle Image (Click or hover to zoom 1.5x)</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body text-center d-flex justify-content-center align-items-center p-3">
-                    <img id="zoomedImage" src="" alt="Zoomed Vehicle Image">
+                    <img id="zoomedImage" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Zoomed Vehicle Image">
                 </div>
                 <div class="modal-footer justify-content-center">
                     <button type="button" class="hud-btn hud-btn-xs" data-bs-dismiss="modal">Close</button>
@@ -96,26 +98,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
     <script src="./js/particles.js"></script>
-    <script>
-        if (typeof window.particlesJS === "function") {
-            window.particlesJS("particles-js", {
-                particles: {
-                    number: { value: 65, density: { enable: true, value_area: 850 } },
-                    color: { value: "#3CE8FF" },
-                    opacity: { value: 0.4, random: false },
-                    size: { value: 3, random: true },
-                    line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.35, width: 1 },
-                    move: { enable: true, speed: 3, out_mode: "out" }
-                },
-                interactivity: {
-                    detect_on: "window",
-                    events: { onhover: { enable: true, mode: "grab" }, onclick: { enable: true, mode: "push" }, resize: true },
-                    modes: { grab: { distance: 140, line_linked: { opacity: 0.8 } }, push: { particles_nb: 3 } }
-                },
-                retina_detect: true
-            });
-        }
-    </script>
     <script type="module" src="./js/photos-wholesale.js"></script>
 </body>
 </html>

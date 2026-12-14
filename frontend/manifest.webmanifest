@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#090E17",
-  "theme_color": "#090E17",
+  "background_color": "#0B1523",
+  "theme_color": "#070E18",
   "share_target": {
     "action": "./pdf-viewer.html",
     "method": "GET",

@@ -3,7 +3,7 @@
 ## 1. Visual Direction
 A technical, hacker-inspired automotive HUD interface modeled on a dark midnight navy, steel-teal, and electric cyan palette. The UI must feel like a high-precision command center while maintaining high readability and low eye strain during long sessions.
 
-- **Primary Banner Asset:** `assets/header-banner.jpg` (4:1 aspect ratio, full-bleed header background with `LINKS_AI // v2.0` on the left, symmetrical wireframe Mustang GT500 in the center, and clean dark space on the right for overlaid live controls).
+- **Primary Banner Asset:** `assets/header-banner.webp` (4:1 aspect ratio, full-bleed header background with `LINKS_AI // v2.0` on the left, symmetrical wireframe Mustang GT500 in the center, and clean dark space on the right for overlaid live controls).
 
 ---
 
@@ -29,6 +29,7 @@ Define all colors as CSS custom properties in `:root`. Do not hardcode hex value
 
   /* Typography */
   --text-primary: #E6F4F9;   /* Main data & body text (>12:1 contrast on void) */
+  --text-secondary: #A9C7D8; /* Subtitles, status lines, secondary values */
   --text-muted: #7FA3B8;     /* Labels, timestamps, secondary metadata */
 
   /* Status Semantics */
@@ -60,6 +61,7 @@ Typography pairs a crisp UI sans stack (`Inter` / system sans) for navigation an
    - Access modal prompts only if an API endpoint requires authorization.
 5. **Fixed Bottom Exec Status Bar (`#execBar`):**
    - Collapsible live execution log (`.hud-exec-bar`), inline clickable 17-character VIN recall links inside log lines, and a compact **Recent VINs** bar capped at `5` most recent VIN chips (`MAX_RECENT_VINS = 5`).
-6. **PWA & Responsive Behavior:**
-   - Installable on iOS/Android via `manifest.webmanifest` (`192x192`, `512x512`, `maskable`, `apple-touch-icon`).
-   - Below desktop breakpoints, columns stack vertically with touch-friendly control targets.
+6. **PWA, PDF/Photo Viewers & Responsive Behavior:**
+   - Installable on iOS/Android via `manifest.webmanifest` and standalone `auction-scanner.webmanifest` (`192x192`, `512x512`, `maskable`, `apple-touch-icon`), with `share_target` routing shared links directly into `pdf-viewer.html`.
+   - `pdf-viewer.html` opens full-width horizontally by default, syncs the `6:30` tab timer, and highlights 23 CarMax-aligned option presets in colorblind-safe yellow over PDF.js text spans.
+   - Below desktop breakpoints, columns stack vertically with the center vehicle module column ordered first, followed by left and right link sidebars.

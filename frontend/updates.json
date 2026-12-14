@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-14",
+    "note": "Added Bentley manuals & recall support, Rear Entertainment / DVD PDF preset, improved VIN paste/WMI detection, PDF Viewer printing, and offline photo/PWA reliability."
+  },
+  {
     "date": "2026-12-13",
     "note": "Enlarged the header timer readout by removing its label, removed the redundant Decode VIN button (VINs auto-decode on entry), and reordered Universal Modules."
   },

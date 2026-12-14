@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#090E17">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#070E18">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -27,20 +28,17 @@
   <header class="hud-header-shell">
     <div class="hud-banner" role="banner" aria-label="VIN Links v:ai2.0 Header">
       <div class="hud-banner-overlay" aria-label="Live Telemetry & Timer">
-        <span class="hud-system-pill">
+        <span class="hud-system-pill" id="onlineStatusPill">
           <span class="hud-pulse-dot" id="apiStatusDot"></span>
-          ONLINE
+          <span id="onlineStatusLabel">ONLINE</span>
         </span>
 
         <!-- HUD Timer synced to Tab Title + Click-Anywhere Background Start -->
         <div class="hud-timer-module" id="hudTimerBox" title="Also starts by clicking any background space">
-          <div class="hud-timer-meta">
-            <span class="hud-timer-label">Timer (BG / Tab)</span>
-            <div class="hud-timer-readout-row">
-              <button type="button" class="hud-btn hud-btn-xs hud-btn-step" id="btnTimerSub10" title="Subtract 10 seconds" aria-label="Subtract 10 seconds">&minus;</button>
-              <span class="hud-timer-readout" id="hudTimerValue">06:30</span>
-              <button type="button" class="hud-btn hud-btn-xs hud-btn-step" id="btnTimerAdd10" title="Add 10 seconds" aria-label="Add 10 seconds">+</button>
-            </div>
+          <div class="hud-timer-readout-row">
+            <button type="button" class="hud-btn hud-btn-xs hud-btn-step" id="btnTimerSub10" title="Subtract 10 seconds" aria-label="Subtract 10 seconds">&minus;</button>
+            <span class="hud-timer-readout" id="hudTimerValue">06:30</span>
+            <button type="button" class="hud-btn hud-btn-xs hud-btn-step" id="btnTimerAdd10" title="Add 10 seconds" aria-label="Add 10 seconds">+</button>
           </div>
           <div class="hud-timer-actions">
             <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnTimerToggle">Start</button>
@@ -96,7 +94,16 @@
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="8" x2="7" y2="16"></line><line x1="11" y1="8" x2="11" y2="16"></line><line x1="14" y1="8" x2="14" y2="16"></line><line x1="17" y1="8" x2="17" y2="16"></line></svg>
           Scan VIN
         </button>
-        <button type="button" class="hud-btn hud-btn-primary" id="btnDecodeVin">Decode VIN</button>
+        <button
+          type="button"
+          class="hud-btn hud-btn-secondary hud-btn-cfx"
+          id="btnCfxHistory"
+          data-action="cfx_history"
+          title="CFX History report — available only for partnered dealer inventory vehicles"
+          aria-label="Pull CFX History report (available only for partnered dealer inventory vehicles)"
+        >
+          CFX History <span class="hud-btn-note">Partner Inv. Only</span>
+        </button>
       </div>
 
       <div class="hud-active-vehicle" id="activeVehiclePill">
@@ -144,44 +151,7 @@
           <input type="text" class="hud-input" id="fCyl" placeholder="Cyl (e.g., 4)" aria-label="Cylinders">
           <button type="button" class="hud-btn hud-btn-primary" id="btnLaunchCarmax">Search CarMax</button>
 
-          <div class="hud-options-wrap">
-            <label><input type="checkbox" value="navigation-system" name="options"> Navigation</label>
-            <label><input type="checkbox" value="no-navigation-system" name="options"> No Nav</label>
-            <label><input type="checkbox" value="dvd-video-system" name="options"> DVD</label>
-            <label><input type="checkbox" value="no-dvd-video-system" name="options"> No DVD</label>
-            <label><input type="checkbox" value="blu-ray-video-system" name="options"> Blu-Ray</label>
-            <label><input type="checkbox" value="premium-sound" name="options"> Premium Sound</label>
-            <label><input type="checkbox" value="sunroof(s)" name="options"> Sunroof</label>
-            <label><input type="checkbox" value="no-sunroof(s)" name="options"> No Sunroof</label>
-            <label><input type="checkbox" value="panoramic-sunroof" name="options"> Pano Sunroof</label>
-            <label><input type="checkbox" value="no-panoramic-sunroof" name="options"> No Pano</label>
-            <label><input type="checkbox" value="skylight(s)" name="options"> Skylight</label>
-            <label><input type="checkbox" value="alloy-wheels" name="options"> Alloy Wheels</label>
-            <label><input type="checkbox" value="no-alloy-wheels" name="options"> Steel Wheels</label>
-            <label><input type="checkbox" value="20-inch-plus-wheels" name="options"> 20"+ Wheels</label>
-            <label><input type="checkbox" value="no-20-inch-plus-wheels" name="options"> Under 20"</label>
-            <label><input type="checkbox" value="soft-top" name="options"> Soft Top</label>
-            <label><input type="checkbox" value="hard-top" name="options"> Hard Top</label>
-            <label><input type="checkbox" value="2wd" name="options"> 2WD</label>
-            <label><input type="checkbox" value="4wdawd" name="options"> 4WD/AWD</label>
-            <label><input type="checkbox" value="manual-transmission" name="options"> Manual</label>
-            <label><input type="checkbox" value="automatic-transmission" name="options"> Automatic</label>
-            <label><input type="checkbox" value="diesel-engine" name="options"> Diesel</label>
-            <label><input type="checkbox" value="turbo-charged-engine" name="options"> Turbocharged</label>
-            <label><input type="checkbox" value="3rd-rear-seat" name="options"> 3rd Row</label>
-            <label><input type="checkbox" value="cloth-seats" name="options"> Cloth</label>
-            <label><input type="checkbox" value="leatherette-seats" name="options"> Leatherette</label>
-            <label><input type="checkbox" value="leatherette-&-cloth" name="options"> Leatherette/Cloth</label>
-            <label><input type="checkbox" value="leather-seats" name="options"> Leather</label>
-            <label><input type="checkbox" value="leather-&-suede-seats" name="options"> Leather/Suede</label>
-            <label><input type="checkbox" value="2d-coupe" name="options"> 2D Coupe</label>
-            <label><input type="checkbox" value="2d-convertible" name="options"> 2D Conv</label>
-            <label><input type="checkbox" value="2d-regular-cab" name="options"> 2D Reg Cab</label>
-            <label><input type="checkbox" value="2d-extended-cab" name="options"> 2D Ext Cab</label>
-            <label><input type="checkbox" value="4d-extended-cab" name="options"> 4D Ext Cab</label>
-            <label><input type="checkbox" value="4d-crew-cab" name="options"> 4D Crew Cab</label>
-            <label><input type="checkbox" value="4d-extended-crew-cab" name="options"> 4D Ext Crew</label>
-          </div>
+          <div class="hud-options-wrap" id="carmaxOptionsWrap"></div>
         </div>
       </div>
 
@@ -215,7 +185,7 @@
           <span class="hud-panel-title">MINI Order &amp; Pricing Guides:</span>
           <input type="text" class="hud-input" id="myear" placeholder="Year" size="6">
           <input type="text" class="hud-input" id="mmodel" placeholder="Model (e.g., Cooper S)" size="16">
-          <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide">Search MINI Guides</button>
+          <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide" data-no-vin="true">Search MINI Guides</button>
         </div>
         <!-- Inline Stellantis Server Selector (shown when CHRYSLER/JEEP/DODGE/RAM active) -->
         <div class="hud-inline-inputs" id="fcaServerBar" style="display: none;">
@@ -235,7 +205,7 @@
       <!-- Vehicle Owner's Manuals (Collapsible Quick Grid) -->
       <div class="hud-panel">
         <div class="hud-panel-header">
-          <h2 class="hud-panel-title">Vehicle Owner's Manuals (31 Brands)</h2>
+          <h2 class="hud-panel-title" id="manualsHeading">Vehicle Owner's Manuals (32 Brands)</h2>
           <button type="button" class="hud-btn hud-btn-xs" id="btnToggleManuals">Hide Manuals</button>
         </div>
         <div class="hud-manuals-grid" id="manualsGrid"></div>
@@ -298,9 +268,9 @@
         <button type="button" class="hud-btn hud-btn-xs" id="btnCloseScanner">Close &times;</button>
       </div>
       <div class="hud-modal-body">
-        <div class="hud-scanner-stage">
+        <div class="hud-scanner-stage" id="scannerStage">
           <video id="scannerVideo" class="hud-scanner-video" autoplay muted playsinline></video>
-          <div class="hud-scanner-reticle" aria-hidden="true"></div>
+          <div class="hud-scanner-reticle" id="scannerReticle" aria-hidden="true"></div>
         </div>
         <div class="hud-scanner-status" id="scannerStatus">Starting camera...</div>
         <div class="hud-scanner-controls">
@@ -308,6 +278,8 @@
           <button type="button" class="hud-btn" id="btnScannerPhoto" title="Pick a sticker photo or paste screenshot (Ctrl+V)">Pick Photo</button>
           <input type="file" id="scannerFileInput" accept="image/*" class="is-hidden">
           <button type="button" class="hud-chip is-active" id="btnScannerAutoOcr" aria-pressed="true">Auto Text: ON</button>
+          <button type="button" class="hud-chip is-active" id="btnScannerOrientLock" aria-pressed="true" title="Lock screen orientation while camera is open">Orient Lock: ON</button>
+          <button type="button" class="hud-btn" id="btnScannerReticle" title="Switch guide frame for horizontal or vertical barcodes">Guide: Horz</button>
           <button type="button" class="hud-btn" id="btnScannerZoom">Zoom: 1x</button>
           <button type="button" class="hud-btn is-hidden" id="btnScannerTorch" aria-pressed="false">Light</button>
           <button type="button" class="hud-btn hud-btn-primary is-hidden" id="btnScannerUseVin">Use VIN</button>

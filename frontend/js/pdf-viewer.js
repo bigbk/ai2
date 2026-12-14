@@ -1,4 +1,13 @@
-import { getActionUrl, getAuthToken, getClientId, getProxyOcrUrl, getProxyPdfUrl, getServiceUrl } from "./api.js";
+import {
+    formatApiErrorDetail,
+    getActionUrl,
+    getAuthToken,
+    getClientId,
+    getProxyOcrUrl,
+    getProxyPdfUrl,
+    getServiceUrl,
+    openActionRedirect,
+} from "./api.js";
 import { attachSharedTabTimer } from "./timer.js";
 import {
     OPTION_PRESETS,
@@ -17,6 +26,127 @@ const FCA_MULTI_SERVER_ACTIONS = new Set([
     "dodge_build_sheet",
 ]);
 
+export function sanitizeExternalHttpUrl(raw, { allowHttp = false } = {}) {
+    const candidate = typeof raw === "string" ? raw.trim() : "";
+    if (!candidate) return "";
+    try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol === "https:") return parsed.href;
+        if (allowHttp && parsed.protocol === "http:") return parsed.href;
+        return "";
+    } catch {
+        return "";
+    }
+}
+
+function stripTrailingUrlPunctuation(rawUrl) {
+    let out = String(rawUrl || "").trim();
+    while (/[.,;:!?]$/.test(out)) {
+        out = out.slice(0, -1);
+    }
+    while (out.endsWith(")")) {
+        const opens = (out.match(/\(/g) || []).length;
+        const closes = (out.match(/\)/g) || []).length;
+        if (closes > opens) out = out.slice(0, -1);
+        else break;
+    }
+    return out;
+}
+
+export function resolveInitialPdfUrl(searchParams) {
+    if (!searchParams || typeof searchParams.get !== "function") return "";
+    const direct = (searchParams.get("pdf_url") || searchParams.get("url") || "").trim();
+    if (direct) {
+        return sanitizeExternalHttpUrl(direct, { allowHttp: false });
+    }
+    const sharedText = searchParams.get("text") || "";
+    const match = sharedText.match(/https:\/\/[^\s<>"{}|\\^`[\]]+/i);
+    if (!match) return "";
+    return sanitizeExternalHttpUrl(stripTrailingUrlPunctuation(match[0]), { allowHttp: false });
+}
+
+const VIN_TRANSLIT = {
+    A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,
+    J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9,
+    S: 2, T: 3, U: 4, V: 5, W: 6, X: 7, Y: 8, Z: 9,
+};
+const VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
+
+function isValidVinCheckDigit(candidate) {
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(candidate)) return false;
+    let sum = 0;
+    for (let i = 0; i < 17; i += 1) {
+        const ch = candidate[i];
+        const val = ch >= "0" && ch <= "9" ? Number(ch) : VIN_TRANSLIT[ch];
+        if (val === undefined) return false;
+        sum += val * VIN_WEIGHTS[i];
+    }
+    const rem = sum % 11;
+    const expected = rem === 10 ? "X" : String(rem);
+    return candidate[8] === expected;
+}
+
+export function detectVinFromPdf(text = "", filename = "") {
+    if (filename) {
+        const fnMatch = String(filename).toUpperCase().match(/(?:^|[^A-Z0-9])([A-HJ-NPR-Z0-9]{17})(?:[^A-Z0-9]|$)/);
+        if (fnMatch?.[1] && /[A-Z]/.test(fnMatch[1]) && /\d/.test(fnMatch[1])) {
+            return fnMatch[1];
+        }
+    }
+    const upperText = String(text || "").toUpperCase();
+    if (!upperText) return "";
+
+    const labeledMatch = upperText.match(
+        /(?:VIN|V\.I\.N\.|VEHICLE IDENTIFICATION(?:\s+NUMBER)?)\s*[:#-]?\s*([A-HJ-NPR-Z0-9]{17})\b/,
+    );
+    if (labeledMatch?.[1] && /[A-Z]/.test(labeledMatch[1]) && /\d/.test(labeledMatch[1])) {
+        return labeledMatch[1];
+    }
+
+    const candidates = upperText.match(/\b[A-HJ-NPR-Z0-9]{17}\b/g) || [];
+    let fallback = "";
+    for (const cand of candidates) {
+        if (!/[A-Z]/.test(cand) || !/\d/.test(cand)) continue;
+        if (isValidVinCheckDigit(cand)) return cand;
+        if (!fallback) fallback = cand;
+    }
+    return fallback;
+}
+
+function parseOptionTerms(raw) {
+    return String(raw || "")
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 2);
+}
+
+/**
+ * Analyze extracted PDF lines against one or more free-text option/package keywords.
+ */
+export function analyzePdfOptions(pages, queryInput) {
+    const terms = parseOptionTerms(queryInput);
+    return terms.map((term) => {
+        const needle = normalizeForMatch(term).toLowerCase();
+        const matches = [];
+        for (const page of pages || []) {
+            let pageHitIdx = 0;
+            for (const line of page.lines || []) {
+                if (normalizeForMatch(line).toLowerCase().includes(needle)) {
+                    matches.push({ pageNum: page.pageNum, line, pageHitIdx });
+                    pageHitIdx += 1;
+                }
+            }
+        }
+        return {
+            term,
+            found: matches.length > 0,
+            count: matches.length,
+            matches: matches.slice(0, 8),
+        };
+    });
+}
+
+if (typeof document !== "undefined") {
 const params = new URLSearchParams(window.location.search);
 const kind = params.get("kind") === "service" ? "service" : "action";
 const targetId = params.get("id") || "";
@@ -25,13 +155,6 @@ const year = params.get("year") || "";
 const make = params.get("make") || "";
 const model = params.get("model") || "";
 const trim = params.get("trim") || "";
-function resolveInitialPdfUrl(searchParams) {
-    const direct = (searchParams.get("pdf_url") || searchParams.get("url") || "").trim();
-    if (direct) return direct;
-    const sharedText = searchParams.get("text") || "";
-    const match = sharedText.match(/https:\/\/[^\s<>"{}|\\^`[\]]+/i);
-    return match ? match[0] : "";
-}
 const initialPdfUrl = resolveInitialPdfUrl(params);
 const initialPdfOcr = params.get("ocr") === "1" || params.get("ocr") === "true";
 const docTitle = params.get("title") || targetId.replace(/_/g, " ").toUpperCase() || "PDF Document";
@@ -95,6 +218,11 @@ let extractedPages = []; // [{ pageNum, text, lines }]
 let fullExtractedText = "";
 let pdfjsLibPromise = null;
 let renderGeneration = 0;
+let loadGeneration = 0;
+let activeFetchController = null;
+let activeRenderTask = null;
+let hiddenPrintFrame = null;
+let optionInputTimer = null;
 let highlightMode = "all"; // "all" | "solo" | "none"
 let activeSoloPresetId = null;
 let pageLineModels = []; // [{ pageNum, spans, lineText, charMap }]
@@ -142,61 +270,14 @@ function buildBackendUrl(withWrapperFlag = false) {
     return getActionUrl(targetId, query);
 }
 
-const VIN_TRANSLIT = {
-    A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,
-    J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9,
-    S: 2, T: 3, U: 4, V: 5, W: 6, X: 7, Y: 8, Z: 9,
-};
-const VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
-
-function isValidVinCheckDigit(candidate) {
-    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(candidate)) return false;
-    let sum = 0;
-    for (let i = 0; i < 17; i += 1) {
-        const ch = candidate[i];
-        const val = ch >= "0" && ch <= "9" ? Number(ch) : VIN_TRANSLIT[ch];
-        if (val === undefined) return false;
-        sum += val * VIN_WEIGHTS[i];
-    }
-    const rem = sum % 11;
-    const expected = rem === 10 ? "X" : String(rem);
-    return candidate[8] === expected;
-}
-
-export function detectVinFromPdf(text = "", filename = "") {
-    if (filename) {
-        const fnMatch = String(filename).toUpperCase().match(/(?:^|[^A-Z0-9])([A-HJ-NPR-Z0-9]{17})(?:[^A-Z0-9]|$)/);
-        if (fnMatch?.[1] && /[A-Z]/.test(fnMatch[1]) && /\d/.test(fnMatch[1])) {
-            return fnMatch[1];
-        }
-    }
-    const upperText = String(text || "").toUpperCase();
-    if (!upperText) return "";
-
-    const labeledMatch = upperText.match(
-        /(?:VIN|V\.I\.N\.|VEHICLE IDENTIFICATION(?:\s+NUMBER)?)\s*[:#-]?\s*([A-HJ-NPR-Z0-9]{17})\b/,
-    );
-    if (labeledMatch?.[1] && /[A-Z]/.test(labeledMatch[1]) && /\d/.test(labeledMatch[1])) {
-        return labeledMatch[1];
-    }
-
-    const candidates = upperText.match(/\b[A-HJ-NPR-Z0-9]{17}\b/g) || [];
-    let fallback = "";
-    for (const cand of candidates) {
-        if (!/[A-Z]/.test(cand) || !/\d/.test(cand)) continue;
-        if (isValidVinCheckDigit(cand)) return cand;
-        if (!fallback) fallback = cand;
-    }
-    return fallback;
-}
-
 function updateMmrLink(candidateVin) {
     const clean = String(candidateVin || "").trim().toUpperCase();
     if (/^[A-HJ-NPR-Z0-9]{17}$/.test(clean)) {
         activeVin = clean;
         elVinBadge.textContent = `VIN: ${activeVin}`;
         if (btnMmrLink) {
-            btnMmrLink.href = getActionUrl("manheim_mmr", { vin: activeVin });
+            btnMmrLink.href = "#";
+            btnMmrLink.dataset.mmrVin = activeVin;
             btnMmrLink.title = `Open Manheim MMR lookup for ${activeVin}`;
             btnMmrLink.classList.remove("is-hidden");
         }
@@ -205,9 +286,21 @@ function updateMmrLink(candidateVin) {
     activeVin = "";
     if (btnMmrLink) {
         btnMmrLink.href = "#";
+        delete btnMmrLink.dataset.mmrVin;
         btnMmrLink.classList.add("is-hidden");
     }
 }
+
+btnMmrLink?.addEventListener("click", (e) => {
+    const targetVin = btnMmrLink.dataset.mmrVin || activeVin;
+    if (!targetVin) return;
+    e.preventDefault();
+    openActionRedirect("manheim_mmr", { vin: targetVin }, {
+        onError: (err) => {
+            elTextStats.textContent = `MMR launch failed: ${err?.message || "unavailable"}`;
+        },
+    });
+});
 
 const sharedTabTimer = attachSharedTabTimer({
     getBaseTitle: () => baseDocTitle,
@@ -233,7 +326,9 @@ function setDocumentTitle(nextTitle) {
 }
 
 function resolveDirectOpenUrl() {
-    if (sourceState.mode === "url" && sourceState.url) return sourceState.url;
+    if (sourceState.mode === "url" && sourceState.url) {
+        return sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
+    }
     if (sourceState.mode === "local") return currentBlobUrl || "#";
     return targetId ? buildBackendUrl(false) : "#";
 }
@@ -261,8 +356,9 @@ function initHeader() {
         elVinBadge.textContent = sourceState.ocr ? "URL + OCR" : "DIRECT URL";
         updateMmrLink(detectVinFromPdf("", sourceState.url));
         elServerWrap.classList.add("is-hidden");
-        btnRaw.href = sourceState.ocr ? buildBackendUrl(false) : sourceState.url;
-        elErrorRawLink.href = sourceState.url;
+        const safeSourceUrl = sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
+        btnRaw.href = sourceState.ocr ? buildBackendUrl(false) : safeSourceUrl;
+        elErrorRawLink.href = safeSourceUrl;
         return;
     }
 
@@ -334,6 +430,40 @@ function clearBlobUrl() {
     }
 }
 
+function abortActiveFetch() {
+    if (activeFetchController) {
+        activeFetchController.abort();
+        activeFetchController = null;
+    }
+}
+
+async function destroyCurrentPdfDoc() {
+    renderGeneration += 1;
+    if (activeRenderTask) {
+        try {
+            activeRenderTask.cancel();
+        } catch {
+            // Ignore cancellation errors
+        }
+        activeRenderTask = null;
+    }
+    if (elPagesContainer) {
+        elPagesContainer.querySelectorAll("canvas").forEach((c) => {
+            c.width = 0;
+            c.height = 0;
+        });
+    }
+    if (pdfDoc) {
+        const prev = pdfDoc;
+        pdfDoc = null;
+        try {
+            await prev.destroy();
+        } catch {
+            // Ignore worker teardown errors
+        }
+    }
+}
+
 function parseFilename(disposition) {
     if (!disposition) return;
     const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^\";]+)/i);
@@ -369,11 +499,24 @@ function computeFitPageScale(page) {
 async function renderAllPages(pdfjsLib) {
     if (!pdfDoc) return;
     const gen = ++renderGeneration;
+    if (activeRenderTask) {
+        try {
+            activeRenderTask.cancel();
+        } catch {
+            // Ignore
+        }
+        activeRenderTask = null;
+    }
+    elPagesContainer.querySelectorAll("canvas").forEach((c) => {
+        c.width = 0;
+        c.height = 0;
+    });
     elPagesContainer.replaceChildren();
     pageLineModels = [];
 
-    const firstPage = await pdfDoc.getPage(1);
-    if (gen !== renderGeneration) return;
+    const docRef = pdfDoc;
+    const firstPage = await docRef.getPage(1);
+    if (gen !== renderGeneration || pdfDoc !== docRef) return;
     let scale = currentScale;
     if (zoomMode === "fit-width") {
         scale = computeFitWidthScale(firstPage);
@@ -390,9 +533,10 @@ async function renderAllPages(pdfjsLib) {
     const baseDpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const maxCanvasPixels = 16000000;
 
-    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
-        if (gen !== renderGeneration) return;
-        const page = pageNum === 1 ? firstPage : await pdfDoc.getPage(pageNum);
+    for (let pageNum = 1; pageNum <= docRef.numPages; pageNum += 1) {
+        if (gen !== renderGeneration || pdfDoc !== docRef) return;
+        const page = pageNum === 1 ? firstPage : await docRef.getPage(pageNum);
+        if (gen !== renderGeneration || pdfDoc !== docRef) return;
         const viewport = page.getViewport({ scale, rotation: rotationDeg });
         const rawPixels = viewport.width * viewport.height * baseDpr * baseDpr;
         const dpr = rawPixels > maxCanvasPixels
@@ -406,7 +550,7 @@ async function renderAllPages(pdfjsLib) {
 
         const pageHdr = document.createElement("div");
         pageHdr.className = "hud-pdf-page-hdr";
-        pageHdr.textContent = `PAGE ${pageNum} / ${pdfDoc.numPages}`;
+        pageHdr.textContent = `PAGE ${pageNum} / ${docRef.numPages}`;
 
         const canvasWrap = document.createElement("div");
         canvasWrap.className = "hud-pdf-canvas-wrap";
@@ -431,11 +575,23 @@ async function renderAllPages(pdfjsLib) {
         card.append(pageHdr, canvasWrap);
         elPagesContainer.appendChild(card);
 
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        if (gen !== renderGeneration) return;
+        const renderTask = page.render({ canvasContext: ctx, viewport });
+        activeRenderTask = renderTask;
+        try {
+            await renderTask.promise;
+        } catch (err) {
+            if (err?.name === "RenderingCancelledException" || gen !== renderGeneration) {
+                return;
+            }
+            throw err;
+        } finally {
+            if (activeRenderTask === renderTask) activeRenderTask = null;
+        }
+        if (gen !== renderGeneration || pdfDoc !== docRef) return;
 
         // Build selectable + searchable PDF.js text layer
         const textContent = await page.getTextContent();
+        if (gen !== renderGeneration || pdfDoc !== docRef) return;
         if (pdfjsLib.TextLayer) {
             const tl = new pdfjsLib.TextLayer({
                 textContentSource: textContent,
@@ -443,10 +599,13 @@ async function renderAllPages(pdfjsLib) {
                 viewport,
             });
             await tl.render();
+            if (gen !== renderGeneration || pdfDoc !== docRef) return;
         }
         pageLineModels.push(...buildPageLineModels(pageNum, textLayerDiv));
+        page.cleanup?.();
     }
 
+    if (gen !== renderGeneration || pdfDoc !== docRef) return;
     scanDocumentPresets();
     applyDocumentHighlights();
     renderPresetChips();
@@ -457,12 +616,15 @@ async function renderAllPages(pdfjsLib) {
  * Extract structured plain text from every page cleanly so Phase 2 option analysis
  * and instant keyword checks share a single normalized representation.
  */
-async function extractAllText() {
-    if (!pdfDoc) return;
-    extractedPages = [];
-    for (let p = 1; p <= pdfDoc.numPages; p += 1) {
-        const page = await pdfDoc.getPage(p);
+async function extractAllText(expectedDoc = pdfDoc) {
+    if (!expectedDoc || pdfDoc !== expectedDoc) return;
+    const nextPages = [];
+    for (let p = 1; p <= expectedDoc.numPages; p += 1) {
+        if (pdfDoc !== expectedDoc) return;
+        const page = await expectedDoc.getPage(p);
+        if (pdfDoc !== expectedDoc) return;
         const content = await page.getTextContent();
+        if (pdfDoc !== expectedDoc) return;
         const lines = [];
         let curLine = [];
         let lastY = null;
@@ -486,12 +648,15 @@ async function extractAllText() {
         if (curLine.length) {
             lines.push(curLine.join(" ").replace(/\s+/g, " ").trim());
         }
-        extractedPages.push({
+        nextPages.push({
             pageNum: p,
             lines: lines.filter(Boolean),
             text: lines.join("\n"),
         });
+        page.cleanup?.();
     }
+    if (pdfDoc !== expectedDoc) return;
+    extractedPages = nextPages;
 
     fullExtractedText = extractedPages
         .map((p) => (extractedPages.length > 1 ? `--- PAGE ${p.pageNum} ---\n${p.text}` : p.text))
@@ -826,9 +991,10 @@ function renderOptionDrawer() {
             btn.textContent = `P.${m.pageNum}: ${m.line}`;
             btn.addEventListener("click", () => {
                 const normTerm = normalizeForMatch(res.term).toLowerCase();
-                const matchModel = pageLineModels.find(
+                const matchingModels = pageLineModels.filter(
                     (lm) => lm.pageNum === m.pageNum && normalizeForMatch(lm.cleanLine).toLowerCase().includes(normTerm),
                 );
+                const matchModel = matchingModels[m.pageHitIdx || 0] || matchingModels[0] || null;
                 jumpToPdfAnchor(matchModel ? { pageNum: m.pageNum, spans: matchModel.spans, anchorSpan: matchModel.spans[0] } : { pageNum: m.pageNum });
             });
             card.appendChild(btn);
@@ -920,37 +1086,6 @@ function renderOptionDrawer() {
     }
 }
 
-function parseOptionTerms(raw) {
-    return String(raw || "")
-        .split(/[,;\n]+/)
-        .map((s) => s.trim())
-        .filter((s) => s.length >= 2);
-}
-
-/**
- * Analyze extracted PDF lines against one or more free-text option/package keywords.
- */
-export function analyzePdfOptions(pages, queryInput) {
-    const terms = parseOptionTerms(queryInput);
-    return terms.map((term) => {
-        const needle = normalizeForMatch(term).toLowerCase();
-        const matches = [];
-        for (const page of pages) {
-            for (const line of page.lines) {
-                if (normalizeForMatch(line).toLowerCase().includes(needle)) {
-                    matches.push({ pageNum: page.pageNum, line });
-                }
-            }
-        }
-        return {
-            term,
-            found: matches.length > 0,
-            count: matches.length,
-            matches: matches.slice(0, 8),
-        };
-    });
-}
-
 function runOptionAnalysis(queryInput) {
     applyDocumentHighlights();
     renderOptionDrawer();
@@ -959,6 +1094,15 @@ function runOptionAnalysis(queryInput) {
 function renderIframeFallback(blob) {
     clearBlobUrl();
     currentBlobUrl = URL.createObjectURL(blob);
+    extractedPages = [];
+    fullExtractedText = "";
+    pageLineModels = [];
+    presetScanState = { totalHits: 0, matchedPresetCount: 0, countsById: {}, linesById: {} };
+    if (btnHighlightAll) btnHighlightAll.textContent = "Highlight All (0)";
+    if (btnToggleInspector) btnToggleInspector.textContent = "Search / Options";
+    if (btnCopyText) btnCopyText.disabled = true;
+    renderPresetChips();
+    renderOptionDrawer();
     const frame = document.createElement("iframe");
     frame.src = `${currentBlobUrl}#toolbar=1`;
     frame.className = "hud-pdf-fallback-frame";
@@ -966,6 +1110,7 @@ function renderIframeFallback(blob) {
     elPagesContainer.replaceChildren(frame);
     elPageCount.textContent = "Native PDF View";
     elExtractedText.value = "PDF rendered via native browser fallback (text extractor unavailable).";
+    elTextStats.textContent = "Native browser fallback active.";
 }
 
 function syncViewerOcrButton() {
@@ -1010,18 +1155,21 @@ async function runOcrOnCurrentPdf() {
     const token = getAuthToken();
     if (token) headers.Authorization = `Bearer ${token}`;
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 75000);
     try {
         const resp = await fetch(ocrUrl, {
             method: "POST",
             headers,
             body: prevBytes,
+            signal: controller.signal,
         });
         const contentType = (resp.headers.get("content-type") || "").toLowerCase();
         if (!resp.ok) {
             let detail = `OCR request returned HTTP ${resp.status}.`;
             if (contentType.includes("application/json")) {
                 const payload = await resp.json().catch(() => null);
-                if (payload?.detail) detail = payload.detail;
+                detail = formatApiErrorDetail(payload, resp.status);
             }
             throw new Error(detail);
         }
@@ -1031,6 +1179,7 @@ async function runOcrOnCurrentPdf() {
             elCacheBadge.textContent = `CACHE: ${cacheState}`;
             elCacheBadge.classList.remove("is-hidden");
         }
+        elServerBadge.className = "hud-badge hud-badge-muted";
         elServerBadge.textContent = "SERVER: OCR";
         elServerBadge.classList.remove("is-hidden");
 
@@ -1045,14 +1194,42 @@ async function runOcrOnCurrentPdf() {
         syncViewerOcrButton();
     } catch (err) {
         isRunningViewerOcr = false;
+        const errMsg = err?.name === "AbortError"
+            ? "OCR timed out after 75s. Try again in a moment."
+            : (err?.message || "unable to process PDF");
         elTitle.textContent = prevTitle;
         await renderPdfBuffer(prevBytes);
         syncViewerOcrButton();
-        elTextStats.textContent = `OCR failed: ${err?.message || "unable to process PDF"}`;
+        elTextStats.textContent = `OCR failed: ${errMsg}`;
+        elServerBadge.textContent = "OCR FAILED";
+        elServerBadge.title = errMsg;
+        elServerBadge.className = "hud-badge hud-badge-err";
+        elServerBadge.classList.remove("is-hidden");
+        if (elInspector?.classList.contains("is-hidden")) {
+            elInspector.classList.remove("is-hidden");
+            elShell?.classList.add("has-inspector");
+            btnToggleInspector?.setAttribute("aria-expanded", "true");
+        }
+        const errCard = document.createElement("div");
+        errCard.className = "hud-pdf-opt-item is-missing";
+        const errTitle = document.createElement("div");
+        errTitle.className = "hud-pdf-opt-head";
+        errTitle.textContent = "Run OCR Failed";
+        const errBody = document.createElement("div");
+        errBody.className = "text-muted-hud";
+        errBody.textContent = errMsg;
+        errCard.append(errTitle, errBody);
+        elOptionResults?.prepend(errCard);
+    } finally {
+        clearTimeout(timeoutId);
     }
 }
 
-async function renderPdfBuffer(bytes) {
+async function renderPdfBuffer(bytes, expectedLoadGen = loadGeneration) {
+    if (expectedLoadGen !== loadGeneration) return;
+    await destroyCurrentPdfDoc();
+    if (expectedLoadGen !== loadGeneration) return;
+
     currentPdfBytes = bytes;
     const blob = new Blob([currentPdfBytes], { type: "application/pdf" });
     clearBlobUrl();
@@ -1067,14 +1244,21 @@ async function renderPdfBuffer(bytes) {
     try {
         showLoading("Rendering PDF & auto-highlighting vehicle options...");
         const pdfjsLib = await loadPdfJs();
+        if (expectedLoadGen !== loadGeneration) return;
         // Pass a copy because PDF.js transfers the buffer to its Web Worker
-        pdfDoc = await pdfjsLib.getDocument({ data: currentPdfBytes.slice() }).promise;
+        const loadedDoc = await pdfjsLib.getDocument({ data: currentPdfBytes.slice() }).promise;
+        if (expectedLoadGen !== loadGeneration) {
+            await loadedDoc.destroy().catch(() => {});
+            return;
+        }
+        pdfDoc = loadedDoc;
         elPageCount.textContent = `Pages: ${pdfDoc.numPages}`;
         elLoadingState.classList.add("is-hidden");
         elReadyState?.classList.add("is-hidden");
         await renderAllPages(pdfjsLib);
-        await extractAllText();
+        await extractAllText(loadedDoc);
     } catch (renderErr) {
+        if (expectedLoadGen !== loadGeneration) return;
         console.warn("PDF.js canvas render fell back to native viewer:", renderErr);
         elLoadingState.classList.add("is-hidden");
         renderIframeFallback(blob);
@@ -1089,39 +1273,52 @@ async function loadLocalPdfFile(file) {
         return;
     }
 
+    abortActiveFetch();
+    const loadGen = ++loadGeneration;
     sourceState = { mode: "local", url: "", ocr: false, localName: file.name || "local.pdf" };
     currentFilename = file.name || "local.pdf";
     currentPdfOcrApplied = false;
     rotationDeg = 0;
     zoomMode = "fit-width";
-    elServerBadge.classList.add("is-hidden");
+    elServerBadge.className = "hud-badge hud-badge-muted is-hidden";
     elCacheBadge.classList.add("is-hidden");
     initHeader();
     showLoading(`Reading ${currentFilename}...`);
 
     try {
         const buffer = await file.arrayBuffer();
+        if (loadGen !== loadGeneration) return;
         const bytes = new Uint8Array(buffer);
         const headerText = new TextDecoder("ascii").decode(bytes.subarray(0, 16)).trimStart();
         if (!headerText.startsWith("%PDF-")) {
             showError("Invalid PDF File", `"${file.name}" is missing a valid %PDF- file header.`);
             return;
         }
-        await renderPdfBuffer(bytes);
+        await renderPdfBuffer(bytes, loadGen);
     } catch (err) {
+        if (loadGen !== loadGeneration) return;
         showError("Local File Error", err?.message || "Could not read the selected PDF file.");
     }
 }
 
 async function fetchAndRenderPdf() {
     if (sourceState.mode === "idle" || (!targetId && sourceState.mode !== "url")) {
+        abortActiveFetch();
+        await destroyCurrentPdfDoc();
         showReadyState();
         return;
     }
     if (sourceState.mode === "local") return;
 
+    abortActiveFetch();
+    const loadGen = ++loadGeneration;
+    const controller = new AbortController();
+    activeFetchController = controller;
+
     initHeader();
     const runningOcr = sourceState.mode === "url" ? sourceState.ocr : targetId.endsWith("_ocr");
+    const timeoutMs = runningOcr ? 75000 : 60000;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     currentPdfOcrApplied = runningOcr;
     showLoading(
         runningOcr
@@ -1130,7 +1327,7 @@ async function fetchAndRenderPdf() {
     );
     btnDownload.disabled = true;
     btnPrint.disabled = true;
-    elServerBadge.classList.add("is-hidden");
+    elServerBadge.className = "hud-badge hud-badge-muted is-hidden";
     elCacheBadge.classList.add("is-hidden");
 
     const fetchUrl = buildBackendUrl(true);
@@ -1142,11 +1339,13 @@ async function fetchAndRenderPdf() {
     if (token) headers.Authorization = `Bearer ${token}`;
 
     try {
-        const resp = await fetch(fetchUrl, { method: "GET", headers });
+        const resp = await fetch(fetchUrl, { method: "GET", headers, signal: controller.signal });
+        if (loadGen !== loadGeneration) return;
         const contentType = (resp.headers.get("content-type") || "").toLowerCase();
 
         const serverUsed = resp.headers.get("x-provider-server");
         if (serverUsed) {
+            elServerBadge.className = "hud-badge hud-badge-muted";
             elServerBadge.textContent = `SERVER: ${serverUsed.toUpperCase()}`;
             elServerBadge.classList.remove("is-hidden");
         }
@@ -1165,13 +1364,22 @@ async function fetchAndRenderPdf() {
             let detail = `Lookup returned HTTP ${resp.status}.`;
             if (contentType.includes("application/json")) {
                 const payload = await resp.json().catch(() => null);
-                if (payload?.detail) detail = payload.detail;
+                detail = formatApiErrorDetail(payload, resp.status);
             }
-            if (sourceState.mode === "url" && (resp.status === 403 || resp.status === 401) && sourceState.url) {
+            if (resp.status === 401) {
+                showError(
+                    "Session Passcode Required",
+                    detail || "Unlock your LinksAI session on the main VIN Links or Auction Scanner tab, then click Retry.",
+                    { hideRawLink: true },
+                );
+                return;
+            }
+            const safeDirectUrl = sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false });
+            if (sourceState.mode === "url" && resp.status === 403 && safeDirectUrl) {
                 let openedTab = false;
                 if (sourceState.userTriggered) {
                     try {
-                        openedTab = Boolean(window.open(sourceState.url, "_blank", "noopener"));
+                        openedTab = Boolean(window.open(safeDirectUrl, "_blank", "noopener"));
                     } catch {
                         openedTab = false;
                     }
@@ -1193,9 +1401,13 @@ async function fetchAndRenderPdf() {
 
         if (contentType.includes("application/json")) {
             const payload = await resp.json();
-            if (payload?.kind === "redirect" && payload.url) {
+            if (loadGen !== loadGeneration) return;
+            const safeRedirect = payload?.kind === "redirect"
+                ? sanitizeExternalHttpUrl(payload.url, { allowHttp: true })
+                : "";
+            if (safeRedirect) {
                 showLoading("Redirecting to direct provider document...");
-                window.location.replace(payload.url);
+                window.location.replace(safeRedirect);
                 return;
             }
             showError("Unexpected Response", payload?.detail || "Endpoint returned JSON instead of a PDF.");
@@ -1203,6 +1415,7 @@ async function fetchAndRenderPdf() {
         }
 
         const buffer = await resp.arrayBuffer();
+        if (loadGen !== loadGeneration) return;
         const bytes = new Uint8Array(buffer);
         const pdfHead = new TextDecoder("ascii").decode(bytes.subarray(0, 16)).trimStart();
         if (!pdfHead.startsWith("%PDF-")) {
@@ -1214,9 +1427,18 @@ async function fetchAndRenderPdf() {
             );
             return;
         }
-        await renderPdfBuffer(bytes);
+        await renderPdfBuffer(bytes, loadGen);
     } catch (err) {
-        showError("Connection Error", err?.message || "Could not load the PDF document.");
+        if (loadGen !== loadGeneration || (err?.name === "AbortError" && activeFetchController !== controller)) {
+            return;
+        }
+        const msg = err?.name === "AbortError"
+            ? "The document lookup timed out. Click Retry to try again."
+            : (err?.message || "Could not load the PDF document.");
+        showError("Connection Error", msg);
+    } finally {
+        clearTimeout(timeoutId);
+        if (activeFetchController === controller) activeFetchController = null;
     }
 }
 
@@ -1233,15 +1455,16 @@ elFormLoadUrl?.addEventListener("submit", (e) => {
         showError("Missing URL", "Paste a valid https:// PDF URL before clicking Load PDF URL.");
         return;
     }
-    if (!rawUrl.toLowerCase().startsWith("https://")) {
-        showError("Invalid URL Scheme", "Only https:// PDF URLs are supported.");
+    const safeUrl = sanitizeExternalHttpUrl(rawUrl, { allowHttp: false });
+    if (!safeUrl) {
+        showError("Invalid URL Scheme", "Only valid https:// PDF URLs are supported.");
         return;
     }
     rotationDeg = 0;
     zoomMode = "fit-width";
     sourceState = {
         mode: "url",
-        url: rawUrl,
+        url: safeUrl,
         ocr: Boolean(elChkUrlOcr?.checked),
         localName: "",
         userTriggered: true,
@@ -1364,7 +1587,10 @@ elOptionInput?.addEventListener("keydown", (e) => {
 });
 
 elOptionInput?.addEventListener("input", () => {
-    runOptionAnalysis(elOptionInput.value);
+    clearTimeout(optionInputTimer);
+    optionInputTimer = setTimeout(() => {
+        runOptionAnalysis(elOptionInput.value);
+    }, 120);
 });
 
 btnHighlightAll?.addEventListener("click", () => {
@@ -1429,8 +1655,28 @@ btnDownload?.addEventListener("click", () => {
 
 btnPrint?.addEventListener("click", () => {
     if (!currentBlobUrl) return;
-    const printWin = window.open(currentBlobUrl, "_blank", "noopener");
-    printWin?.addEventListener("load", () => printWin.print(), { once: true });
+    try {
+        if (!hiddenPrintFrame) {
+            hiddenPrintFrame = document.createElement("iframe");
+            hiddenPrintFrame.id = "pdfHiddenPrintFrame";
+            hiddenPrintFrame.setAttribute("aria-hidden", "true");
+            hiddenPrintFrame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+            document.body.appendChild(hiddenPrintFrame);
+        }
+        hiddenPrintFrame.onload = () => {
+            try {
+                hiddenPrintFrame.contentWindow?.focus();
+                hiddenPrintFrame.contentWindow?.print();
+            } catch {
+                const w = window.open(currentBlobUrl, "_blank");
+                w?.addEventListener?.("load", () => w.print(), { once: true });
+            }
+        };
+        hiddenPrintFrame.src = currentBlobUrl;
+    } catch {
+        const w = window.open(currentBlobUrl, "_blank");
+        w?.addEventListener?.("load", () => w.print(), { once: true });
+    }
 });
 
 document.getElementById("btnRetryPdf")?.addEventListener("click", () => {
@@ -1438,8 +1684,13 @@ document.getElementById("btnRetryPdf")?.addEventListener("click", () => {
 });
 
 window.addEventListener("beforeunload", () => {
+    abortActiveFetch();
+    destroyCurrentPdfDoc();
     clearBlobUrl();
     sharedTabTimer.destroy();
+    hiddenPrintFrame?.remove();
+    hiddenPrintFrame = null;
 });
 
 fetchAndRenderPdf();
+}

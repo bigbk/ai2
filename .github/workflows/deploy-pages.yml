@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -22,6 +20,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Validate Frontend JS, JSON, and Service Worker App Shell
+        run: |
+          set -euo pipefail
+          for f in frontend/js/*.js frontend/sw.js; do
+            node --check "$f"
+          done
+          for j in frontend/data/links.json frontend/updates.json frontend/manifest.webmanifest frontend/auction-scanner.webmanifest; do
+            python3 -m json.tool "$j" >/dev/null
+          done
+          node - <<'EOF'
+          const fs = require("fs");
+          const path = require("path");
+          const sw = fs.readFileSync("frontend/sw.js", "utf8");
+          const m = sw.match(/const\s+APP_SHELL\s*=\s*\[([\s\S]*?)\];/);
+          if (!m) throw new Error("APP_SHELL array not found in frontend/sw.js");
+          const urls = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+          if (urls.length < 15) throw new Error("Unexpectedly small APP_SHELL list");
+          for (const u of urls) {
+            if (u === "./") continue;
+            const rel = u.replace(/^\.\//, "");
+            const full = path.join("frontend", rel);
+            if (!fs.existsSync(full)) {
+              throw new Error(`Missing APP_SHELL file referenced by sw.js: ${full}`);
+            }
+          }
+          console.log(`Validated ${urls.length} APP_SHELL entries cleanly.`);
+          EOF
+
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
@@ -32,6 +58,9 @@ jobs:
 
   deploy:
     needs: build
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
