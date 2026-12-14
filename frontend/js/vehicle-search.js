@@ -150,19 +150,30 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     const cleanVin = String(activeVin || vehicleState?.vin || "").trim().toUpperCase();
 
     if (site === "carmax") {
+        const cleanYear = String(year || "").replace(/[^0-9]/g, "");
         const cleanCyl = String(cylinders || "").replace(/[^0-9]/g, "");
         const cyl = cleanCyl ? `cylinders-${cleanCyl}` : "";
-        const segments = [
-            slugifyCarMax(year),
-            slugifyCarMax(make),
-            slugifyCarMax(model),
-            slugifyCarMax(trim),
+        const cleanTerm = (val) => String(val || "").trim().replace(/\s+/g, " ");
+        const searchTerms = [
+            cleanYear,
+            cleanTerm(make),
+            cleanTerm(model),
+            cleanTerm(trim),
             cyl,
-            ...selectedOptions,
+            ...(Array.isArray(selectedOptions) ? selectedOptions.map((opt) => cleanTerm(opt)) : []),
         ].filter(Boolean);
-        return segments.length
-            ? `https://www.carmax.com/cars/${segments.join("/")}?zip=21162&sort=4&distance=all`
-            : "https://www.carmax.com/cars";
+        if (!searchTerms.length) {
+            return "https://www.carmax.com/cars";
+        }
+        const qs = new URLSearchParams();
+        qs.set("search", searchTerms.join(" "));
+        qs.set("zip", "21162");
+        qs.set("sort", "4");
+        qs.set("distance", "all");
+        if (/^\d{4}$/.test(cleanYear)) {
+            qs.set("Year", `${cleanYear}-${cleanYear}`);
+        }
+        return `https://www.carmax.com/cars?${qs.toString()}`;
     }
     if (site === "carvana") {
         const ms = slugifyHyphen(make);

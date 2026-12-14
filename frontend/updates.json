@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-14",
+    "note": "Updated CarMax inventory search to use CarMax's current query-based search and exact model-year filtering across both the main page and Auction Scanner."
+  },
+  {
+    "date": "2026-12-14",
     "note": "Added Bentley manuals & recall support, Rear Entertainment / DVD PDF preset, improved VIN paste/WMI detection, PDF Viewer printing, and offline photo/PWA reliability."
   },
   {
