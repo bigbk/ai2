@@ -317,6 +317,33 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     let trimVerifyGeneration = 0;
     let userEditedTrim = false;
+    let jdpStatus = { blocked: false, cooldownSec: 0 };
+
+    function styleJdPowerBadge(badgeEl) {
+        if (!badgeEl) return;
+        if (jdpStatus.blocked) {
+            const mins = Math.max(1, Math.ceil((jdpStatus.cooldownSec || 60) / 60));
+            badgeEl.className = "hud-badge hud-badge-warn";
+            badgeEl.textContent = "DIRECT LINK";
+            badgeEl.title = `J.D. Power server PDF in cooldown (~${mins}m left) — opens directly in browser`;
+        } else {
+            badgeEl.className = "hud-badge hud-badge-ok";
+            badgeEl.textContent = "1-CLICK";
+            badgeEl.title = "Server-built searchable J.D. Power PDF with auto-highlighted options";
+        }
+    }
+
+    function applyJdPowerStatus(blocked, cooldownSec = 0) {
+        const nextBlocked = Boolean(blocked);
+        const nextSec = Math.max(0, Number(cooldownSec) || 0);
+        const changed = nextBlocked !== jdpStatus.blocked;
+        jdpStatus = { blocked: nextBlocked, cooldownSec: nextSec };
+        document.querySelectorAll("[data-jdp-status-badge]").forEach(styleJdPowerBadge);
+        if (changed && nextBlocked) {
+            const mins = Math.max(1, Math.ceil((nextSec || 60) / 60));
+            appendLog("warn", `J.D. Power server fetch in cooldown (~${mins}m) — link opens directly in browser.`);
+        }
+    }
 
     function syncStateFromInputs() {
         vehicleState.year = fYear?.value.trim() || "";
@@ -365,6 +392,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 15000,
                 { skipAuthClear: true },
             );
+            if (res && typeof res.blocked === "boolean") {
+                applyJdPowerStatus(res.blocked, res.cooldown_remaining_seconds || 0);
+            }
             if (gen !== trimVerifyGeneration || vehicleState.vin !== vin) return;
             if (vehicleState.trimDefinitive || userEditedTrim) return;
 
@@ -493,6 +523,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             const stBadge = document.createElement("span");
             stBadge.className = `hud-badge hud-badge-${row.badge || "ok"}`;
             stBadge.textContent = row.status;
+            if (row.action === "jdpower_sticker") {
+                stBadge.dataset.jdpStatusBadge = "1";
+                styleJdPowerBadge(stBadge);
+            }
             tdStatus.appendChild(stBadge);
 
             const tdAct = document.createElement("td");
@@ -1725,6 +1759,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     async function refreshAuthStatus() {
         try {
             const h = await fetchApiJson("/health", 6000, { skipAuthClear: true });
+            if (h && typeof h.jdpower_mode === "string") {
+                applyJdPowerStatus(h.jdpower_mode === "direct_link", h.jdpower_cooldown_seconds || 0);
+            }
             authRequired = Boolean(h?.auth_required);
             if (!authRequired) {
                 isAuthenticated = true;
