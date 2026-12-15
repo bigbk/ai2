@@ -1548,7 +1548,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (execLastMsg) execLastMsg.textContent = "Execution log cleared.";
     });
 
-    // 6:30 Timer synced to Tab Title + Background-Safe Worker + Mild Timeout Chime
+    // 6:20 Timer synced to Tab Title + Background-Safe Worker + Mild Timeout Chime
     const originalTitle = document.title;
     const SOUND_PREF_KEY = "linksai_timer_sound";
     const timerBox = document.getElementById("hudTimerBox");
@@ -1638,7 +1638,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     }, 350);
                 }
             }
-            appendLog("warn", "6:30 timer reached 00:00 — counting overtime on tab.");
+            appendLog("warn", "6:20 timer reached 00:00 — counting overtime on tab.");
         }
     }
 
@@ -1680,15 +1680,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderTimer(remainingMs);
     }
 
-    function startTimer(source) {
+    function startTimer(source, { restart = false } = {}) {
         timerChime.unlock();
         clearFallbackChime();
         timerOwnerTabId = timerTabId;
         expiredAlerted = false;
-        if (remainingMs <= 0) remainingMs = DURATION_MS;
+        if (restart || remainingMs <= 0) remainingMs = DURATION_MS;
         endTime = Date.now() + remainingMs;
         timerRunning = true;
         lastRenderKey = "";
+        timerBox?.classList.remove("is-expired");
         timerBox?.classList.add("is-running");
         if (btnTimerToggle) btnTimerToggle.textContent = "Pause";
         bgTicker.start();
@@ -1700,7 +1701,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             ownerTabId: timerOwnerTabId,
             senderTabId: timerTabId,
         });
-        appendLog("ok", `6:30 timer active on HUD + tab (${source}).`);
+        appendLog("ok", `6:20 timer ${restart ? "restarted" : "active"} on HUD + tab (${source}).`);
     }
 
     btnTimerSound?.addEventListener("click", () => {
@@ -1763,7 +1764,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             ownerTabId: timerTabId,
             senderTabId: timerTabId,
         });
-        appendLog("info", "Timer reset to 06:30.");
+        appendLog("info", "Timer reset to 06:20.");
     });
 
     function adjustTimerSeconds(deltaSecs) {
@@ -1797,13 +1798,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     btnTimerAdd10?.addEventListener("click", () => adjustTimerSeconds(10));
 
     document.addEventListener("click", (e) => {
+        if (window.getSelection?.().toString()) return;
+        const targetEl = e.target instanceof Element ? e.target : e.target?.parentElement;
         if (
-            !timerRunning &&
-            !e.target.closest(
+            !targetEl?.closest(
                 "a, button, input, select, label, textarea, .hud-sidebar, .hud-panel, .hud-banner-overlay, .hud-command-bar, .hud-exec-bar, .hud-modal-backdrop"
             )
         ) {
-            startTimer("background click");
+            startTimer("background click", { restart: true });
         }
     });
 
@@ -1816,7 +1818,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
     const existingSharedTimer = readSharedTimerState();
-    if (existingSharedTimer) {
+    if (existingSharedTimer && (existingSharedTimer.running || existingSharedTimer.remainingMs !== 390000)) {
         applySharedTimerState(existingSharedTimer, false);
     } else {
         renderTimer(DURATION_MS);

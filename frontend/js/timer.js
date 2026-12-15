@@ -1,4 +1,4 @@
-export const DURATION_MS = 390 * 1000; // 6 minutes 30 seconds
+export const DURATION_MS = 380 * 1000; // 6 minutes 20 seconds
 export const SHARED_TIMER_STORAGE_KEY = "linksai_shared_timer_v1";
 export const SHARED_TIMER_CHIME_KEY = "linksai_shared_timer_chime_v1";
 export const SHARED_TIMER_CHANNEL = "linksai-shared-timer";
@@ -135,7 +135,7 @@ export function subscribeSharedTimerState(onUpdate) {
 }
 
 /**
- * Mirror the main tab's live 6:30 countdown onto a secondary tab (e.g. PDF Viewer)
+ * Mirror the main tab's live 6:20 countdown onto a secondary tab (e.g. PDF Viewer)
  * via localStorage + BroadcastChannel without playing duplicate audio chimes.
  */
 export function attachSharedTabTimer({ getBaseTitle, onRender } = {}) {
