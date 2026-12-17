@@ -1061,11 +1061,41 @@ document.addEventListener("DOMContentLoaded", async () => {
             lastVinFetched = "";
             currentNHTSAMake = "";
             lastSuccessfulOutputText = "";
-            if (nhtsaRawArea) nhtsaRawArea.value = `Could not retrieve NHTSA data for VIN: ${vin}.\n${err.message}`;
-            showSummary(`Couldn't reach NHTSA for ${vin}. Check the VIN or press Enter to retry.`);
-            setActivePill("err", `NHTSA ERROR // ${vin}`);
-            reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA error", vin);
-            appendLog("err", `NHTSA failed for ${vin}: ${err.message}`);
+            const errCode = err?.code || (err?.isMaintenance ? "maintenance" : "error");
+            const wmiMake = getMakeFromVin(vin);
+            if (wmiMake) {
+                vehicleState.vin = vin;
+                vehicleState.make = wmiMake;
+                applyMakeSelection(wmiMake);
+            }
+            if (errCode === "maintenance") {
+                if (nhtsaRawArea) {
+                    nhtsaRawArea.value = `NHTSA vPIC API is currently undergoing maintenance (HTTP ${err?.httpStatus || 503}).\nMake-specific sticker links and server-side lookups remain available.`;
+                }
+                showSummary(
+                    `NHTSA vPIC is currently undergoing maintenance — your VIN is valid and make-specific sticker links still work. Full vehicle specs will resume automatically once NHTSA is back online.`
+                );
+                setActivePill("warn", `NHTSA MAINTENANCE // ${wmiMake || vin}`);
+                reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA maintenance", vin);
+                appendLog("warn", `NHTSA vPIC undergoing maintenance (${vin}) — WMI make & OEM links remain active.`);
+            } else if (errCode === "offline") {
+                if (nhtsaRawArea) nhtsaRawArea.value = `Offline — could not decode VIN ${vin}.\n${err.message}`;
+                showSummary(`You appear to be offline — check your internet connection and press Enter to retry.`);
+                setActivePill("err", `OFFLINE // ${vin}`);
+                appendLog("err", `Device offline while decoding ${vin}.`);
+            } else if (errCode === "timeout") {
+                if (nhtsaRawArea) nhtsaRawArea.value = `NHTSA timed out for VIN: ${vin}.\n${err.message}`;
+                showSummary(`NHTSA vPIC timed out for ${vin} — press Enter to retry.`);
+                setActivePill("warn", `NHTSA TIMEOUT // ${vin}`);
+                reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA timeout", vin);
+                appendLog("warn", `NHTSA timed out for ${vin}.`);
+            } else {
+                if (nhtsaRawArea) nhtsaRawArea.value = `Could not retrieve NHTSA data for VIN: ${vin}.\n${err.message}`;
+                showSummary(`NHTSA decode failed for ${vin} (${err.message}). Check the VIN or press Enter to retry.`);
+                setActivePill("err", `NHTSA ERROR // ${vin}`);
+                reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA error", vin);
+                appendLog("err", `NHTSA failed for ${vin}: ${err.message}`);
+            }
         } finally {
             if (activeDecodeController === ctrl) activeDecodeController = null;
         }

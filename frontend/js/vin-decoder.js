@@ -1,4 +1,4 @@
-import { NHTSA_BATCH_URL } from "./config.js";
+import { API_BASE_URL, NHTSA_BATCH_URL } from "./config.js";
 
 export const WMI_TO_MAKE = {
     // Volkswagen Group
@@ -123,7 +123,58 @@ export function getMakeFromVin(vin) {
     return WMI_TO_MAKE[vin.substring(0, 3).toUpperCase()] || null;
 }
 
-export async function decodeVinBatch(vin, { signal, timeoutMs = 12000 } = {}) {
+export class NhtsaDecodeError extends Error {
+    constructor(message, { code = "unknown", httpStatus = null } = {}) {
+        super(message);
+        this.name = "NhtsaDecodeError";
+        this.code = code;
+        this.httpStatus = httpStatus;
+        this.isMaintenance = code === "maintenance";
+    }
+}
+
+export function classifyNhtsaFailure(status, bodyText = "", contentType = "") {
+    const text = String(bodyText || "").slice(0, 6000);
+    const low = text.toLowerCase();
+    const ct = String(contentType || "").toLowerCase();
+    const looksLikeMaintenance =
+        /vpic\s*-\s*maintenance|currently\s+undergoing\s+maintenance|scheduled\s+maintenance|temporarily\s+unavailable\s+due\s+to\s+maintenance/i.test(text) ||
+        (status === 503 && (low.includes("maintenance") || ct.includes("text/html") || low.includes("<html") || low.includes("<!doctype html")));
+
+    if (looksLikeMaintenance) {
+        return new NhtsaDecodeError(
+            "NHTSA vPIC API is currently undergoing maintenance. Vehicle specs will resume once NHTSA is back online.",
+            { code: "maintenance", httpStatus: status || 503 }
+        );
+    }
+    if (status === 504) {
+        return new NhtsaDecodeError(
+            "NHTSA vPIC timed out while decoding this VIN. Please retry.",
+            { code: "timeout", httpStatus: 504 }
+        );
+    }
+    if (status === 503) {
+        return new NhtsaDecodeError(
+            "NHTSA vPIC service is temporarily unavailable (HTTP 503). Please retry shortly.",
+            { code: "upstream_error", httpStatus: 503 }
+        );
+    }
+    if (typeof status === "number" && status > 0) {
+        return new NhtsaDecodeError(
+            `NHTSA API error (HTTP ${status}).`,
+            { code: "upstream_error", httpStatus: status }
+        );
+    }
+    return new NhtsaDecodeError(
+        "Could not reach NHTSA vPIC servers. Check your internet connection or VPN/firewall.",
+        { code: "network", httpStatus: null }
+    );
+}
+
+async function fetchNhtsaViaBackend(vin, { signal, apiBaseUrl, timeoutMs = 8000 } = {}) {
+    const base = String(apiBaseUrl || "").replace(/\/+$/, "");
+    if (!base) return null;
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onExternalAbort = () => controller.abort();
@@ -134,6 +185,74 @@ export async function decodeVinBatch(vin, { signal, timeoutMs = 12000 } = {}) {
         }
         signal.addEventListener("abort", onExternalAbort, { once: true });
     }
+
+    try {
+        const resp = await fetch(`${base}/api/v1/nhtsa/decode/${encodeURIComponent(vin)}`, {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            signal: controller.signal,
+        });
+        let data = null;
+        try {
+            data = await resp.json();
+        } catch {
+            data = null;
+        }
+        if (resp.ok && data && Array.isArray(data.Results) && data.Results.length) {
+            return { ok: true, data };
+        }
+        if (data && (data.maintenance || data.error_code === "nhtsa_maintenance")) {
+            return {
+                ok: false,
+                error: new NhtsaDecodeError(
+                    data.detail || "NHTSA vPIC API is currently undergoing maintenance. Vehicle specs will resume once NHTSA is back online.",
+                    { code: "maintenance", httpStatus: data.upstream_status || resp.status || 503 }
+                ),
+            };
+        }
+        if (data && data.error_code === "nhtsa_timeout") {
+            return {
+                ok: false,
+                error: new NhtsaDecodeError(
+                    data.detail || "NHTSA vPIC timed out while decoding this VIN. Please retry.",
+                    { code: "timeout", httpStatus: 504 }
+                ),
+            };
+        }
+        if (data && data.error_code) {
+            return {
+                ok: false,
+                error: new NhtsaDecodeError(
+                    data.detail || `NHTSA API error (HTTP ${data.upstream_status || resp.status}).`,
+                    { code: "upstream_error", httpStatus: data.upstream_status || resp.status }
+                ),
+            };
+        }
+        return null;
+    } catch (err) {
+        if (err?.name === "AbortError" && signal?.aborted) throw err;
+        return null;
+    } finally {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onExternalAbort);
+    }
+}
+
+export async function decodeVinBatch(
+    vin,
+    { signal, timeoutMs = 12000, apiBaseUrl = API_BASE_URL, skipBackendFallback = false } = {}
+) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onExternalAbort = () => controller.abort();
+    if (signal) {
+        if (signal.aborted) {
+            clearTimeout(timer);
+            throw new DOMException("Aborted", "AbortError");
+        }
+        signal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+    let directError = null;
     try {
         const body = new URLSearchParams({ format: "json", data: vin });
         const resp = await fetch(NHTSA_BATCH_URL, {
@@ -143,16 +262,62 @@ export async function decodeVinBatch(vin, { signal, timeoutMs = 12000 } = {}) {
             signal: controller.signal,
         });
         if (!resp.ok) {
-            throw new Error(`NHTSA API error (HTTP ${resp.status})`);
+            const errText = await resp.text().catch(() => "");
+            directError = classifyNhtsaFailure(resp.status, errText, resp.headers?.get?.("content-type") || "");
+        } else {
+            const ct = resp.headers?.get?.("content-type") || "";
+            const rawText = await resp.text();
+            if (ct.toLowerCase().includes("text/html") || /^\s*<!doctype\s+html|^\s*<html/i.test(rawText)) {
+                directError = classifyNhtsaFailure(503, rawText, ct || "text/html");
+            } else {
+                try {
+                    return JSON.parse(rawText);
+                } catch {
+                    directError = new NhtsaDecodeError("NHTSA vPIC returned an invalid response.", {
+                        code: "upstream_error",
+                        httpStatus: resp.status,
+                    });
+                }
+            }
         }
-        return await resp.json();
     } catch (err) {
-        if (err?.name === "AbortError" && !signal?.aborted) {
-            throw new Error("NHTSA VIN decode timed out. Check your connection and retry.");
+        if (err?.name === "AbortError" && signal?.aborted) {
+            throw err;
         }
-        throw err;
+        if (err?.name === "AbortError") {
+            directError = new NhtsaDecodeError("NHTSA VIN decode timed out. Check your connection and retry.", {
+                code: "timeout",
+            });
+        } else if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            throw new NhtsaDecodeError("Your device appears to be offline. Check your internet connection and retry.", {
+                code: "offline",
+            });
+        } else {
+            // Note: Akamai's 503 NHTSA maintenance page omits CORS headers, causing browsers to throw TypeError: Failed to fetch.
+            directError = new NhtsaDecodeError(
+                "Could not reach NHTSA vPIC directly. Check your connection or try again.",
+                { code: "network" }
+            );
+        }
     } finally {
         clearTimeout(timer);
         if (signal) signal.removeEventListener("abort", onExternalAbort);
     }
+
+    if (directError?.isMaintenance) {
+        throw directError;
+    }
+
+    // Consult LinksAI backend fallback (CORS-free) to recover cached VINs or distinguish NHTSA maintenance vs network errors
+    if (!skipBackendFallback && apiBaseUrl) {
+        const fallback = await fetchNhtsaViaBackend(vin, { signal, apiBaseUrl });
+        if (fallback?.ok && fallback.data) {
+            return fallback.data;
+        }
+        if (fallback?.error) {
+            throw fallback.error;
+        }
+    }
+
+    throw directError || new NhtsaDecodeError("NHTSA VIN decode failed.", { code: "unknown" });
 }

@@ -1026,10 +1026,24 @@ document.addEventListener("DOMContentLoaded", async () => {
                 make: vehicleState.make,
                 model: vehicleState.model,
             });
-        } catch {
+        } catch (err) {
             if (gen !== decodeGeneration || ctrl.signal.aborted) return;
-            showNhtsaSummary(`NHTSA decode unavailable for ${clean} — fill Year/Make/Model below if needed.`);
-            setActivePill("warn", `${vehicleState.make || "VIN"} // ${clean}`);
+            const errCode = err?.code || (err?.isMaintenance ? "maintenance" : "error");
+            if (errCode === "maintenance") {
+                showNhtsaSummary(
+                    `NHTSA vPIC is undergoing maintenance — stickers & links still work; fill Year/Make/Model below if needed.`
+                );
+                setActivePill("warn", `NHTSA MAINT // ${vehicleState.make || clean}`);
+            } else if (errCode === "offline") {
+                showNhtsaSummary(`Device offline — check connection or fill Year/Make/Model below.`);
+                setActivePill("err", `OFFLINE // ${clean}`);
+            } else if (errCode === "timeout") {
+                showNhtsaSummary(`NHTSA decode timed out for ${clean} — retry or fill Year/Make/Model below.`);
+                setActivePill("warn", `NHTSA TIMEOUT // ${vehicleState.make || clean}`);
+            } else {
+                showNhtsaSummary(`NHTSA decode error for ${clean} (${err?.message || "unavailable"}) — fill Year/Make/Model below if needed.`);
+                setActivePill("warn", `${vehicleState.make || "VIN"} // ${clean}`);
+            }
             saveRecentVin(clean, vehicleState.make);
         } finally {
             if (activeDecodeController === ctrl) activeDecodeController = null;
