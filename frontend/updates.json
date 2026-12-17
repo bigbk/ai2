@@ -1,11 +1,15 @@
 [
   {
+    "date": "2026-12-17",
+    "note": "Added distinct NHTSA vPIC server maintenance detection and messaging (separating NHTSA maintenance from offline, timeout, or VIN errors) while keeping WMI make detection and OEM links active."
+  },
+  {
     "date": "2026-12-16",
     "note": "Fixed dealer listing photo fallback & preview gallery when Auto.dev primary thumbnails 404, and improved J.D. Power trim matching for T-Diesel / Turbo-Diesel headings."
   },
   {
     "date": "2026-12-16",
-    "note": "Added long-term VIN caching for window stickers (Carfax, J.D. Power, OEM, OCR, Stat.vin) and 72-hour Dealer Listing caching with direct cached PDF links on the main page and Auction Scanner."
+    "note": "Added long-term VIN caching for window stickers (CFX, J.D. Power, OEM, OCR, Stat.vin) and 72-hour Dealer Listing caching with direct cached PDF links on the main page and Auction Scanner."
   },
   {
     "date": "2026-12-15",

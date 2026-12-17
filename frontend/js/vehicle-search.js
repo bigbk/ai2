@@ -441,7 +441,7 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
                 aVdp.textContent = `Open ${item.source === "CarMax" ? "CarMax" : "Dealer"} Listing ↗`;
                 actionRow.appendChild(aVdp);
             }
-            const cfxUrl = safeExternalHttpUrl(item.carfax_url);
+            const cfxUrl = safeExternalHttpUrl(item.cfx_url);
             if (cfxUrl) {
                 const aCf = document.createElement("a");
                 aCf.href = cfxUrl;
