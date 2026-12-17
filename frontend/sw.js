@@ -1,4 +1,4 @@
-const CACHE_NAME = "linksai-v2-shell-v68";
+const CACHE_NAME = "linksai-v2-shell-v69";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -35,7 +35,7 @@ const APP_SHELL = [
 function fetchWithTimeout(request, timeoutMs = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetch(request, { cache: "no-cache", signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
 self.addEventListener("install", (event) => {

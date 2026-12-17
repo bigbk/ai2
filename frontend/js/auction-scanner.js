@@ -1467,7 +1467,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
     }
 
     // Auto-load ?vin= if passed in query string

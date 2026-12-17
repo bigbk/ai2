@@ -2065,7 +2065,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Mobile PWA Installability (Service Worker + Android Prompt + iOS Guidance)
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+        navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).catch(() => {});
     }
 
     const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;

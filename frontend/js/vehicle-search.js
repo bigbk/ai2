@@ -336,6 +336,9 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
         heroLink.target = "_blank";
         heroLink.rel = "noopener";
         heroLink.title = "Click to open full-size photo";
+        heroLink.style.display = "block";
+        heroLink.style.alignSelf = "center";
+        heroLink.style.maxWidth = "100%";
 
         const img = document.createElement("img");
         img.src = primaryImgUrl;
@@ -357,6 +360,7 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
         if (galleryUrls.length > 1) {
             const thumbStrip = document.createElement("div");
             thumbStrip.style.display = "flex";
+            thumbStrip.style.justifyContent = "center";
             thumbStrip.style.gap = "6px";
             thumbStrip.style.overflowX = "auto";
             thumbStrip.style.margin = "6px 0 8px";
