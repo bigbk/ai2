@@ -6,6 +6,8 @@ import {
     getProxyOcrUrl,
     getProxyPdfUrl,
     getServiceUrl,
+    getVaultDocUrl,
+    getVaultUploadUrl,
     openActionRedirect,
 } from "./api.js";
 import { attachSharedTabTimer } from "./timer.js";
@@ -150,6 +152,7 @@ if (typeof document !== "undefined") {
 const params = new URLSearchParams(window.location.search);
 const kind = params.get("kind") === "service" ? "service" : "action";
 const targetId = params.get("id") || "";
+const vaultDocId = (params.get("vault_doc") || "").trim();
 const vin = (params.get("vin") || "").trim().toUpperCase();
 const year = params.get("year") || "";
 const make = params.get("make") || "";
@@ -157,7 +160,7 @@ const model = params.get("model") || "";
 const trim = params.get("trim") || "";
 const initialPdfUrl = resolveInitialPdfUrl(params);
 const initialPdfOcr = params.get("ocr") === "1" || params.get("ocr") === "true";
-const docTitle = params.get("title") || targetId.replace(/_/g, " ").toUpperCase() || "PDF Document";
+const docTitle = params.get("title") || targetId.replace(/_/g, " ").toUpperCase() || (vaultDocId ? "Cached Window Sticker" : "PDF Document");
 let activeServer = (params.get("server") || "auto").toLowerCase();
 
 const elTitle = document.getElementById("pdfDocTitle");
@@ -207,6 +210,7 @@ let currentPdfBytes = null;
 let currentBlobUrl = null;
 let currentPdfOcrApplied = false;
 let isRunningViewerOcr = false;
+let localVaultUploadedBytes = null;
 let currentFilename = `${targetId || "document"}_${vin || "vin"}.pdf`;
 let activeVin = /^[A-HJ-NPR-Z0-9]{17}$/.test(vin) ? vin : "";
 let baseDocTitle = document.title;
@@ -227,9 +231,11 @@ let highlightMode = "all"; // "all" | "solo" | "none"
 let activeSoloPresetId = null;
 let pageLineModels = []; // [{ pageNum, spans, lineText, charMap }]
 let presetScanState = { totalHits: 0, matchedPresetCount: 0, countsById: {}, linesById: {} };
-let sourceState = initialPdfUrl
-    ? { mode: "url", url: initialPdfUrl, ocr: initialPdfOcr, localName: "", userTriggered: false }
-    : { mode: targetId ? kind : "idle", url: "", ocr: false, localName: "", userTriggered: false };
+let sourceState = vaultDocId
+    ? { mode: "vault", docId: vaultDocId, url: "", ocr: false, localName: "", userTriggered: false }
+    : initialPdfUrl
+        ? { mode: "url", docId: "", url: initialPdfUrl, ocr: initialPdfOcr, localName: "", userTriggered: false }
+        : { mode: targetId ? kind : "idle", docId: "", url: "", ocr: false, localName: "", userTriggered: false };
 
 if (elInputPdfUrl && initialPdfUrl) elInputPdfUrl.value = initialPdfUrl;
 if (elChkUrlOcr && initialPdfOcr) elChkUrlOcr.checked = true;
@@ -245,8 +251,11 @@ function loadPdfJs() {
 }
 
 function buildBackendUrl(withWrapperFlag = false) {
+    if (sourceState.mode === "vault" && sourceState.docId) {
+        return getVaultDocUrl(sourceState.docId);
+    }
     if (sourceState.mode === "url") {
-        return getProxyPdfUrl(sourceState.url, sourceState.ocr);
+        return getProxyPdfUrl(sourceState.url, sourceState.ocr, activeVin);
     }
     const query = {
         vin,
@@ -326,6 +335,9 @@ function setDocumentTitle(nextTitle) {
 }
 
 function resolveDirectOpenUrl() {
+    if (sourceState.mode === "vault" && sourceState.docId) {
+        return buildBackendUrl(false);
+    }
     if (sourceState.mode === "url" && sourceState.url) {
         return sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
     }
@@ -334,6 +346,15 @@ function resolveDirectOpenUrl() {
 }
 
 function initHeader() {
+    if (sourceState.mode === "vault") {
+        elTitle.textContent = docTitle || "Cached Window Sticker";
+        setDocumentTitle(`${docTitle || "Cached PDF"} ${vin || ""}`.trim() + " // LINKS_AI");
+        elVinBadge.textContent = vin ? `VIN: ${vin}` : "CACHED PDF";
+        updateMmrLink(vin);
+        elServerWrap.classList.add("is-hidden");
+        btnRaw.href = buildBackendUrl(false);
+        return;
+    }
     if (sourceState.mode === "local") {
         const name = sourceState.localName || "Local PDF";
         elTitle.textContent = name;
@@ -672,8 +693,37 @@ async function extractAllText(expectedDoc = pdfDoc) {
         if (detected) updateMmrLink(detected);
     }
 
+    if (sourceState.mode === "local" && activeVin && currentPdfBytes && currentPdfBytes !== localVaultUploadedBytes) {
+        maybeAutoSaveLocalPdfToVault(activeVin, currentPdfBytes, currentFilename, currentPdfOcrApplied);
+    }
+
     if (elOptionInput.value.trim()) {
         runOptionAnalysis(elOptionInput.value);
+    }
+}
+
+async function maybeAutoSaveLocalPdfToVault(targetVin, bytes, filename, ocrFlag) {
+    if (!targetVin || !bytes || bytes.length === 0 || bytes.length > 12 * 1024 * 1024) return;
+    localVaultUploadedBytes = bytes;
+    const url = getVaultUploadUrl(targetVin, {
+        filename: filename || `window_sticker_${targetVin}.pdf`,
+        source: "local_upload",
+        ocrApplied: Boolean(ocrFlag),
+    });
+    const headers = {
+        "Content-Type": "application/pdf",
+        "X-Client-Id": getClientId(),
+    };
+    const token = getAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    try {
+        const resp = await fetch(url, { method: "POST", headers, body: bytes });
+        if (resp.ok && currentPdfBytes === bytes) {
+            elCacheBadge.textContent = "SAVED TO CACHE";
+            elCacheBadge.classList.remove("is-hidden");
+        }
+    } catch {
+        // Best-effort background save; never disrupt local PDF viewing
     }
 }
 
@@ -1147,7 +1197,7 @@ async function runOcrOnCurrentPdf() {
     btnDownload.disabled = true;
     btnPrint.disabled = true;
 
-    const ocrUrl = getProxyOcrUrl(currentFilename || "document.pdf");
+    const ocrUrl = getProxyOcrUrl(currentFilename || "document.pdf", activeVin);
     const headers = {
         "Content-Type": "application/pdf",
         "X-Client-Id": getClientId(),
@@ -1302,7 +1352,7 @@ async function loadLocalPdfFile(file) {
 }
 
 async function fetchAndRenderPdf() {
-    if (sourceState.mode === "idle" || (!targetId && sourceState.mode !== "url")) {
+    if (sourceState.mode === "idle" || (!targetId && sourceState.mode !== "url" && sourceState.mode !== "vault")) {
         abortActiveFetch();
         await destroyCurrentPdfDoc();
         showReadyState();

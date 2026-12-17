@@ -301,7 +301,7 @@ function sanitizeDealerStatusMessage(msg) {
  * Render the backend dealer-listing lookup response (Auto.dev + Visor.VIN + CarMax)
  * into a DocumentFragment shared by both index.html and auction-scanner.html modals.
  */
-export function buildDealerListingFragment(data, createSpecList) {
+export function buildDealerListingFragment(data, createSpecList, { onRefresh } = {}) {
     const frag = document.createDocumentFragment();
     const listings = Array.isArray(data?.listings) ? data.listings : [];
     const primary = data?.primary || listings[0] || null;
@@ -446,6 +446,39 @@ export function buildDealerListingFragment(data, createSpecList) {
 
         visorRow.append(visorNote, aVisor);
         foot.appendChild(visorRow);
+    }
+
+    if (data?.checked_at_utc || typeof onRefresh === "function") {
+        const cacheRow = document.createElement("div");
+        cacheRow.style.display = "flex";
+        cacheRow.style.flexWrap = "wrap";
+        cacheRow.style.alignItems = "center";
+        cacheRow.style.justifyContent = "space-between";
+        cacheRow.style.gap = "8px";
+
+        const tsNote = document.createElement("span");
+        tsNote.className = "hud-cell-sub";
+        if (data?.checked_at_utc) {
+            const parsed = new Date(data.checked_at_utc);
+            const fmt = Number.isNaN(parsed.getTime())
+                ? String(data.checked_at_utc).slice(0, 16).replace("T", " ")
+                : parsed.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+            tsNote.textContent = `Cached up to 72h • Checked ${fmt}`;
+        } else {
+            tsNote.textContent = "Cached up to 72h to save API lookups";
+        }
+        cacheRow.appendChild(tsNote);
+
+        if (typeof onRefresh === "function") {
+            const btnRefresh = document.createElement("button");
+            btnRefresh.type = "button";
+            btnRefresh.className = "hud-btn hud-btn-xs";
+            btnRefresh.textContent = "Refresh Live";
+            btnRefresh.title = "Bypass cache and run a fresh live check against Auto.dev & CarMax";
+            btnRefresh.addEventListener("click", () => onRefresh());
+            cacheRow.appendChild(btnRefresh);
+        }
+        foot.appendChild(cacheRow);
     }
 
     if (foot.childElementCount > 0) {

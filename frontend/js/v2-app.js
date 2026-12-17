@@ -498,6 +498,43 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
+    let cachedVaultVin = "";
+    let cachedVaultDocs = [];
+    let vaultFetchGeneration = 0;
+
+    async function fetchVinVaultDocs(vin) {
+        const clean = String(vin || "").trim().toUpperCase();
+        const gen = ++vaultFetchGeneration;
+        if (!STRICT_VIN_RE.test(clean)) {
+            if (cachedVaultDocs.length || cachedVaultVin) {
+                cachedVaultVin = "";
+                cachedVaultDocs = [];
+                renderModuleMatrix();
+            }
+            return;
+        }
+        if (cachedVaultVin !== clean) {
+            cachedVaultVin = clean;
+            cachedVaultDocs = [];
+            renderModuleMatrix();
+        }
+        if (authRequired && (!isAuthenticated || !getAuthToken())) return;
+        try {
+            const res = await fetchApiJson(`/api/v1/vault/vin/${encodeURIComponent(clean)}`, 8000, { skipAuthClear: true });
+            if (gen !== vaultFetchGeneration || cachedVaultVin !== clean) return;
+            cachedVaultDocs = Array.isArray(res?.documents) ? res.documents : [];
+            renderModuleMatrix();
+            if (cachedVaultDocs.length) {
+                appendLog(
+                    "ok",
+                    `Found ${cachedVaultDocs.length} cached PDF document(s) for ${clean}: ${cachedVaultDocs.map((d) => d.label).join(", ")}.`,
+                );
+            }
+        } catch {
+            // Silent fail; live OEM/universal links remain fully usable
+        }
+    }
+
     function renderModuleMatrix() {
         const make = makeSelect?.value || "ALL";
         const makeRows =
@@ -505,9 +542,28 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ? linksConfig.makeModules[make].map((r) => ({ ...r, scope: make }))
                 : [];
         const univRows = (linksConfig.universalModules || []).map((r) => ({ ...r, scope: "UNIVERSAL" }));
-        const combined = [...makeRows, ...univRows].filter((row) => {
+        const activeVinNow = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+        const vaultRows =
+            cachedVaultVin && cachedVaultVin === activeVinNow && cachedVaultDocs.length
+                ? cachedVaultDocs.map((doc) => {
+                      const dt = doc.cached_at_utc ? ` • ${String(doc.cached_at_utc).slice(0, 10)}` : "";
+                      const sz = doc.size_kb ? ` • ${doc.size_kb} KB` : "";
+                      return {
+                          title: `${doc.label} (Cached)`,
+                          desc: `Saved in server cache${dt}${sz} — opens instantly in PDF Viewer.`,
+                          scope: "CACHED",
+                          type: "PDF",
+                          status: doc.ocr_applied ? "CACHED OCR" : "CACHED",
+                          badge: "ok",
+                          vaultDocId: doc.doc_id,
+                          vaultVin: doc.vin || activeVinNow,
+                          docTitle: doc.label,
+                      };
+                  })
+                : [];
+        const combined = [...vaultRows, ...makeRows, ...univRows].filter((row) => {
             if (currentFilter === "MAKE") return row.scope !== "UNIVERSAL";
-            if (currentFilter === "UNIVERSAL") return row.scope === "UNIVERSAL";
+            if (currentFilter === "UNIVERSAL") return row.scope === "UNIVERSAL" || row.scope === "CACHED";
             if (currentFilter === "POP-UP") return row.type === "POP-UP";
             return true;
         });
@@ -558,11 +614,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             const tdAct = document.createElement("td");
             const btn = document.createElement("a");
             btn.className = "hud-btn hud-btn-primary hud-btn-xs";
-            btn.textContent = row.copyVin ? "Copy & Go" : "Launch";
+            btn.textContent = row.vaultDocId ? "Open Cached" : (row.copyVin ? "Copy & Go" : "Launch");
             btn.href = row.href || "#";
-            if (row.href && !row.action && !row.service) {
+            if (row.href && !row.action && !row.service && !row.vaultDocId) {
                 btn.target = "_blank";
                 btn.rel = "noopener";
+            }
+            if (row.vaultDocId) {
+                btn.dataset.vaultDoc = row.vaultDocId;
+                btn.dataset.vaultVin = row.vaultVin || "";
             }
             if (row.action) btn.dataset.action = row.action;
             if (row.service) btn.dataset.service = row.service;
@@ -570,7 +630,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (row.noVin) btn.dataset.noVin = "true";
             if (row.copyVin) btn.dataset.copyVin = "true";
             if (row.type === "PDF") btn.dataset.pdf = "true";
-            if (row.title) btn.dataset.docTitle = `${row.scope !== "UNIVERSAL" ? `${row.scope} ` : ""}${row.title}`.trim();
+            if (row.docTitle || row.title) {
+                btn.dataset.docTitle = row.docTitle || `${row.scope !== "UNIVERSAL" ? `${row.scope} ` : ""}${row.title}`.trim();
+            }
             tdAct.appendChild(btn);
 
             tr.append(tdTitle, tdScope, tdType, tdStatus, tdAct);
@@ -658,7 +720,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (service === "dealer_listing") {
             serviceModalTitle.textContent = `Dealer Listing Check — ${data.vin || ""}`;
-            serviceModalBody.appendChild(buildDealerListingFragment(data, createSpecList));
+            serviceModalBody.appendChild(
+                buildDealerListingFragment(data, createSpecList, {
+                    onRefresh: () => handleServiceClick("dealer_listing", { refresh: true }),
+                }),
+            );
             return;
         }
 
@@ -1012,6 +1078,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         decodeGeneration += 1;
         lastVinFetched = "";
+        vaultFetchGeneration += 1;
+        cachedVaultVin = "";
+        cachedVaultDocs = [];
         if (vehicleState.vin) {
             currentNHTSAMake = "";
             lastSuccessfulOutputText = "";
@@ -1096,6 +1165,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return;
             }
             runNhtsaDecode(vinValue);
+            fetchVinVaultDocs(vinValue);
         }
     }
 
@@ -1123,6 +1193,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (STRICT_VIN_RE.test(v)) {
                 lastVinFetched = "";
                 runNhtsaDecode(v);
+                fetchVinVaultDocs(v);
             } else if (v.length === 17) {
                 const msg = "Invalid VIN: 17-character VINs cannot contain letters I, O, or Q.";
                 showSummary(msg);
@@ -1206,7 +1277,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         appendLog("ok", "Opened prefilled CarMax inventory search.");
     });
 
-    async function handleServiceClick(service) {
+    async function handleServiceClick(service, { refresh = false } = {}) {
         if (service === "nhtsa_safety") {
             await handleNhtsaSafetyClick();
             return;
@@ -1258,12 +1329,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         loading.className = "text-muted-hud";
         loading.textContent =
             service === "dealer_listing"
-                ? "Checking live dealership listings (Auto.dev + Visor.VIN + CarMax)..."
+                ? (refresh
+                    ? "Refreshing live dealership listings (Auto.dev + Visor.VIN + CarMax)..."
+                    : "Checking dealership listings (cached 72h / Auto.dev + Visor.VIN + CarMax)...")
                 : "Checking factory records (usually takes 1–3 seconds)...";
         openServiceModal(`Looking up ${serviceLabel} Details...`, loading);
 
         try {
-            const data = await fetchApiJson(`/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}`);
+            const qs = service === "dealer_listing" && refresh ? "?refresh=1" : "";
+            const data = await fetchApiJson(`/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}${qs}`);
             if (reqId !== modalRequestId) return;
             const currentInputVin = (vinInput?.value || "").trim().toUpperCase();
             if (data && data.trim && (!currentInputVin || currentInputVin === vin)) {
@@ -1429,6 +1503,17 @@ document.addEventListener("DOMContentLoaded", async () => {
             e.preventDefault();
             const targetVin = recallTarget.getAttribute("data-recall-vin");
             if (targetVin) recallVin(targetVin);
+            return;
+        }
+        const vaultTarget = e.target.closest("[data-vault-doc]");
+        if (vaultTarget) {
+            e.preventDefault();
+            if (!ensureUnlockedOrPrompt(() => vaultTarget.click())) return;
+            const docId = vaultTarget.getAttribute("data-vault-doc");
+            const vVin = vaultTarget.getAttribute("data-vault-vin") || (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+            const title = vaultTarget.getAttribute("data-doc-title") || "Cached Window Sticker";
+            openPdfWrapper({ vault_doc: docId, vin: vVin, title });
+            appendLog("ok", `Opened cached PDF in PDF Viewer -> ${title}`);
             return;
         }
         const copyTarget = e.target.closest("[data-copy-vin='true']");

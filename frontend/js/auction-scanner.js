@@ -672,7 +672,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (service === "dealer_listing") {
             openServiceModal(
                 `Dealer Listing Check — ${data.vin || ""}`,
-                buildDealerListingFragment(data, createSpecList),
+                buildDealerListingFragment(data, createSpecList, {
+                    onRefresh: () => handleServiceClick("dealer_listing", { refresh: true }),
+                }),
             );
             return;
         }
@@ -854,19 +856,28 @@ document.addEventListener("DOMContentLoaded", async () => {
                     const btn = document.createElement("button");
                     btn.type = "button";
                     btn.className = "hud-btn hud-btn-primary hud-as-action-btn";
-                    if (item.kind === "action") {
+                    if (item.kind === "vault") {
+                        btn.dataset.vaultDoc = item.doc_id || item.id;
+                    } else if (item.kind === "action") {
                         btn.dataset.action = item.id;
                         if (item.type === "PDF") btn.dataset.pdf = "true";
                     } else {
                         btn.dataset.service = item.id;
                     }
-                    btn.dataset.docTitle = `${vehicleState.make} ${item.title}`.trim();
+                    btn.dataset.docTitle = item.kind === "vault"
+                        ? item.title
+                        : `${vehicleState.make} ${item.title}`.trim();
 
                     const labelSpan = document.createElement("span");
                     labelSpan.textContent = item.title;
                     const tagSpan = document.createElement("span");
-                    tagSpan.className = `hud-link-tag ${item.type === "PDF" ? "tag-popup" : "tag-ready"}`;
-                    tagSpan.textContent = item.type === "PDF" ? "VERIFIED PDF" : "VERIFIED";
+                    if (item.kind === "vault") {
+                        tagSpan.className = "hud-link-tag tag-ready";
+                        tagSpan.textContent = "CACHED PDF";
+                    } else {
+                        tagSpan.className = `hud-link-tag ${item.type === "PDF" ? "tag-popup" : "tag-ready"}`;
+                        tagSpan.textContent = item.type === "PDF" ? "VERIFIED PDF" : "VERIFIED";
+                    }
                     btn.append(labelSpan, tagSpan);
                     verifiedLinksGrid.appendChild(btn);
                 });
@@ -1097,10 +1108,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         serviceModal?.classList.remove("is-open");
     }
 
-    async function handleServiceClick(serviceId) {
+    async function handleServiceClick(serviceId, { refresh = false } = {}) {
         const vin = requireVinOrToast();
         if (!vin) return;
-        if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId))) return;
+        if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId, { refresh }))) return;
 
         if (serviceId === "hyundai" || serviceId === "invoice") {
             openPdfWrapper({
@@ -1116,7 +1127,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         const cacheKey = `${serviceId}:${vin}`;
-        const cached = verifiedServiceCache.get(cacheKey);
+        const cached = !refresh ? verifiedServiceCache.get(cacheKey) : null;
         if (cached) {
             renderServiceDetails(serviceId, cached);
             return;
@@ -1125,10 +1136,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         const reqId = ++modalRequestId;
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
-        loading.textContent = "Fetching official vehicle details...";
+        loading.textContent = refresh
+            ? "Refreshing live dealer listings..."
+            : "Fetching official vehicle details...";
         openServiceModal(`Looking up ${SERVICE_LABELS[serviceId] || serviceId}...`, loading);
         try {
-            const data = await fetchApiJson(`/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}`);
+            const suffix = serviceId === "dealer_listing" && refresh ? "?refresh=1" : "";
+            const data = await fetchApiJson(`/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}${suffix}`);
             if (reqId !== modalRequestId) return;
             verifiedServiceCache.set(cacheKey, data);
             renderServiceDetails(serviceId, data);
@@ -1205,6 +1219,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         const copyTarget = e.target.closest("[data-copy-vin='true']");
+        const vaultEl = e.target.closest("[data-vault-doc]");
+        if (vaultEl) {
+            e.preventDefault();
+            const docId = vaultEl.getAttribute("data-vault-doc");
+            const vin = getActiveVin();
+            if (docId) {
+                openPdfWrapper({
+                    vault_doc: docId,
+                    vin,
+                    year: vehicleState.year,
+                    make: vehicleState.make,
+                    model: vehicleState.model,
+                    title: vaultEl.getAttribute("data-doc-title") || "Cached Window Sticker",
+                });
+            }
+            return;
+        }
+
         const serviceEl = e.target.closest("[data-service]");
         if (serviceEl) {
             e.preventDefault();

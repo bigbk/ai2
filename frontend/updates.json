@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-16",
+    "note": "Added long-term VIN caching for window stickers (Carfax, J.D. Power, OEM, OCR, Stat.vin) and 72-hour Dealer Listing caching with direct cached PDF links on the main page and Auction Scanner."
+  },
+  {
     "date": "2026-12-15",
     "note": "Set the synced countdown timer to start at 6:20 and restored clicking anywhere on the background to restart it immediately."
   },

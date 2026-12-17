@@ -235,20 +235,43 @@ export async function openActionRedirect(actionId, params = {}, { onError } = {}
     }
 }
 
-export function getProxyPdfUrl(pdfUrl, ocr = false) {
+export function getProxyPdfUrl(pdfUrl, ocr = false, vin = "") {
     const merged = { url: pdfUrl, ocr: ocr ? "1" : "0", cid: getClientId() };
+    if (vin) merged.vin = String(vin).trim().toUpperCase();
     const token = getAuthToken();
     if (token) merged.t = token;
     const qs = buildQueryParams(merged);
     return `${API_BASE_URL}/api/v1/proxy/pdf?${qs}`;
 }
 
-export function getProxyOcrUrl(filename = "document.pdf") {
+export function getProxyOcrUrl(filename = "document.pdf", vin = "") {
     const merged = { filename, cid: getClientId() };
+    if (vin) merged.vin = String(vin).trim().toUpperCase();
     const token = getAuthToken();
     if (token) merged.t = token;
     const qs = buildQueryParams(merged);
     return `${API_BASE_URL}/api/v1/proxy/ocr?${qs}`;
+}
+
+export function getVaultDocUrl(docId) {
+    const merged = { cid: getClientId() };
+    const token = getAuthToken();
+    if (token) merged.t = token;
+    const qs = buildQueryParams(merged);
+    return `${API_BASE_URL}/api/v1/vault/doc/${encodeURIComponent(docId)}${qs ? `?${qs}` : ""}`;
+}
+
+export function getVaultUploadUrl(vin, { filename = "window_sticker.pdf", source = "local_upload", ocrApplied = false } = {}) {
+    const merged = {
+        filename,
+        source,
+        ocr_applied: ocrApplied ? "1" : "0",
+        cid: getClientId(),
+    };
+    const token = getAuthToken();
+    if (token) merged.t = token;
+    const qs = buildQueryParams(merged);
+    return `${API_BASE_URL}/api/v1/vault/vin/${encodeURIComponent(vin)}/pdf?${qs}`;
 }
 
 /**
