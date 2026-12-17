@@ -324,13 +324,78 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
     }
     frag.appendChild(badge);
 
-    const primaryImgUrl = safeExternalHttpUrl(primary?.image_url);
+    const rawPhotoUrls = Array.isArray(primary?.photo_urls)
+        ? primary.photo_urls.map((u) => safeExternalHttpUrl(u)).filter(Boolean)
+        : [];
+    const primaryImgUrl = safeExternalHttpUrl(primary?.image_url) || rawPhotoUrls[0] || "";
+    const galleryUrls = rawPhotoUrls.length ? rawPhotoUrls : (primaryImgUrl ? [primaryImgUrl] : []);
     if (primaryImgUrl) {
+        let imgIdx = 0;
+        const heroLink = document.createElement("a");
+        heroLink.href = primaryImgUrl;
+        heroLink.target = "_blank";
+        heroLink.rel = "noopener";
+        heroLink.title = "Click to open full-size photo";
+
         const img = document.createElement("img");
         img.src = primaryImgUrl;
         img.alt = `${primary.vehicle_label || data?.vin || "Vehicle"} Listing Photo`;
         img.className = "hud-modal-img";
-        frag.appendChild(img);
+        img.loading = "lazy";
+        img.addEventListener("error", () => {
+            imgIdx += 1;
+            if (imgIdx < galleryUrls.length) {
+                img.src = galleryUrls[imgIdx];
+                heroLink.href = galleryUrls[imgIdx];
+            } else {
+                heroLink.style.display = "none";
+            }
+        });
+        heroLink.appendChild(img);
+        frag.appendChild(heroLink);
+
+        if (galleryUrls.length > 1) {
+            const thumbStrip = document.createElement("div");
+            thumbStrip.style.display = "flex";
+            thumbStrip.style.gap = "6px";
+            thumbStrip.style.overflowX = "auto";
+            thumbStrip.style.margin = "6px 0 8px";
+            galleryUrls.slice(0, 6).forEach((u, idx) => {
+                const thumbBtn = document.createElement("button");
+                thumbBtn.type = "button";
+                thumbBtn.style.padding = "0";
+                thumbBtn.style.border = idx === 0 ? "2px solid var(--accent-cyan)" : "1px solid var(--border-subtle)";
+                thumbBtn.style.borderRadius = "4px";
+                thumbBtn.style.background = "transparent";
+                thumbBtn.style.cursor = "pointer";
+                thumbBtn.style.flexShrink = "0";
+                thumbBtn.title = `View photo ${idx + 1}`;
+                const tImg = document.createElement("img");
+                tImg.src = u;
+                tImg.alt = `Photo ${idx + 1}`;
+                tImg.loading = "lazy";
+                tImg.style.width = "64px";
+                tImg.style.height = "44px";
+                tImg.style.objectFit = "cover";
+                tImg.style.display = "block";
+                tImg.style.borderRadius = "3px";
+                tImg.addEventListener("error", () => {
+                    thumbBtn.style.display = "none";
+                });
+                thumbBtn.addEventListener("click", () => {
+                    img.src = u;
+                    heroLink.href = u;
+                    heroLink.style.display = "";
+                    Array.from(thumbStrip.children).forEach((el) => {
+                        el.style.border = "1px solid var(--border-subtle)";
+                    });
+                    thumbBtn.style.border = "2px solid var(--accent-cyan)";
+                });
+                thumbBtn.appendChild(tImg);
+                thumbStrip.appendChild(thumbBtn);
+            });
+            frag.appendChild(thumbStrip);
+        }
     }
 
     if (listings.length) {
