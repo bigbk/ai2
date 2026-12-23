@@ -963,10 +963,13 @@ export function initVinScanner({ onVinDetected, onLog }) {
 
             // First try QR + Barcodes at 1x and 2x (handles dense GM QR codes in screenshots/photos)
             const engines = await ensureBarcodeEngines();
+            if (session !== scanSession || !modal.classList.contains("is-open")) return;
             if (await detectCodesOnCanvas(photoCanvas, engines)) return;
+            if (session !== scanSession || !modal.classList.contains("is-open")) return;
             if (rotateCanvas90(photoCanvas, rotatedCanvas, rotatedCtx)) {
                 if (await detectCodesOnCanvas(rotatedCanvas, engines)) return;
             }
+            if (session !== scanSession || !modal.classList.contains("is-open")) return;
             if (Math.max(photoCanvas.width, photoCanvas.height) < 1600) {
                 const upScale = Math.min(2, MAX_PHOTO_SIDE / Math.max(photoCanvas.width, photoCanvas.height));
                 const up = document.createElement("canvas");
@@ -983,6 +986,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
             if (session !== scanSession || !modal.classList.contains("is-open")) return;
             await processCanvasForOcr(photoCanvas, { thorough: true, sourceName: "photo PP-OCR", session });
         } catch (err) {
+            if (session !== scanSession) return;
             setStatus(`Photo scan failed: ${err.message}`, true);
             onLog?.("err", `Photo scan failed: ${err.message}`);
         } finally {
@@ -1141,6 +1145,11 @@ export function initVinScanner({ onVinDetected, onLog }) {
         if (!document.fullscreenElement && orientLockState === "locked") {
             orientLockState = "off";
             syncOrientLockButton();
+        }
+    });
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden && running) {
+            stopScanner();
         }
     });
     window.addEventListener("pagehide", () => {

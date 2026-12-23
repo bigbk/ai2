@@ -26,7 +26,7 @@
       "id": "special_div",
       "title": "Specialty Vehicle Inventory",
       "links": [
-        { "label": "Hagerty Valuation Tool", "href": "https://www.hagerty.com/apps/valuationtools/search/vin", "tag": "LOGIN" },
+        { "label": "Hagerty Valuation Tool", "href": "https://www.hagerty.com/valuation-tools", "copyVin": true, "tag": "COPY", "tagClass": "tag-copy" },
         { "label": "Commercial Truck Trader", "href": "https://www.commercialtrucktrader.com/" },
         { "label": "Wheelchair Vans (BLVD)", "href": "https://www.blvd.com/" },
         { "label": "Conversion Vans", "href": "https://conversionvanland.com/used-vans/" }
@@ -81,8 +81,11 @@
         { "label": "SiriusXM Trial Check", "service": "siriusxm", "tag": "POP-UP", "tagClass": "tag-popup" },
         { "label": "Flex Fuel VIN Check", "href": "https://propelfuels.com/vehicles" },
         { "label": "Goodyear Tire Size Lookup", "href": "https://www.goodyear.com/en-US/tire-guide/find-tire-size" },
+        { "label": "IIHS Crash & Headlight Ratings", "href": "https://www.iihs.org/ratings" },
         { "label": "License Plate Search", "href": "https://www.faxvin.com/license-plate-lookup" },
-        { "label": "Classic VINs (1960–1980)", "href": "http://www.vinwiz.com/" }
+        { "label": "Classic VINs (1960–1980)", "service": "vinwiz", "tag": "POP-UP", "tagClass": "tag-popup" },
+        { "label": "Classic Decoder (Backup)", "href": "https://classicdecoder.com/", "copyVin": true, "tag": "COPY", "tagClass": "tag-copy" },
+        { "label": "GM Heritage Specs (1916–2019)", "href": "https://www.gm.com/heritage/archive/vehicle-information-kits" }
       ]
     },
     {
@@ -108,6 +111,7 @@
     "AUDI": [
       { "title": "Window Sticker", "desc": "Factory window sticker for most VW, Audi & select Bentley models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "vw_audi_lane" },
       { "title": "VW Trim Level", "desc": "Instant official Volkswagen trim, drivetrain & recall count (VW VINs).", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "vw" },
+      { "title": "Equipment Listing (AudiWorld)", "desc": "Direct ?vin= equipment & MSRP lookup (Audi & VW).", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "audiworld", "href": "https://www.audiworld.com/forums/vindecoder.php" },
       { "title": "Bentley Recall & VIN Spec", "desc": "Official Bentley USA VIN recall & specification portal.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.bentleymotors.com/en/world-of-bentley/ownership/services/recall-information.html", "copyVin": true },
       { "title": "VW Recall Portal", "desc": "Manual VW recall portal fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.vw.com/en/owners-and-services/about-my-vehicle/recalls.html", "copyVin": true }
     ],
@@ -122,15 +126,18 @@
     ],
     "CHRYSLER": [
       { "title": "Window Sticker", "desc": "Monroney PDF (auto-checks Jeep, Chrysler, Dodge, RAM, Fiat & Alfa servers).", "type": "PDF", "status": "AUTO SERVER", "badge": "ok", "action": "chrysler_sticker" },
-      { "title": "Build Sheet", "desc": "Factory equipment sheet PDF (auto-checks Jeep, Chrysler, Dodge, RAM & Fiat servers).", "type": "PDF", "status": "AUTO SERVER", "badge": "ok", "action": "chrysler_build_sheet" }
+      { "title": "Build Sheet", "desc": "Factory equipment sheet PDF (auto-checks Jeep, Chrysler, Dodge, RAM & Fiat servers).", "type": "PDF", "status": "AUTO SERVER", "badge": "ok", "action": "chrysler_build_sheet" },
+      { "title": "Equipment Listing (JK-Forum)", "desc": "Direct ?vin= spec & MSRP fallback when PDF is unavailable.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "jk_forum", "href": "https://www.jk-forum.com/forums/vindecoder.php" }
     ],
     "FORD": [
       { "title": "Window Sticker (Dealer Inv.)", "desc": "Monroney PDF (active dealer inventory only).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "ford_sticker" },
-      { "title": "Equipment Listing (FTE)", "desc": "Direct ?vin= lookup on Ford Truck Enthusiasts.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "ford_trucks", "href": "https://www.ford-trucks.com/forums/vindecoder.php" }
+      { "title": "Equipment Listing (FTE)", "desc": "Direct ?vin= lookup on Ford Truck Enthusiasts.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "ford_trucks", "href": "https://www.ford-trucks.com/forums/vindecoder.php" },
+      { "title": "Factory As-Built Data (Motorcraft)", "desc": "Official Ford & Lincoln module calibration lookup.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.motorcraftservice.com/AsBuilt", "copyVin": true }
     ],
     "GM": [
       { "title": "Window Sticker (2020+)", "desc": "Covers most 2020+ GM vehicles (select 2019s).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "gm_sticker_retail" },
-      { "title": "Window Sticker (Remarketing)", "desc": "Covers most 2020+ GM vehicles (select 2019s).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "gm_sticker_remarketing" }
+      { "title": "Window Sticker (Remarketing)", "desc": "Covers most 2020+ GM vehicles (select 2019s).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "gm_sticker_remarketing" },
+      { "title": "Equipment Listing (GM / Forum)", "desc": "Direct ?vin= spec & MSRP decoder (covers pre-2020 GM too).", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "gm_decoder", "href": "https://www.corvetteforum.com/forums/vindecoder.php" }
     ],
     "HONDA": [
       { "title": "Honda Trim Level", "desc": "Shows trim, factory photo, color & audio/NAV info.", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "honda" },
@@ -148,7 +155,8 @@
     "LEXUS": [
       { "title": "Window Sticker", "desc": "Monroney PDF (dealer inventory vehicles).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ddoa" },
       { "title": "Window Sticker (DS)", "desc": "Monroney PDF for recent models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ds" },
-      { "title": "Equipment Listing", "desc": "Official Lexus spec & package lookup.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://drivers.lexus.com/lexusdrivers/resources/vehicle-specs", "copyVin": true }
+      { "title": "Equipment Listing (ClubLexus)", "desc": "Direct ?vin= spec, color & MSRP lookup (no login).", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "clublexus", "href": "https://www.clublexus.com/forums/vindecoder.php" },
+      { "title": "Equipment Listing (Lexus Portal)", "desc": "Official Lexus spec & package lookup.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://drivers.lexus.com/lexusdrivers/resources/vehicle-specs", "copyVin": true }
     ],
     "LAND ROVER": [
       { "title": "Equipment Listing (TOPIx)", "desc": "Lists most options (free Independent Operator account).", "type": "INFO", "status": "LOGIN + COPY", "badge": "warn", "href": "https://topix.landrover.jlrext.com/topix/vehicle/lookupForm", "copyVin": true }
@@ -160,6 +168,7 @@
       { "title": "Window Sticker", "desc": "Search dealer inventory window stickers.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "mazda_google" }
     ],
     "MERCEDES-BENZ": [
+      { "title": "Equipment Listing (MBWorld)", "desc": "Direct ?vin= spec & MSRP lookup (no CAPTCHA).", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "mbworld", "href": "https://mbworld.org/forums/vindecoder.php" },
       { "title": "Datacard — LastVIN", "desc": "Factory build sheet & option codes.", "type": "LIST", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://www.lastvin.com/", "copyVin": true },
       { "title": "Datacard — MB.vin", "desc": "Factory build sheet & option codes.", "type": "LIST", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://mb.vin/", "copyVin": true },
       { "title": "Datacard — VIN Decoderz", "desc": "Alternative build sheet & option decoder.", "type": "LIST", "status": "1-CLICK", "badge": "ok", "action": "decoderz" }
@@ -176,7 +185,8 @@
       { "title": "Infiniti Recall Portal", "desc": "Manual Infiniti recall lookup fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "action": "infiniti_recalls", "copyVin": true }
     ],
     "PORSCHE": [
-      { "title": "Window Sticker", "desc": "Available for most Porsche models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "porsche_sticker" }
+      { "title": "Window Sticker", "desc": "Available for most Porsche models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "porsche_sticker" },
+      { "title": "Equipment Listing (Rennlist)", "desc": "Direct ?vin= spec, engine & MSRP decoder (no CAPTCHA).", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "rennlist", "href": "https://rennlist.com/forums/vindecoder.php" }
     ],
     "SUBARU": [
       { "title": "Trim Level", "desc": "Trim, powertrain, factory color & photo (verify options).", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "subaru" },
@@ -191,7 +201,8 @@
     "TOYOTA": [
       { "title": "Window Sticker (DDOA)", "desc": "Monroney PDF (dealer & newer vehicles).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ddoa" },
       { "title": "Window Sticker (DS)", "desc": "Monroney PDF for recent models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ds" },
-      { "title": "Equipment Listing", "desc": "Official Toyota vehicle specs by VIN.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.toyota.com/owners/vehicle-specification/", "copyVin": true },
+      { "title": "Equipment Listing (ClubLexus)", "desc": "Direct ?vin= spec, color & MSRP lookup (covers Toyota & Lexus).", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "clublexus", "href": "https://www.clublexus.com/forums/vindecoder.php" },
+      { "title": "Equipment Listing (Toyota Owners)", "desc": "Official Toyota vehicle specs by VIN.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.toyota.com/owners/vehicle-specification/", "copyVin": true },
       { "title": "Parts Catalog Decoder (Basic)", "desc": "Olathe Toyota VIN parts catalog lookup.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://parts.olathetoyota.com/vin-decoder", "copyVin": true }
     ],
     "VOLVO": [

@@ -13,9 +13,11 @@ import {
 import {
     buildDealerListingFragment,
     buildVehicleSearchUrl,
+    buildVinwizFragment,
     extractDefinitiveTrim,
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
+    stripClassicVinFillers,
 } from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
 import { extractVinFromText, initVinScanner } from "./vin-scanner.js";
@@ -70,6 +72,7 @@ function formatServiceName(service) {
         kia: "Kia",
         nissan: "Nissan",
         infiniti: "Infiniti",
+        vinwiz: "VINwiz Classic (1960–1980)",
     };
     return names[service] || service.toUpperCase();
 }
@@ -82,22 +85,24 @@ function resolveMakeKey(makeName) {
 
 document.addEventListener("DOMContentLoaded", async () => {
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+    const enableParticleMotion = !prefersReducedMotion && !isCoarsePointer;
     // Initialize Midnight Telemetry Dynamic Cyan Particle Background
     if (typeof window.particlesJS === "function") {
         window.particlesJS("particles-js", {
             particles: {
-                number: { value: 75, density: { enable: true, value_area: 850 } },
+                number: { value: isCoarsePointer ? 35 : 75, density: { enable: true, value_area: 850 } },
                 color: { value: "#3CE8FF" },
                 shape: { type: "circle", stroke: { width: 0, color: "#0B1523" } },
                 opacity: { value: 0.45, random: false },
                 size: { value: 3.5, random: true },
                 line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.42, width: 1 },
-                move: { enable: !prefersReducedMotion, speed: 3.5, direction: "none", random: false, straight: false, out_mode: "out", bounce: false },
+                move: { enable: enableParticleMotion, speed: 3.5, direction: "none", random: false, straight: false, out_mode: "out", bounce: false },
             },
             interactivity: {
                 detect_on: "window",
                 events: {
-                    onhover: { enable: !prefersReducedMotion, mode: "grab" },
+                    onhover: { enable: enableParticleMotion, mode: "grab" },
                     onclick: { enable: false, mode: "push" },
                     resize: true,
                 },
@@ -728,6 +733,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
+        if (service === "vinwiz") {
+            serviceModalTitle.textContent = `Classic VIN Decoder (1960–1980) — ${data.vin || ""}`;
+            serviceModalBody.appendChild(buildVinwizFragment(data, createSpecList));
+            return;
+        }
+
         if (service === "siriusxm") {
             serviceModalTitle.textContent = `SiriusXM Radio & Trial — ${data.vin || ""}`;
             if (!data.equipped) {
@@ -952,10 +963,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function copyActiveVinNotice() {
-        const vin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
-        if (!STRICT_VIN_RE.test(vin)) return;
-        navigator.clipboard?.writeText(vin).catch(() => {});
-        appendLog("warn", `Copied VIN ${vin} to clipboard — paste on the opened page.`);
+        const raw = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+        const toCopy = STRICT_VIN_RE.test(raw) ? raw : stripClassicVinFillers(raw).vin;
+        if (!toCopy || toCopy.length < 5) return;
+        navigator.clipboard?.writeText(toCopy).catch(() => {});
+        appendLog("warn", `Copied VIN ${toCopy} to clipboard — paste on the opened page.`);
     }
 
     function reportClientMetric(eventType, target, label = "", overrideVin = "") {
@@ -1334,6 +1346,57 @@ document.addEventListener("DOMContentLoaded", async () => {
             await handleNhtsaSafetyClick();
             return;
         }
+        if (service === "vinwiz") {
+            if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
+            let rawInput = (vinInput?.value || vehicleState.vin || "").trim();
+            if (stripClassicVinFillers(rawInput).vin.length < 5) {
+                const entered = prompt("Enter a 1960–1980 classic VIN (4+ leading/trailing filler X's are stripped automatically):");
+                if (!entered) return;
+                rawInput = entered.trim();
+            }
+            const strippedInfo = stripClassicVinFillers(rawInput);
+            if (strippedInfo.vin.length < 5) {
+                const msg = "Classic VIN must be at least 5 alphanumeric characters after stripping fillers.";
+                showSummary(msg);
+                appendLog("warn", msg);
+                return;
+            }
+
+            if (activeModalController) activeModalController.abort();
+            activeModalController = null;
+            const reqId = ++modalRequestId;
+            const loading = document.createElement("div");
+            loading.className = "text-muted-hud";
+            loading.textContent = strippedInfo.fillerStripped
+                ? `Stripped fillers (${strippedInfo.originalVin} → ${strippedInfo.vin}) — querying VINwiz...`
+                : `Decoding classic VIN ${strippedInfo.vin} via VINwiz...`;
+            openServiceModal("Decoding Classic VIN (1960–1980)...", loading);
+
+            try {
+                const data = await fetchApiJson(`/api/v1/vinwiz/${encodeURIComponent(strippedInfo.originalVin)}`);
+                if (reqId !== modalRequestId) return;
+                if (data?.decoded) {
+                    if (data.year) vehicleState.year = String(data.year);
+                    if (data.make) vehicleState.make = String(data.make).toUpperCase();
+                    if (data.model) vehicleState.model = String(data.model);
+                    syncInputsFromState();
+                    if (data.make) applyMakeSelection(data.make);
+                    const label = [data.year, data.make, data.model, data.engine].filter(Boolean).join(" ");
+                    if (label) setActivePill("ok", `CLASSIC // ${label}`);
+                }
+                renderServiceResult("vinwiz", data);
+                appendLog(
+                    "ok",
+                    `VINwiz lookup completed for ${strippedInfo.vin}${strippedInfo.fillerStripped ? ` (stripped from ${strippedInfo.originalVin})` : ""}.`,
+                );
+            } catch (err) {
+                if (reqId !== modalRequestId) return;
+                serviceModalTitle.textContent = "Classic VIN Lookup Unavailable";
+                serviceModalBody.textContent = err.message;
+                appendLog("err", `VINwiz lookup failed: ${err.message}`);
+            }
+            return;
+        }
         const vin = getVinOrNotify();
         if (!vin) return;
 
@@ -1516,7 +1579,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         } else if (
             ["chrysler_sticker", "chrysler_build_sheet", "jeep_build_sheet", "dodge_build_sheet"].includes(actionId)
         ) {
-            params.server = fcaServerSelect?.value || "auto";
+            const selectedSrv = fcaServerSelect?.value || "auto";
+            params.server = selectedSrv === "alfa" && actionId !== "chrysler_sticker" ? "auto" : selectedSrv;
         }
 
         if ((meta.isPdf || WRAPPED_PDF_ACTIONS.has(actionId)) && actionId !== "tesla_manual") {
@@ -2015,11 +2079,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function ensureUnlockedOrPrompt(retryFn) {
-        if (!authRequired || isAuthenticated) return true;
+        if (!authRequired || (isAuthenticated && Boolean(getAuthToken()))) return true;
+        isAuthenticated = false;
+        syncAuthUi();
         pendingAuthRetry = retryFn || null;
         openAuthModal("Enter the team access passcode to unlock this lookup.");
         return false;
     }
+
+    window.addEventListener("storage", (e) => {
+        if (e.key === "linksai_auth_token") {
+            isAuthenticated = !authRequired || Boolean(getAuthToken());
+            syncAuthUi();
+        }
+    });
 
     async function refreshAuthStatus() {
         try {

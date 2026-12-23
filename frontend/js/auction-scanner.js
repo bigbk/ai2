@@ -3,9 +3,11 @@ import { attachSharedTabTimer, createTimerChime } from "./timer.js";
 import {
     buildDealerListingFragment,
     buildVehicleSearchUrl,
+    buildVinwizFragment,
     extractDefinitiveTrim,
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
+    stripClassicVinFillers,
 } from "./vehicle-search.js";
 import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js";
 import { extractVinFromText, initVinScanner } from "./vin-scanner.js";
@@ -113,16 +115,18 @@ export function buildLotVisionUrl(baseUrl, vin) {
 if (typeof document !== "undefined") {
 document.addEventListener("DOMContentLoaded", async () => {
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+    const enableParticleMotion = !prefersReducedMotion && !isCoarsePointer;
     if (typeof window.particlesJS === "function") {
         window.particlesJS("particles-js", {
             particles: {
-                number: { value: 45, density: { enable: true, value_area: 900 } },
+                number: { value: isCoarsePointer ? 24 : 45, density: { enable: true, value_area: 900 } },
                 color: { value: "#3CE8FF" },
                 shape: { type: "circle", stroke: { width: 0, color: "#0B1523" } },
                 opacity: { value: 0.38, random: false },
                 size: { value: 3, random: true },
                 line_linked: { enable: true, distance: 140, color: "#2A8C9E", opacity: 0.32, width: 1 },
-                move: { enable: !prefersReducedMotion, speed: 2.5, direction: "none", out_mode: "out" },
+                move: { enable: enableParticleMotion, speed: 2.5, direction: "none", out_mode: "out" },
             },
             interactivity: { detect_on: "window", events: { resize: true } },
             retina_detect: true,
@@ -669,6 +673,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function renderServiceDetails(service, data) {
+        if (service === "vinwiz") {
+            openServiceModal(
+                `Classic VIN Decoder (1960–1980) — ${data.vin || ""}`,
+                buildVinwizFragment(data, createSpecList),
+            );
+            return;
+        }
         if (service === "dealer_listing") {
             openServiceModal(
                 `Dealer Listing Check — ${data.vin || ""}`,
@@ -982,6 +993,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         baseTitle = `${clean} // Auction Scanner`;
         sharedTimer.refreshTitle();
 
+        // Start OEM sticker availability probe immediately in parallel when WMI resolves a non-Hyundai/Genesis make
+        const earlyMake = vehicleState.make;
+        const ranEarlyProbe = Boolean(earlyMake && earlyMake !== "HYUNDAI" && earlyMake !== "GENESIS");
+        if (ranEarlyProbe) {
+            runAvailabilityProbe(clean);
+        }
+
         try {
             const result = await decodeVinBatch(clean, { signal: ctrl.signal });
             if (gen !== decodeGeneration || ctrl.signal.aborted || clean !== lastDecodedVin) return;
@@ -1051,7 +1069,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (activeDecodeController === ctrl) activeDecodeController = null;
         }
 
-        if (gen === decodeGeneration && clean === lastDecodedVin) {
+        if (gen === decodeGeneration && clean === lastDecodedVin && !ranEarlyProbe) {
             runAvailabilityProbe(clean);
         }
     }
@@ -1166,6 +1184,48 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function handleServiceClick(serviceId, { refresh = false } = {}) {
+        if (serviceId === "vinwiz") {
+            if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId))) return;
+            let rawInput = (vinInput?.value || vehicleState.vin || "").trim();
+            if (stripClassicVinFillers(rawInput).vin.length < 5) {
+                const entered = prompt("Enter a 1960–1980 classic VIN (4+ leading/trailing filler X's are stripped automatically):");
+                if (!entered) return;
+                rawInput = entered.trim();
+            }
+            const strippedInfo = stripClassicVinFillers(rawInput);
+            if (strippedInfo.vin.length < 5) {
+                showToast("Classic VIN must be at least 5 alphanumeric characters.");
+                return;
+            }
+            const reqId = ++modalRequestId;
+            const loading = document.createElement("div");
+            loading.className = "text-muted-hud";
+            loading.textContent = strippedInfo.fillerStripped
+                ? `Stripped fillers (${strippedInfo.originalVin} → ${strippedInfo.vin}) — querying VINwiz...`
+                : `Decoding classic VIN ${strippedInfo.vin} via VINwiz...`;
+            openServiceModal("Decoding Classic VIN (1960–1980)...", loading);
+            try {
+                const data = await fetchApiJson(`/api/v1/vinwiz/${encodeURIComponent(strippedInfo.originalVin)}`);
+                if (reqId !== modalRequestId) return;
+                if (data?.decoded) {
+                    if (data.year) vehicleState.year = String(data.year);
+                    if (data.make) vehicleState.make = String(data.make).toUpperCase();
+                    if (data.model) vehicleState.model = String(data.model);
+                    syncInputsFromState();
+                    const label = [data.year, data.make, data.model, data.engine].filter(Boolean).join(" ");
+                    if (label) setActivePill("ok", `CLASSIC // ${label}`);
+                }
+                renderServiceDetails("vinwiz", data);
+            } catch (err) {
+                if (reqId !== modalRequestId) return;
+                const errNode = document.createElement("div");
+                errNode.className = "text-muted-hud";
+                errNode.textContent = err?.message || "Classic VIN lookup unavailable.";
+                openServiceModal("Lookup Unavailable", errNode);
+            }
+            return;
+        }
+
         const vin = requireVinOrToast();
         if (!vin) return;
         if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId, { refresh }))) return;

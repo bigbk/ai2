@@ -66,6 +66,40 @@ export function getSelectedCarMaxOptions(root = document) {
     return [...root.querySelectorAll("input[name='options']:checked")].map((el) => el.value);
 }
 
+/**
+ * Strip leading/trailing runs of 4+ identical filler characters (e.g. 'XXXX124379N500001'
+ * or '7R01C100001XXXXXX') used to pad pre-1981 classic VINs in 17-character auction fields.
+ * Preserves I/O/Q (valid in pre-1981 VINs) and preserves real trailing numeric serials on <=13-char VINs.
+ */
+export function stripClassicVinFillers(rawVin) {
+    const cleaned = String(rawVin || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+    if (!cleaned) {
+        return { vin: "", originalVin: "", fillerStripped: false };
+    }
+    let cur = cleaned;
+    const leadMatch = cur.match(/^([A-Z0-9])\1{3,}/);
+    if (leadMatch && cur.length - leadMatch[0].length >= 5) {
+        cur = cur.slice(leadMatch[0].length);
+    }
+    const trailAlpha = cur.match(/([A-Z])\1{3,}$/);
+    if (trailAlpha && cur.length - trailAlpha[0].length >= 5) {
+        cur = cur.slice(0, -trailAlpha[0].length);
+    } else if (cur.length > 13) {
+        const trailDigit = cur.match(/(\d)\1{3,}$/);
+        if (trailDigit && cur.length - trailDigit[0].length >= 5) {
+            cur = cur.slice(0, -trailDigit[0].length);
+        }
+    }
+    return {
+        vin: cur,
+        originalVin: cleaned,
+        fillerStripped: cur !== cleaned,
+    };
+}
+
 export function extractDefinitiveTrim(rawTrim, modelName = "") {
     if (!rawTrim) return "";
     let t = String(rawTrim).trim();
@@ -226,10 +260,18 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
         }
         return "https://www.etrailer.com/fitguide.htm";
     }
-    if (site === "ford_trucks") {
-        return cleanVin.length === 17
-            ? `https://www.ford-trucks.com/forums/vindecoder.php?vin=${encodeURIComponent(cleanVin)}`
-            : "https://www.ford-trucks.com/forums/vindecoder.php";
+    const DATAONE_FORUM_DECODERS = {
+        ford_trucks: "https://www.ford-trucks.com/forums/vindecoder.php",
+        rennlist: "https://rennlist.com/forums/vindecoder.php",
+        mbworld: "https://mbworld.org/forums/vindecoder.php",
+        audiworld: "https://www.audiworld.com/forums/vindecoder.php",
+        gm_decoder: "https://www.corvetteforum.com/forums/vindecoder.php",
+        clublexus: "https://www.clublexus.com/forums/vindecoder.php",
+        jk_forum: "https://www.jk-forum.com/forums/vindecoder.php",
+    };
+    if (Object.prototype.hasOwnProperty.call(DATAONE_FORUM_DECODERS, site)) {
+        const base = DATAONE_FORUM_DECODERS[site];
+        return cleanVin.length === 17 ? `${base}?vin=${encodeURIComponent(cleanVin)}` : base;
     }
     if (site === "carcomplaints") {
         const rawMake = String(make || "").trim();
@@ -565,5 +607,94 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
     if (foot.childElementCount > 0) {
         frag.appendChild(foot);
     }
+    return frag;
+}
+
+/**
+ * Render the backend VINwiz (1960–1980 Classic VIN) decode payload into a dark-HUD DocumentFragment.
+ */
+export function buildVinwizFragment(data, createSpecList) {
+    const frag = document.createDocumentFragment();
+    const decoded = Boolean(data?.decoded);
+
+    const badge = document.createElement("span");
+    badge.className = decoded ? "hud-badge hud-badge-ok" : "hud-badge hud-badge-warn";
+    badge.textContent = decoded
+        ? `CLASSIC VIN DECODED${data?.vin_format ? ` // ${data.vin_format}` : ""}`
+        : "CLASSIC FORMAT NOT RECOGNIZED BY VINWIZ";
+    frag.appendChild(badge);
+
+    const rows = [];
+    if (data?.filler_stripped && data?.original_vin && data?.vin) {
+        rows.push(["Filler Stripped", `${data.original_vin} → ${data.vin}`, true]);
+    } else if (data?.vin) {
+        rows.push(["Queried VIN", data.vin, true]);
+    }
+    if (data?.vin_format) rows.push(["Era / Format", data.vin_format]);
+    if (data?.vehicle) rows.push(["Vehicle", data.vehicle, true]);
+    if (data?.year) rows.push(["Model Year", data.year]);
+    if (data?.make) rows.push(["Make", data.make]);
+    if (data?.model) rows.push(["Model / Series", data.model]);
+    if (data?.price_class) rows.push(["Price Class", data.price_class]);
+    if (data?.body) rows.push(["Body Style", data.body]);
+    if (data?.engine) rows.push(["Engine", data.engine, true]);
+    if (data?.plant) rows.push(["Assembly Plant", data.plant]);
+    if (data?.serial) rows.push(["Serial #", data.serial]);
+    if (rows.length) {
+        frag.appendChild(createSpecList(rows));
+    }
+
+    if (!decoded && data?.message) {
+        const msg = document.createElement("div");
+        msg.className = "text-muted-hud";
+        msg.textContent = data.message;
+        frag.appendChild(msg);
+    }
+
+    const digits = Array.isArray(data?.digits) ? data.digits : [];
+    if (digits.length > 0) {
+        const sub = document.createElement("div");
+        sub.className = "hud-cell-sub";
+        sub.style.marginTop = "6px";
+        sub.textContent = "Digit-by-Digit Breakdown";
+        frag.appendChild(sub);
+
+        const digitRows = digits.map((d) => [
+            `Pos ${d.digit} (${d.usage || "Field"})`,
+            `${d.code ? `[${d.code}] ` : ""}${d.decoded || ""}`.trim(),
+        ]);
+        frag.appendChild(createSpecList(digitRows));
+    }
+
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.flexWrap = "wrap";
+    actions.style.gap = "8px";
+    actions.style.marginTop = "8px";
+
+    const vinwizUrl = safeExternalHttpUrl(data?.vinwiz_url) || "http://www.vinwiz.com/";
+    const aVwz = document.createElement("a");
+    aVwz.href = vinwizUrl;
+    aVwz.target = "_blank";
+    aVwz.rel = "noopener";
+    aVwz.className = "hud-btn hud-btn-primary hud-btn-xs";
+    aVwz.textContent = "Open on VINwiz.com ↗";
+    actions.appendChild(aVwz);
+
+    const backupUrl = safeExternalHttpUrl(data?.backup_url) || "https://classicdecoder.com/";
+    const aBackup = document.createElement("a");
+    aBackup.href = backupUrl;
+    aBackup.target = "_blank";
+    aBackup.rel = "noopener";
+    aBackup.className = "hud-btn hud-btn-secondary hud-btn-xs";
+    aBackup.textContent = "ClassicDecoder (Backup) ↗";
+    if (data?.vin) {
+        aBackup.addEventListener("click", () => {
+            navigator.clipboard?.writeText(String(data.vin)).catch(() => {});
+        });
+    }
+    actions.appendChild(aBackup);
+
+    frag.appendChild(actions);
     return frag;
 }

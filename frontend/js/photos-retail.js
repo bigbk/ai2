@@ -189,7 +189,7 @@ async function displayImage(imageType, requestedIndex, { allowInitialProbe = fal
             mainEl.classList.remove("no-image-available");
         }
         if (zoomEl) {
-            const zoomModalOpen = document.getElementById("imageZoomModal")?.classList.contains("show");
+            const zoomModalOpen = document.getElementById("zoomModal")?.classList.contains("show");
             if (!zoomModalOpen) {
                 zoomEl.src = imageUrl;
                 zoomEl.classList.remove("no-image-available");
@@ -261,7 +261,13 @@ document.addEventListener("DOMContentLoaded", () => {
     updateThumbnails();
 
     async function handleSearch() {
-        const val = document.getElementById("VINbar").value.trim();
+        const vinBar = document.getElementById("VINbar");
+        const rawVal = (vinBar?.value || "").trim();
+        const urlStockMatch = rawVal.match(/\b(\d{8})\b/);
+        const val = /^\d{8}$/.test(rawVal) ? rawVal : (urlStockMatch ? urlStockMatch[1] : rawVal);
+        if (vinBar && val !== rawVal && /^\d{8}$/.test(val)) {
+            vinBar.value = val;
+        }
         if (/^\d{8}$/.test(val)) {
             currentStockNumber = val;
             currentUVIndex = 1;
@@ -293,6 +299,15 @@ document.addEventListener("DOMContentLoaded", () => {
             handleSearch();
         }
     });
+
+    const initStock = new URLSearchParams(window.location.search).get("stock");
+    if (initStock && /^\d{8}$/.test(initStock.trim())) {
+        const vinBar = document.getElementById("VINbar");
+        if (vinBar) {
+            vinBar.value = initStock.trim();
+            handleSearch();
+        }
+    }
 
     document.addEventListener("click", (e) => {
         const nav = e.target.closest("[data-nav]");

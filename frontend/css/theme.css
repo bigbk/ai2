@@ -141,6 +141,7 @@ a:hover {
 /* --- Ultra-Slim Header Banner (~92px high) + Right Telemetry Dock --- */
 .hud-header-shell {
   width: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
   background-color: var(--bg-terminal);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -1150,8 +1151,7 @@ a:hover {
 }
 
 #zoomImage.zoomed,
-#zoomedImage.zoomed,
-#zoomedImage:hover {
+#zoomedImage.zoomed {
   transform: scale(1.5);
   cursor: zoom-out;
 }
@@ -1414,7 +1414,7 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 16px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
   background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
@@ -1829,6 +1829,7 @@ a:hover {
   position: sticky;
   top: 0;
   z-index: 40;
+  padding-top: env(safe-area-inset-top, 0px);
   background-color: rgba(11, 21, 35, 0.94);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-subtle);
@@ -2059,9 +2060,10 @@ a:hover {
   outline-offset: 2px;
 }
 
-@media (pointer: coarse) and (max-width: 768px) {
+@media (pointer: coarse) and (max-width: 1024px) {
   .hud-input,
-  .hud-select {
+  .hud-select,
+  .hud-inline-inputs .hud-input {
     font-size: 16px;
   }
 }

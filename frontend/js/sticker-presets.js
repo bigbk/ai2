@@ -376,7 +376,7 @@ export const OPTION_PRESETS = Object.freeze([
             /\bnavigation\b/gi,
             /\bnavi\b/gi,
             /\bnav system\b/gi,
-            /\bgps\b/gi,
+            /\bgps\b(?!\s*(?:antenna\s+input|link)\b)/gi,
             /\bmmi navigation\b/gi,
             /\bmbux navigation\b/gi,
             /\blive cockpit\b/gi,
@@ -533,8 +533,8 @@ export const OPTION_PRESETS = Object.freeze([
             /\bsh-?awd\b/gi,
             /\bhtrac\b/gi,
             /\b4motion\b/gi,
-            /\btow(?:ing)?\b/gi,
-            /\btrailer\b/gi,
+            /\btow(?:ing)?\b(?!\s*hooks?\b)/gi,
+            /\btrailer\b(?!\s*sway\b)/gi,
             /\bhitch\b/gi,
             /\bpower(?:ed)?[- ]?(?:operated |hands[- ]?free )?(?:smart )?(?:liftgate|tailgate|back door|rear door|rear gate|trunk(?: lid)?|deck[- ]?lid|rear hatch|hatch)\b/gi,
             /\bhands[- ]?free (?:power )?(?:liftgate|tailgate|back door|trunk|access)\b/gi,
@@ -568,6 +568,14 @@ export function escapeRegExp(text) {
     return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const OPTION_DELETE_LINE_RE =
+    /\b(?:not\s+equipped\s+with|less\s+(?:heated|ventilated|front|rear|power|active|hands)|deletion\s+of|feature\s+delete)\b|\b(?:park\s+assist|heated|ventilated|liftgate|tailgate|steering\s+column|wi-?fi|wireless\s+charging|blind[- ]?spot|hands[- ]?free|multicontour|massage|sunroof|navigation|audio)[^\n\r]{0,40}\b(?:delete|deleted|removal|removed|omitted)\b/i;
+
+export function isOptionDeleteLine(lineText) {
+    if (!lineText) return false;
+    return OPTION_DELETE_LINE_RE.test(normalizeForMatch(lineText));
+}
+
 /**
  * Scan a single line of text (using 1:1 normalized copy) for all active presets and optional search terms.
  * Returns exact match intervals aligned cleanly to the unnormalized input string.
@@ -576,29 +584,32 @@ export function findRawLineMatches(lineText, { activePresetIds = null, searchTer
     const rawHits = [];
     if (!lineText) return rawHits;
     const normalized = normalizeForMatch(lineText);
+    const suppressPresets = isOptionDeleteLine(normalized);
 
-    for (const { preset, regexes } of COMPILED_PRESETS) {
-        if (activePresetIds && !activePresetIds.has(preset.id)) continue;
-        const preferred = typeof preset.preferLine === "function" ? preset.preferLine(normalized) : false;
+    if (!suppressPresets) {
+        for (const { preset, regexes } of COMPILED_PRESETS) {
+            if (activePresetIds && !activePresetIds.has(preset.id)) continue;
+            const preferred = typeof preset.preferLine === "function" ? preset.preferLine(normalized) : false;
 
-        for (const rx of regexes) {
-            rx.lastIndex = 0;
-            let m;
-            while ((m = rx.exec(normalized)) !== null) {
-                if (!m[0]) {
-                    rx.lastIndex += 1;
-                    continue;
+            for (const rx of regexes) {
+                rx.lastIndex = 0;
+                let m;
+                while ((m = rx.exec(normalized)) !== null) {
+                    if (!m[0]) {
+                        rx.lastIndex += 1;
+                        continue;
+                    }
+                    rawHits.push({
+                        start: m.index,
+                        end: m.index + m[0].length,
+                        presetId: preset.id,
+                        label: preset.label,
+                        category: preset.category,
+                        priority: preset.priority ?? 2,
+                        preferred,
+                        matchedText: lineText.slice(m.index, m.index + m[0].length),
+                    });
                 }
-                rawHits.push({
-                    start: m.index,
-                    end: m.index + m[0].length,
-                    presetId: preset.id,
-                    label: preset.label,
-                    category: preset.category,
-                    priority: preset.priority ?? 2,
-                    preferred,
-                    matchedText: lineText.slice(m.index, m.index + m[0].length),
-                });
             }
         }
     }

@@ -1,8 +1,9 @@
+import { getClientId } from "./api.js";
 import { API_BASE_URL, NHTSA_BATCH_URL } from "./config.js";
 
 export const WMI_TO_MAKE = {
     // Volkswagen Group
-    "1VW": "VOLKSWAGEN", "1V2": "VOLKSWAGEN", "3VW": "VOLKSWAGEN",
+    "1VW": "VOLKSWAGEN", "1V2": "VOLKSWAGEN", "3VW": "VOLKSWAGEN", "3VV": "VOLKSWAGEN",
     "WAU": "AUDI", "WUA": "AUDI", "WA1": "AUDI", "TRU": "AUDI",
     "2VW": "VOLKSWAGEN", "9BW": "VOLKSWAGEN",
     "WVW": "VOLKSWAGEN", "WVG": "VOLKSWAGEN", "WV1": "VOLKSWAGEN", "WV2": "VOLKSWAGEN",
@@ -13,7 +14,7 @@ export const WMI_TO_MAKE = {
 
     // BMW Group
     "WBA": "BMW", "WBS": "BMW", "WBX": "BMW", "WBY": "BMW", "WMW": "MINI",
-    "4US": "BMW", "5UX": "BMW", "3MW": "BMW", "3AV": "BMW", "X4X": "BMW", "WBV": "BMW",
+    "4US": "BMW", "5UX": "BMW", "5YM": "BMW", "3MW": "BMW", "3AV": "BMW", "X4X": "BMW", "WBV": "BMW",
 
     // Stellantis
     "1C3": "CHRYSLER", "1C4": "CHRYSLER", "2C3": "CHRYSLER", "2C4": "CHRYSLER", "3C4": "CHRYSLER",
@@ -25,16 +26,16 @@ export const WMI_TO_MAKE = {
 
     // Ford Motor Company
     "1FA": "FORD", "1FB": "FORD", "1FC": "FORD", "1FD": "FORD", "1FM": "FORD",
-    "1FT": "FORD", "1ZV": "FORD", "2FA": "FORD", "2FM": "FORD", "3FA": "FORD",
+    "1FT": "FORD", "1ZV": "FORD", "2FA": "FORD", "2FM": "FORD", "2FT": "FORD", "3FA": "FORD",
     "3FM": "FORD", "3FT": "FORD", "WF0": "FORD",
     "SFA": "FORD", "NM0": "FORD", "MAJ": "FORD",
-    "1LN": "LINCOLN", "5LM": "LINCOLN", "1ME": "MERCURY",
+    "1LN": "LINCOLN", "2LM": "LINCOLN", "3LN": "LINCOLN", "5LM": "LINCOLN", "1ME": "MERCURY",
 
     // General Motors
-    "1G1": "CHEVROLET", "1GC": "CHEVROLET", "1GN": "CHEVROLET",
+    "1G1": "CHEVROLET", "1GA": "CHEVROLET", "1GC": "CHEVROLET", "1GN": "CHEVROLET",
     "2G1": "CHEVROLET", "2GC": "CHEVROLET", "2GN": "CHEVROLET",
     "3G1": "CHEVROLET", "3GC": "CHEVROLET", "3GN": "CHEVROLET", "KL1": "CHEVROLET", "KL7": "CHEVROLET", "KL8": "CHEVROLET",
-    "1GK": "GMC", "1GT": "GMC", "2GT": "GMC", "3GT": "GMC",
+    "1GK": "GMC", "2GK": "GMC", "3GK": "GMC", "1GT": "GMC", "2GT": "GMC", "3GT": "GMC",
     "1G6": "CADILLAC", "1GY": "CADILLAC", "2GY": "CADILLAC", "3GY": "CADILLAC",
     "1G4": "BUICK", "2G4": "BUICK", "3G4": "BUICK", "5GA": "BUICK", "KL4": "BUICK", "LSG": "BUICK",
     "1G2": "PONTIAC", "2G2": "PONTIAC", "3G2": "PONTIAC",
@@ -48,7 +49,7 @@ export const WMI_TO_MAKE = {
     "5FR": "ACURA", "5J8": "ACURA",
 
     // Hyundai / Kia / Genesis
-    "KMH": "HYUNDAI", "KM8": "HYUNDAI", "KMC": "HYUNDAI", "5NM": "HYUNDAI", "5NP": "HYUNDAI", "MAL": "HYUNDAI",
+    "KMH": "HYUNDAI", "KM8": "HYUNDAI", "KMC": "HYUNDAI", "3KM": "HYUNDAI", "5NM": "HYUNDAI", "5NP": "HYUNDAI", "5NT": "HYUNDAI", "MAL": "HYUNDAI",
     "KNA": "KIA", "KND": "KIA", "3KP": "KIA", "U5Y": "KIA", "5XY": "KIA",
     "KMG": "GENESIS", "KMJ": "GENESIS", "KMT": "GENESIS",
 
@@ -62,8 +63,8 @@ export const WMI_TO_MAKE = {
 
     // Toyota / Lexus / Scion
     "JTE": "TOYOTA", "JTL": "TOYOTA", "JTD": "TOYOTA", "JTM": "TOYOTA", "JTN": "TOYOTA",
-    "4T1": "TOYOTA", "4T3": "TOYOTA", "3TM": "TOYOTA", "3TY": "TOYOTA", "5TB": "TOYOTA", "5TD": "TOYOTA",
-    "5TF": "TOYOTA", "2T1": "TOYOTA", "2T3": "TOYOTA", "7MU": "TOYOTA", "7SV": "TOYOTA", "SB1": "TOYOTA",
+    "4T1": "TOYOTA", "4T3": "TOYOTA", "4T4": "TOYOTA", "3TM": "TOYOTA", "3TY": "TOYOTA", "5TB": "TOYOTA", "5TD": "TOYOTA",
+    "5TE": "TOYOTA", "5TF": "TOYOTA", "5YF": "TOYOTA", "2T1": "TOYOTA", "2T3": "TOYOTA", "7MU": "TOYOTA", "7SV": "TOYOTA", "SB1": "TOYOTA", "WZ1": "TOYOTA",
     "JTH": "LEXUS", "JTJ": "LEXUS", "2T2": "LEXUS", "58A": "LEXUS",
     "JTK": "SCION",
 
@@ -76,7 +77,7 @@ export const WMI_TO_MAKE = {
     "4JG": "MERCEDES-BENZ", "55S": "MERCEDES-BENZ", "NMB": "MERCEDES-BENZ",
 
     // Mitsubishi
-    "JA3": "MITSUBISHI", "JA4": "MITSUBISHI", "4A3": "MITSUBISHI", "4A4": "MITSUBISHI",
+    "JA3": "MITSUBISHI", "JA4": "MITSUBISHI", "4A3": "MITSUBISHI", "4A4": "MITSUBISHI", "ML3": "MITSUBISHI",
 
     // Subaru
     "JF1": "SUBARU", "JF2": "SUBARU", "4S3": "SUBARU", "4S4": "SUBARU",
@@ -189,7 +190,10 @@ async function fetchNhtsaViaBackend(vin, { signal, apiBaseUrl, timeoutMs = 8000 
     try {
         const resp = await fetch(`${base}/api/v1/nhtsa/decode/${encodeURIComponent(vin)}`, {
             method: "GET",
-            headers: { Accept: "application/json" },
+            headers: {
+                Accept: "application/json",
+                "X-Client-Id": getClientId(),
+            },
             signal: controller.signal,
         });
         let data = null;
@@ -240,7 +244,7 @@ async function fetchNhtsaViaBackend(vin, { signal, apiBaseUrl, timeoutMs = 8000 
 
 export async function decodeVinBatch(
     vin,
-    { signal, timeoutMs = 12000, apiBaseUrl = API_BASE_URL, skipBackendFallback = false } = {}
+    { signal, timeoutMs = 7500, apiBaseUrl = API_BASE_URL, skipBackendFallback = false } = {}
 ) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);

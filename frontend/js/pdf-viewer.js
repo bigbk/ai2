@@ -162,6 +162,9 @@ const initialPdfUrl = resolveInitialPdfUrl(params);
 const initialPdfOcr = params.get("ocr") === "1" || params.get("ocr") === "true";
 const docTitle = params.get("title") || targetId.replace(/_/g, " ").toUpperCase() || (vaultDocId ? "Cached Window Sticker" : "PDF Document");
 let activeServer = (params.get("server") || "auto").toLowerCase();
+if (activeServer === "alfa" && targetId !== "chrysler_sticker") {
+    activeServer = "auto";
+}
 
 const elTitle = document.getElementById("pdfDocTitle");
 const elVinBadge = document.getElementById("pdfVinBadge");
@@ -335,16 +338,39 @@ function setDocumentTitle(nextTitle) {
 }
 
 function resolveDirectOpenUrl() {
-    if (currentBlobUrl) return currentBlobUrl;
-    if (sourceState.mode === "vault" && sourceState.docId) {
-        return buildBackendUrl(false, { includeToken: false });
-    }
     if (sourceState.mode === "url" && sourceState.url) {
-        return sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
+        if (!sourceState.ocr) {
+            return sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
+        }
+        return currentBlobUrl || sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
     }
-    if (sourceState.mode === "local") return currentBlobUrl || "#";
-    return targetId ? buildBackendUrl(false, { includeToken: false }) : "#";
+    if (currentBlobUrl) return currentBlobUrl;
+    if (sourceState.mode === "local") return "#";
+    if (!getAuthToken()) {
+        if (sourceState.mode === "vault" && sourceState.docId) {
+            return buildBackendUrl(false, { includeToken: false });
+        }
+        return targetId ? buildBackendUrl(false, { includeToken: false }) : "#";
+    }
+    return "#";
 }
+
+function handleAuthenticatedFallbackOpen(e) {
+    if (currentBlobUrl || sourceState.mode === "url" || sourceState.mode === "local" || !getAuthToken()) return;
+    if (sourceState.mode === "action" && targetId) {
+        e.preventDefault();
+        openActionRedirect(targetId, {
+            vin,
+            year,
+            make,
+            model,
+            trim,
+            server: FCA_MULTI_SERVER_ACTIONS.has(targetId) ? activeServer : "",
+        });
+    }
+}
+btnRaw?.addEventListener("click", handleAuthenticatedFallbackOpen);
+elErrorRawLink?.addEventListener("click", handleAuthenticatedFallbackOpen);
 
 function initHeader() {
     if (sourceState.mode === "vault") {
@@ -1325,6 +1351,9 @@ async function renderPdfBuffer(bytes, expectedLoadGen = loadGeneration) {
         elReadyState?.classList.add("is-hidden");
         await renderAllPages(pdfjsLib);
         await extractAllText(loadedDoc);
+        if (expectedLoadGen === loadGeneration) {
+            renderOptionDrawer();
+        }
     } catch (renderErr) {
         if (expectedLoadGen !== loadGeneration) return;
         console.warn("PDF.js canvas render fell back to native viewer:", renderErr);
@@ -1343,6 +1372,12 @@ async function loadLocalPdfFile(file) {
 
     abortActiveFetch();
     const loadGen = ++loadGeneration;
+    currentPdfBytes = null;
+    clearBlobUrl();
+    extractedPages = [];
+    fullExtractedText = "";
+    await destroyCurrentPdfDoc();
+    syncViewerOcrButton();
     sourceState = { mode: "local", url: "", ocr: false, localName: file.name || "local.pdf" };
     currentFilename = file.name || "local.pdf";
     currentPdfOcrApplied = false;
@@ -1380,6 +1415,12 @@ async function fetchAndRenderPdf() {
 
     abortActiveFetch();
     const loadGen = ++loadGeneration;
+    currentPdfBytes = null;
+    clearBlobUrl();
+    extractedPages = [];
+    fullExtractedText = "";
+    await destroyCurrentPdfDoc();
+    syncViewerOcrButton();
     const controller = new AbortController();
     activeFetchController = controller;
 
@@ -1723,6 +1764,14 @@ btnDownload?.addEventListener("click", () => {
 
 btnPrint?.addEventListener("click", () => {
     if (!currentBlobUrl) return;
+    const isMobileOrCoarse =
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+        Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+    if (isMobileOrCoarse) {
+        window.open(currentBlobUrl, "_blank", "noopener");
+        return;
+    }
     const triggerFramePrint = () => {
         try {
             hiddenPrintFrame.contentWindow?.focus();
