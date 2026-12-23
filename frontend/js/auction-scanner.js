@@ -1124,17 +1124,74 @@ document.addEventListener("DOMContentLoaded", async () => {
         serviceModal?.classList.remove("is-open");
     }
 
+    function applyOemServiceTrim(serviceId, vin, data) {
+        if (!data || !data.trim || getActiveVin() !== vin) return;
+        const modelForTrim = data.model || (data.vehicle ? data.vehicle.replace(/^\d{4}\s+/, "") : vehicleState.model);
+        const cleanTrim = extractDefinitiveTrim(data.trim, modelForTrim) || String(data.trim).trim();
+        if (!cleanTrim) return;
+
+        if (!vehicleState.year && data.year) vehicleState.year = String(data.year);
+        if (!vehicleState.year && data.vehicle) {
+            const ym = String(data.vehicle).match(/^(\d{4})\s+(.+)$/);
+            if (ym) {
+                vehicleState.year = ym[1];
+                if (!vehicleState.model) vehicleState.model = ym[2];
+            }
+        }
+        if (!vehicleState.make) {
+            const fallbackMakes = {
+                subaru: "SUBARU",
+                acura: "ACURA",
+                vw: "VOLKSWAGEN",
+                kia: "KIA",
+                nissan: "NISSAN",
+                infiniti: "INFINITI",
+                honda: "HONDA",
+            };
+            vehicleState.make = data.make || fallbackMakes[serviceId] || "";
+        }
+        if (!vehicleState.model && data.model) vehicleState.model = data.model;
+
+        oemTrimDefinitive = true;
+        vehicleState.rawTrim = String(data.trim);
+        if (!userEditedTrim) {
+            vehicleState.trim = cleanTrim;
+        }
+        syncInputsFromState();
+        const displayTrim = vehicleState.trim || cleanTrim;
+        const summary = `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${displayTrim}`.trim();
+        setActivePill("ok", summary);
+        saveRecentVin(vin, `${vehicleState.year} ${vehicleState.model} ${cleanTrim}`.trim());
+        showVerifiedTrimBanner(cleanTrim, data.factory_spec || SERVICE_LABELS[serviceId] || "");
+    }
+
     async function handleServiceClick(serviceId, { refresh = false } = {}) {
         const vin = requireVinOrToast();
         if (!vin) return;
         if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId, { refresh }))) return;
 
-        if (serviceId === "hyundai" || serviceId === "invoice") {
+        if (serviceId === "hyundai") {
+            const decodedModel = (vehicleState.model || document.getElementById("fModel")?.value || "").trim();
+            const model = decodedModel || prompt("Enter the Hyundai or Genesis model (e.g., Elantra, Tucson, GV70):", "Venue");
+            if (!model) return;
             openPdfWrapper({
                 kind: "service",
-                id: serviceId,
+                id: "hyundai",
                 vin,
-                title: serviceId === "hyundai" ? "Hyundai Monroney Sticker" : "Invoice Guide PDF",
+                title: "Hyundai Monroney Sticker",
+                year: vehicleState.year,
+                make: vehicleState.make || "HYUNDAI",
+                model,
+            });
+            return;
+        }
+
+        if (serviceId === "invoice") {
+            openPdfWrapper({
+                kind: "service",
+                id: "invoice",
+                vin,
+                title: "Invoice Guide PDF",
                 year: vehicleState.year,
                 make: vehicleState.make,
                 model: vehicleState.model,
@@ -1145,6 +1202,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const cacheKey = `${serviceId}:${vin}`;
         const cached = !refresh ? verifiedServiceCache.get(cacheKey) : null;
         if (cached) {
+            applyOemServiceTrim(serviceId, vin, cached);
             renderServiceDetails(serviceId, cached);
             return;
         }
@@ -1161,6 +1219,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const data = await fetchApiJson(`/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}${suffix}`);
             if (reqId !== modalRequestId) return;
             verifiedServiceCache.set(cacheKey, data);
+            applyOemServiceTrim(serviceId, vin, data);
             renderServiceDetails(serviceId, data);
         } catch (err) {
             if (reqId !== modalRequestId) return;
@@ -1412,8 +1471,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderRecentVins();
     updateSearchLinks();
 
-    // Optional local Auction Bridge probe (127.0.0.1:8787) — auto-fills active Manheim Sale IDs when running on desktop
+    // Optional local Auction Bridge probe (127.0.0.1:8787) — auto-fills active Manheim Sale IDs on desktop workstations
     (async () => {
+        const isTouchHttpsDevice =
+            window.location.protocol === "https:" &&
+            (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+                Boolean(window.matchMedia?.("(pointer: coarse)")?.matches));
+        let forceLocalBridge = false;
+        try {
+            forceLocalBridge = localStorage.getItem("linksai_enable_local_bridge") === "1";
+        } catch {
+            // Ignore storage errors
+        }
+        if (isTouchHttpsDevice && !forceLocalBridge) return;
+
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 800);
         try {
@@ -1462,7 +1534,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Standalone Mobile PWA Install Prompt (separate from main app via auction-scanner.webmanifest)
     let deferredInstallPrompt = null;
     const isStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true;
-    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isIos =
+        (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     if (isIos && !isStandalone && btnInstallApp) {
         btnInstallApp.classList.remove("is-hidden");
     }
@@ -1471,19 +1545,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         deferredInstallPrompt = e;
         if (!isStandalone && btnInstallApp) btnInstallApp.classList.remove("is-hidden");
     });
+    window.addEventListener("appinstalled", () => {
+        deferredInstallPrompt = null;
+        btnInstallApp?.classList.add("is-hidden");
+    });
     btnInstallApp?.addEventListener("click", async () => {
         if (deferredInstallPrompt) {
             deferredInstallPrompt.prompt();
-            await deferredInstallPrompt.userChoice;
+            const choice = await deferredInstallPrompt.userChoice;
             deferredInstallPrompt = null;
-            btnInstallApp.classList.add("is-hidden");
+            if (choice?.outcome === "accepted") {
+                btnInstallApp.classList.add("is-hidden");
+            }
         } else if (isIos) {
             showToast("In Safari: tap Share -> Add to Home Screen to install Auction Scan.", 4500);
         }
     });
 
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).catch(() => {});
     }
 
     // Auto-load ?vin= if passed in query string

@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-22",
+    "note": "Expanded NHTSA + J.D. Power trim matching for truck series, body/door/engine qualifiers, and wheelbase specs; improved J.D. Power sticker availability, cached PDF streaming, Auction Scanner OEM trim sync, updated owner manual/recall links, and mobile PWA performance."
+  },
+  {
     "date": "2026-12-17",
     "note": "Added distinct NHTSA vPIC server maintenance detection and messaging (separating NHTSA maintenance from offline, timeout, or VIN errors) while keeping WMI make detection and OEM links active."
   },

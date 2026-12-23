@@ -143,7 +143,7 @@
     "KIA": [
       { "title": "Window Sticker", "desc": "Monroney PDF for 2012+ Kia vehicles.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "kia_sticker" },
       { "title": "Kia Trim Level", "desc": "Instant official Kia year, model & definitive trim level.", "type": "POP-UP", "status": "ONLINE", "badge": "ok", "service": "kia" },
-      { "title": "Kia Recall Portal", "desc": "Manual Kia recall lookup fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://owners.kia.com/content/owners/en/recalls.html/", "copyVin": true }
+      { "title": "Kia Recall Portal", "desc": "Manual Kia recall lookup fallback.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://owners.kia.com/us/en/recalls.html", "copyVin": true }
     ],
     "LEXUS": [
       { "title": "Window Sticker", "desc": "Monroney PDF (dealer inventory vehicles).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ddoa" },
@@ -212,13 +212,13 @@
     { "brand": "Audi", "url": "https://ownersmanual.audi.com/home/" },
     { "brand": "Bentley", "url": "https://www.bentleymotors.com/en/world-of-bentley/ownership/guides-and-manuals.html" },
     { "brand": "BMW", "url": "https://www.bmwusa.com/owners-manuals.html" },
-    { "brand": "Buick", "url": "https://www.buick.com/myaccount/dashboard" },
+    { "brand": "Buick", "url": "https://www.buick.com/support" },
     { "brand": "Cadillac", "url": "https://www.cadillac.com/support" },
     { "brand": "Chevrolet", "url": "https://www.chevrolet.com/support" },
     { "brand": "Chrysler", "url": "https://www.mopar.com/chrysler/en-us/care/owners-manual.html" },
     { "brand": "Dodge", "url": "https://www.mopar.com/dodge/en-us/care/owners-manual.html" },
     { "brand": "Fiat", "url": "https://www.mopar.com/fiat/en-us/care/owners-manual" },
-    { "brand": "Ford", "url": "https://owner.ford.com/servlet/ContentServer?pagename=Owner/Page/OwnerGuidePageVehicleLookup" },
+    { "brand": "Ford", "url": "https://www.ford.com/support/owner-manuals/" },
     { "brand": "GMC", "url": "https://www.gmc.com/support" },
     { "brand": "Honda", "url": "https://mygarage.honda.com/s/manuals-search?brand=honda" },
     { "brand": "Hyundai", "url": "https://owners.hyundaiusa.com/us/en/resources/manuals-warranties.html" },
@@ -235,7 +235,7 @@
     { "brand": "Mitsubishi", "url": "https://owners.mitsubishicars.com/" },
     { "brand": "Nissan", "url": "https://www.nissanusa.com/owners/manuals-guides.html" },
     { "brand": "Porsche", "url": "https://www.porsche.com/usa/accessoriesandservices/porscheservice/vehicleinformation/imanuals/" },
-    { "brand": "RAM", "url": "https://www.ramtrucks.com/" },
+    { "brand": "RAM", "url": "https://www.mopar.com/ramtrucks/en-us/care/owners-manual.html" },
     { "brand": "Subaru", "url": "https://www.subaru.com/owners/vehicle-resources.html" },
     { "brand": "Toyota", "url": "https://www.toyota.com/owners" },
     { "brand": "Volkswagen", "url": "https://www.vw.com/en/owners-and-services/about-my-vehicle/owners-manuals.html" },

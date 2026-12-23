@@ -232,10 +232,22 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
             : "https://www.ford-trucks.com/forums/vindecoder.php";
     }
     if (site === "carcomplaints") {
-        const ms = slugifyCarComplaints(make);
+        const rawMake = String(make || "").trim();
+        const normalizedMake = /^MERCEDES$/i.test(rawMake) ? "Mercedes-Benz" : rawMake;
+        const ms = slugifyCarComplaints(normalizedMake);
         let normalizedModel = String(model || "").trim();
-        if (/^(?:CHEVROLET|GMC)$/i.test(make)) {
+        if (/^(?:CHEVROLET|GMC)$/i.test(rawMake)) {
             normalizedModel = normalizedModel.replace(/\s+(?:1500|2500|3500)$/i, "").trim();
+        } else if (/^LAND\s+ROVER$/i.test(rawMake)) {
+            normalizedModel = normalizedModel.replace(/\/+/g, " ").replace(/\s+/g, " ").trim();
+        } else if (/^MERCEDES(?:-BENZ)?$/i.test(rawMake) && /-Class$/i.test(normalizedModel)) {
+            const badgeSrc = `${trim || ""} ${vehicleState?.rawTrim || ""}`.trim();
+            const badgeMatch = badgeSrc.match(/\b([A-Z]{1,3})\s*[-]?\s*(\d{2,3}[A-Za-z]?)\b/i);
+            if (badgeMatch) {
+                normalizedModel = `${badgeMatch[1].toUpperCase()}${badgeMatch[2].toUpperCase()}`;
+            } else {
+                return `https://www.carcomplaints.com/${encodeURIComponent(ms)}/`;
+            }
         }
         const mds = slugifyCarComplaints(normalizedModel);
         return year && ms && mds

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#070E18">
@@ -87,6 +87,9 @@
           id="vinInput"
           class="hud-input hud-input-vin"
           maxlength="17"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
           placeholder="Enter 17-character VIN (make unlocks after 3 chars)..."
           aria-label="VIN Search Input"
         >
@@ -183,8 +186,8 @@
         <!-- Inline MINI Order Guides (shown when BMW/MINI active) -->
         <div class="hud-inline-inputs" id="miniGuideBar" style="display: none;">
           <span class="hud-panel-title">MINI Order &amp; Pricing Guides:</span>
-          <input type="text" class="hud-input" id="myear" placeholder="Year" size="6">
-          <input type="text" class="hud-input" id="mmodel" placeholder="Model (e.g., Cooper S)" size="16">
+          <input type="text" class="hud-input" id="myear" placeholder="Year" size="6" aria-label="MINI Model Year">
+          <input type="text" class="hud-input" id="mmodel" placeholder="Model (e.g., Cooper S)" size="16" aria-label="MINI Model">
           <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide" data-no-vin="true">Search MINI Guides</button>
         </div>
         <!-- Inline Stellantis Server Selector (shown when CHRYSLER/JEEP/DODGE/RAM active) -->
