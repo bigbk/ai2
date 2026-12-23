@@ -1399,6 +1399,9 @@ var pJS = function(tag_id, params){
 
   pJS.fn.vendors.init = function(){
 
+    /* particles.line_linked - convert hex colors to rgb (must precede canvasSize, which draws immediately when motion is disabled) */
+    pJS.particles.line_linked.color_rgb_line = hexToRgb(pJS.particles.line_linked.color);
+
     /* init canvas + particles */
     pJS.fn.retinaInit();
     pJS.fn.canvasInit();

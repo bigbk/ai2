@@ -118,19 +118,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
     const enableParticleMotion = !prefersReducedMotion && !isCoarsePointer;
     if (typeof window.particlesJS === "function") {
-        window.particlesJS("particles-js", {
-            particles: {
-                number: { value: isCoarsePointer ? 24 : 45, density: { enable: true, value_area: 900 } },
-                color: { value: "#3CE8FF" },
-                shape: { type: "circle", stroke: { width: 0, color: "#0B1523" } },
-                opacity: { value: 0.38, random: false },
-                size: { value: 3, random: true },
-                line_linked: { enable: true, distance: 140, color: "#2A8C9E", opacity: 0.32, width: 1 },
-                move: { enable: enableParticleMotion, speed: 2.5, direction: "none", out_mode: "out" },
-            },
-            interactivity: { detect_on: "window", events: { resize: true } },
-            retina_detect: true,
-        });
+        try {
+            window.particlesJS("particles-js", {
+                particles: {
+                    number: { value: isCoarsePointer ? 24 : 45, density: { enable: true, value_area: 900 } },
+                    color: { value: "#3CE8FF" },
+                    shape: { type: "circle", stroke: { width: 0, color: "#0B1523" } },
+                    opacity: { value: 0.38, random: false },
+                    size: { value: 3, random: true },
+                    line_linked: { enable: true, distance: 140, color: "#2A8C9E", opacity: 0.32, width: 1 },
+                    move: { enable: enableParticleMotion, speed: 2.5, direction: "none", out_mode: "out" },
+                },
+                interactivity: { detect_on: "window", events: { resize: true } },
+                retina_detect: true,
+            });
+        } catch (particlesErr) {
+            console.warn("Particle background disabled:", particlesErr);
+        }
     }
 
     const scannerModalEl = document.getElementById("vinScannerModal");

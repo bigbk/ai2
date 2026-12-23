@@ -216,26 +216,30 @@ if (typeof document !== "undefined") {
 document.addEventListener("DOMContentLoaded", () => {
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
     if (typeof window.particlesJS === "function") {
-        window.particlesJS("particles-js", {
-            particles: {
-                number: { value: 65, density: { enable: true, value_area: 850 } },
-                color: { value: "#3CE8FF" },
-                opacity: { value: 0.4, random: false },
-                size: { value: 3, random: true },
-                line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.35, width: 1 },
-                move: { enable: !prefersReducedMotion, speed: 3, out_mode: "out" },
-            },
-            interactivity: {
-                detect_on: "window",
-                events: {
-                    onhover: { enable: !prefersReducedMotion, mode: "grab" },
-                    onclick: { enable: false, mode: "push" },
-                    resize: true,
+        try {
+            window.particlesJS("particles-js", {
+                particles: {
+                    number: { value: 65, density: { enable: true, value_area: 850 } },
+                    color: { value: "#3CE8FF" },
+                    opacity: { value: 0.4, random: false },
+                    size: { value: 3, random: true },
+                    line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.35, width: 1 },
+                    move: { enable: !prefersReducedMotion, speed: 3, out_mode: "out" },
                 },
-                modes: { grab: { distance: 140, line_linked: { opacity: 0.8 } }, push: { particles_nb: 3 } },
-            },
-            retina_detect: true,
-        });
+                interactivity: {
+                    detect_on: "window",
+                    events: {
+                        onhover: { enable: !prefersReducedMotion, mode: "grab" },
+                        onclick: { enable: false, mode: "push" },
+                        resize: true,
+                    },
+                    modes: { grab: { distance: 140, line_linked: { opacity: 0.8 } }, push: { particles_nb: 3 } },
+                },
+                retina_detect: true,
+            });
+        } catch (particlesErr) {
+            console.warn("Particle background disabled:", particlesErr);
+        }
     }
     document.addEventListener("visibilitychange", () => {
         const inst = window.pJSDom?.[0]?.pJS;

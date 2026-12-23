@@ -89,30 +89,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     const enableParticleMotion = !prefersReducedMotion && !isCoarsePointer;
     // Initialize Midnight Telemetry Dynamic Cyan Particle Background
     if (typeof window.particlesJS === "function") {
-        window.particlesJS("particles-js", {
-            particles: {
-                number: { value: isCoarsePointer ? 35 : 75, density: { enable: true, value_area: 850 } },
-                color: { value: "#3CE8FF" },
-                shape: { type: "circle", stroke: { width: 0, color: "#0B1523" } },
-                opacity: { value: 0.45, random: false },
-                size: { value: 3.5, random: true },
-                line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.42, width: 1 },
-                move: { enable: enableParticleMotion, speed: 3.5, direction: "none", random: false, straight: false, out_mode: "out", bounce: false },
-            },
-            interactivity: {
-                detect_on: "window",
-                events: {
-                    onhover: { enable: enableParticleMotion, mode: "grab" },
-                    onclick: { enable: false, mode: "push" },
-                    resize: true,
+        try {
+            window.particlesJS("particles-js", {
+                particles: {
+                    number: { value: isCoarsePointer ? 35 : 75, density: { enable: true, value_area: 850 } },
+                    color: { value: "#3CE8FF" },
+                    shape: { type: "circle", stroke: { width: 0, color: "#0B1523" } },
+                    opacity: { value: 0.45, random: false },
+                    size: { value: 3.5, random: true },
+                    line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.42, width: 1 },
+                    move: { enable: enableParticleMotion, speed: 3.5, direction: "none", random: false, straight: false, out_mode: "out", bounce: false },
                 },
-                modes: {
-                    grab: { distance: 145, line_linked: { opacity: 0.85 } },
-                    push: { particles_nb: 3 },
+                interactivity: {
+                    detect_on: "window",
+                    events: {
+                        onhover: { enable: enableParticleMotion, mode: "grab" },
+                        onclick: { enable: false, mode: "push" },
+                        resize: true,
+                    },
+                    modes: {
+                        grab: { distance: 145, line_linked: { opacity: 0.85 } },
+                        push: { particles_nb: 3 },
+                    },
                 },
-            },
-            retina_detect: true,
-        });
+                retina_detect: true,
+            });
+        } catch (particlesErr) {
+            console.warn("Particle background disabled:", particlesErr);
+        }
     }
 
     const scannerModalEl = document.getElementById("vinScannerModal");
