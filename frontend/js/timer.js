@@ -56,6 +56,19 @@ export function readSharedTimerState() {
     }
 }
 
+let _sharedPublishChannel = null;
+
+function getPublishChannel() {
+    if (typeof BroadcastChannel !== "function") return null;
+    if (_sharedPublishChannel) return _sharedPublishChannel;
+    try {
+        _sharedPublishChannel = new BroadcastChannel(SHARED_TIMER_CHANNEL);
+        return _sharedPublishChannel;
+    } catch {
+        return null;
+    }
+}
+
 export function publishSharedTimerState({ running, endTime, remainingMs, ownerTabId = "", senderTabId = "" }) {
     const payload = {
         running: Boolean(running),
@@ -71,13 +84,9 @@ export function publishSharedTimerState({ running, endTime, remainingMs, ownerTa
         // Ignore storage restrictions
     }
     try {
-        if (typeof BroadcastChannel === "function") {
-            const ch = new BroadcastChannel(SHARED_TIMER_CHANNEL);
-            ch.postMessage(payload);
-            ch.close();
-        }
+        getPublishChannel()?.postMessage(payload);
     } catch {
-        // Ignore BroadcastChannel errors
+        _sharedPublishChannel = null;
     }
     return payload;
 }

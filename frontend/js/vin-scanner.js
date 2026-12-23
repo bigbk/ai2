@@ -842,9 +842,12 @@ export function initVinScanner({ onVinDetected, onLog }) {
         return { hit: combinedHit, lines: collectedLines };
     }
 
-    async function processCanvasForOcr(srcCanvas, { thorough = true, sourceName = "sticker OCR" } = {}) {
+    async function processCanvasForOcr(srcCanvas, { thorough = true, sourceName = "sticker OCR", session = scanSession } = {}) {
+        const isStale = () => session !== scanSession || !modal.classList.contains("is-open");
+        if (isStale()) return false;
         if (thorough) setStatus("Reading angled/printed sticker text...");
         let res = await recognizeWithPpocr(srcCanvas, { detMaxSide: 960, thresh: 0.17 });
+        if (isStale()) return false;
         let hit = res.hit;
         let allLines = [...res.lines];
 
@@ -858,6 +861,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
             setStatus("Filtering glare / screen pixels and re-checking...");
             const demoire = makeMaxRgbCanvas(srcCanvas);
             const res2 = await recognizeWithPpocr(demoire, { detMaxSide: 1024, thresh: 0.13 });
+            if (isStale()) return false;
             allLines.push(...res2.lines);
             const hit2 = res2.hit || extractVinFromText(allLines.join("\n"), { isOcr: true });
             if (hit2 && (!hit || hit2.score > hit.score)) {
@@ -896,6 +900,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
 
     async function runLiveOcrCycle({ thorough = true } = {}) {
         if (!running || ocrBusy || videoEl.readyState < 2) return;
+        const session = scanSession;
         ocrBusy = true;
         if (thorough && btnReadOcr) btnReadOcr.disabled = true;
 
@@ -903,9 +908,9 @@ export function initVinScanner({ onVinDetected, onLog }) {
             if (!captureReticleCanvas(ocrCanvas, ocrCtx, { targetWidth: 1280, minUpscale: 1.5, paddingV: 0.72 })) {
                 return;
             }
-            await processCanvasForOcr(ocrCanvas, { thorough, sourceName: "camera PP-OCR" });
+            await processCanvasForOcr(ocrCanvas, { thorough, sourceName: "camera PP-OCR", session });
         } catch (err) {
-            if (thorough) {
+            if (thorough && session === scanSession && modal.classList.contains("is-open")) {
                 setStatus(`OCR error: ${err.message}`, true);
                 onLog?.("err", `VIN OCR error: ${err.message}`);
             }
@@ -921,6 +926,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
             setStatus("Still reading previous image — please wait a moment...");
             return;
         }
+        const session = scanSession;
         ocrBusy = true;
         if (btnReadOcr) btnReadOcr.disabled = true;
         if (btnPhoto) btnPhoto.disabled = true;
@@ -974,7 +980,8 @@ export function initVinScanner({ onVinDetected, onLog }) {
             }
 
             // Next run full PP-OCRv4 (natural + screen de-moired pass)
-            await processCanvasForOcr(photoCanvas, { thorough: true, sourceName: "photo PP-OCR" });
+            if (session !== scanSession || !modal.classList.contains("is-open")) return;
+            await processCanvasForOcr(photoCanvas, { thorough: true, sourceName: "photo PP-OCR", session });
         } catch (err) {
             setStatus(`Photo scan failed: ${err.message}`, true);
             onLog?.("err", `Photo scan failed: ${err.message}`);
@@ -992,11 +999,13 @@ export function initVinScanner({ onVinDetected, onLog }) {
             autoOcrTimer = null;
         }
         if (!running || !autoOcrEnabled) return;
+        // Wait 4.5s before first PP-OCR download so quick barcode scans skip downloading ~25 MB of ONNX weights
+        const delayMs = ppocrState ? 1800 : 4500;
         autoOcrTimer = setTimeout(async () => {
             if (!running || !autoOcrEnabled) return;
             await runLiveOcrCycle({ thorough: false });
             scheduleAutoOcr();
-        }, 1500);
+        }, delayMs);
     }
 
     function stopScanner() {

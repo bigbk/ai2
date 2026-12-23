@@ -104,7 +104,19 @@ export function clearAuthToken() {
  */
 export async function fetchApiJson(path, timeoutMs = 75000, options = {}) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const externalSignal = options.signal || null;
+    let timedOut = false;
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+        if (externalSignal.aborted) {
+            throw new DOMException("Aborted", "AbortError");
+        }
+        externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, timeoutMs);
     const headers = { ...(options.headers || {}) };
     headers["X-Client-Id"] = headers["X-Client-Id"] || getClientId();
     const token = getAuthToken();
@@ -148,12 +160,14 @@ export async function fetchApiJson(path, timeoutMs = 75000, options = {}) {
         }
         return payload;
     } catch (err) {
-        if (err.name === "AbortError") {
+        if (err?.name === "AbortError") {
+            if (externalSignal?.aborted && !timedOut) throw err;
             throw new Error("The factory lookup took too long to respond. Please try again.");
         }
         throw err;
     } finally {
         clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener("abort", onExternalAbort);
     }
 }
 
@@ -168,18 +182,18 @@ export async function loginWithPasscode(passcode) {
     return data;
 }
 
-export function getServiceUrl(service, vin, params = {}) {
+export function getServiceUrl(service, vin, params = {}, { includeToken = true } = {}) {
     const merged = { ...params, cid: getClientId() };
-    const token = getAuthToken();
+    const token = includeToken ? getAuthToken() : "";
     if (token && !merged.t) merged.t = token;
     const qs = buildQueryParams(merged);
     const suffix = qs ? `?${qs}` : "";
     return `${API_BASE_URL}/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}${suffix}`;
 }
 
-export function getActionUrl(actionId, params = {}) {
+export function getActionUrl(actionId, params = {}, { includeToken = true } = {}) {
     const merged = { ...params, cid: getClientId() };
-    const token = getAuthToken();
+    const token = includeToken ? getAuthToken() : "";
     if (token && !merged.t) merged.t = token;
     const qs = buildQueryParams(merged);
     const suffix = qs ? `?${qs}` : "";
@@ -235,40 +249,43 @@ export async function openActionRedirect(actionId, params = {}, { onError } = {}
     }
 }
 
-export function getProxyPdfUrl(pdfUrl, ocr = false, vin = "") {
+export function getProxyPdfUrl(pdfUrl, ocr = false, vin = "", { includeToken = true } = {}) {
     const merged = { url: pdfUrl, ocr: ocr ? "1" : "0", cid: getClientId() };
     if (vin) merged.vin = String(vin).trim().toUpperCase();
-    const token = getAuthToken();
+    const token = includeToken ? getAuthToken() : "";
     if (token) merged.t = token;
     const qs = buildQueryParams(merged);
     return `${API_BASE_URL}/api/v1/proxy/pdf?${qs}`;
 }
 
-export function getProxyOcrUrl(filename = "document.pdf", vin = "") {
+export function getProxyOcrUrl(filename = "document.pdf", vin = "", { includeToken = false } = {}) {
     const merged = { filename, cid: getClientId() };
     if (vin) merged.vin = String(vin).trim().toUpperCase();
-    const token = getAuthToken();
+    const token = includeToken ? getAuthToken() : "";
     if (token) merged.t = token;
     const qs = buildQueryParams(merged);
     return `${API_BASE_URL}/api/v1/proxy/ocr?${qs}`;
 }
 
-export function getVaultDocUrl(docId) {
+export function getVaultDocUrl(docId, { includeToken = true } = {}) {
     const merged = { cid: getClientId() };
-    const token = getAuthToken();
+    const token = includeToken ? getAuthToken() : "";
     if (token) merged.t = token;
     const qs = buildQueryParams(merged);
     return `${API_BASE_URL}/api/v1/vault/doc/${encodeURIComponent(docId)}${qs ? `?${qs}` : ""}`;
 }
 
-export function getVaultUploadUrl(vin, { filename = "window_sticker.pdf", source = "local_upload", ocrApplied = false } = {}) {
+export function getVaultUploadUrl(
+    vin,
+    { filename = "window_sticker.pdf", source = "local_upload", ocrApplied = false, includeToken = false } = {}
+) {
     const merged = {
         filename,
         source,
         ocr_applied: ocrApplied ? "1" : "0",
         cid: getClientId(),
     };
-    const token = getAuthToken();
+    const token = includeToken ? getAuthToken() : "";
     if (token) merged.t = token;
     const qs = buildQueryParams(merged);
     return `${API_BASE_URL}/api/v1/vault/vin/${encodeURIComponent(vin)}/pdf?${qs}`;

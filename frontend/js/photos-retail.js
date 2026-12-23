@@ -87,8 +87,9 @@ function preloadImages(stockNumber, imageType, startIndex, endIndex, prefix) {
     if (!stockNumber) return;
     const min = imageType === "uv" ? 1 : 10;
     const max = imageType === "uv" ? MAX_UV_IMAGES : MAX_REGULAR_IMAGES;
-    for (let i = startIndex; i <= endIndex; i++) {
-        const idx = Math.max(min, Math.min(i, max));
+    const lo = Math.max(min, startIndex);
+    const hi = Math.min(max, endIndex);
+    for (let idx = lo; idx <= hi; idx++) {
         const url = `${CARMAX_BASE_IMAGE_URL}${stockNumber}/image/${prefix}${idx}.jpg`;
         loadImage(url).catch(() => {});
     }
@@ -188,8 +189,11 @@ async function displayImage(imageType, requestedIndex, { allowInitialProbe = fal
             mainEl.classList.remove("no-image-available");
         }
         if (zoomEl) {
-            zoomEl.src = imageUrl;
-            zoomEl.classList.remove("no-image-available");
+            const zoomModalOpen = document.getElementById("imageZoomModal")?.classList.contains("show");
+            if (!zoomModalOpen) {
+                zoomEl.src = imageUrl;
+                zoomEl.classList.remove("no-image-available");
+            }
         }
         setInstruction("", false);
         preloadImages(stockNumber, imageType, clampedIdx - IMAGES_TO_PRELOAD, clampedIdx + IMAGES_TO_PRELOAD, prefix);

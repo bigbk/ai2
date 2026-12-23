@@ -250,12 +250,12 @@ function loadPdfJs() {
     return pdfjsLibPromise;
 }
 
-function buildBackendUrl(withWrapperFlag = false) {
+function buildBackendUrl(withWrapperFlag = false, { includeToken = false } = {}) {
     if (sourceState.mode === "vault" && sourceState.docId) {
-        return getVaultDocUrl(sourceState.docId);
+        return getVaultDocUrl(sourceState.docId, { includeToken });
     }
     if (sourceState.mode === "url") {
-        return getProxyPdfUrl(sourceState.url, sourceState.ocr, activeVin);
+        return getProxyPdfUrl(sourceState.url, sourceState.ocr, activeVin, { includeToken });
     }
     const query = {
         vin,
@@ -274,9 +274,9 @@ function buildBackendUrl(withWrapperFlag = false) {
         const svcParams = {};
         if (targetId === "hyundai" && model) svcParams.model = model;
         if (withWrapperFlag) svcParams.wrap = "1";
-        return getServiceUrl(targetId, vin, svcParams);
+        return getServiceUrl(targetId, vin, svcParams, { includeToken });
     }
-    return getActionUrl(targetId, query);
+    return getActionUrl(targetId, query, { includeToken });
 }
 
 function updateMmrLink(candidateVin) {
@@ -335,14 +335,15 @@ function setDocumentTitle(nextTitle) {
 }
 
 function resolveDirectOpenUrl() {
+    if (currentBlobUrl) return currentBlobUrl;
     if (sourceState.mode === "vault" && sourceState.docId) {
-        return buildBackendUrl(false);
+        return buildBackendUrl(false, { includeToken: false });
     }
     if (sourceState.mode === "url" && sourceState.url) {
         return sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
     }
     if (sourceState.mode === "local") return currentBlobUrl || "#";
-    return targetId ? buildBackendUrl(false) : "#";
+    return targetId ? buildBackendUrl(false, { includeToken: false }) : "#";
 }
 
 function initHeader() {
@@ -610,9 +611,11 @@ async function renderAllPages(pdfjsLib) {
         }
         if (gen !== renderGeneration || pdfDoc !== docRef) return;
 
-        // Build selectable + searchable PDF.js text layer
+        // Build selectable + searchable PDF.js text layer (and cache textContent to avoid a second getTextContent pass)
         const textContent = await page.getTextContent();
         if (gen !== renderGeneration || pdfDoc !== docRef) return;
+        if (!docRef._linksaiTextCache) docRef._linksaiTextCache = new Map();
+        docRef._linksaiTextCache.set(pageNum, textContent);
         if (pdfjsLib.TextLayer) {
             const tl = new pdfjsLib.TextLayer({
                 textContentSource: textContent,
@@ -644,7 +647,7 @@ async function extractAllText(expectedDoc = pdfDoc) {
         if (pdfDoc !== expectedDoc) return;
         const page = await expectedDoc.getPage(p);
         if (pdfDoc !== expectedDoc) return;
-        const content = await page.getTextContent();
+        const content = expectedDoc._linksaiTextCache?.get(p) || (await page.getTextContent());
         if (pdfDoc !== expectedDoc) return;
         const lines = [];
         let curLine = [];
@@ -1188,6 +1191,8 @@ function syncViewerOcrButton() {
 
 async function runOcrOnCurrentPdf() {
     if (!currentPdfBytes || isRunningViewerOcr) return;
+    abortActiveFetch();
+    const loadGen = ++loadGeneration;
     isRunningViewerOcr = true;
     syncViewerOcrButton();
 
@@ -1197,7 +1202,7 @@ async function runOcrOnCurrentPdf() {
     btnDownload.disabled = true;
     btnPrint.disabled = true;
 
-    const ocrUrl = getProxyOcrUrl(currentFilename || "document.pdf", activeVin);
+    const ocrUrl = getProxyOcrUrl(currentFilename || "document.pdf", activeVin, { includeToken: false });
     const headers = {
         "Content-Type": "application/pdf",
         "X-Client-Id": getClientId(),
@@ -1206,7 +1211,12 @@ async function runOcrOnCurrentPdf() {
     if (token) headers.Authorization = `Bearer ${token}`;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 75000);
+    activeFetchController = controller;
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, 75000);
     try {
         const resp = await fetch(ocrUrl, {
             method: "POST",
@@ -1214,6 +1224,7 @@ async function runOcrOnCurrentPdf() {
             body: prevBytes,
             signal: controller.signal,
         });
+        if (loadGen !== loadGeneration) return;
         const contentType = (resp.headers.get("content-type") || "").toLowerCase();
         if (!resp.ok) {
             let detail = `OCR request returned HTTP ${resp.status}.`;
@@ -1234,21 +1245,25 @@ async function runOcrOnCurrentPdf() {
         elServerBadge.classList.remove("is-hidden");
 
         const buffer = await resp.arrayBuffer();
+        if (loadGen !== loadGeneration) return;
         const ocrBytes = new Uint8Array(buffer);
         currentPdfOcrApplied = true;
         isRunningViewerOcr = false;
-        await renderPdfBuffer(ocrBytes);
-        if (sourceState.mode !== "local") {
-            btnRaw.href = currentBlobUrl || btnRaw.href;
+        await renderPdfBuffer(ocrBytes, loadGen);
+        if (loadGen !== loadGeneration) return;
+        if (currentBlobUrl) {
+            btnRaw.href = currentBlobUrl;
         }
         syncViewerOcrButton();
     } catch (err) {
         isRunningViewerOcr = false;
-        const errMsg = err?.name === "AbortError"
+        if (loadGen !== loadGeneration) return;
+        const errMsg = err?.name === "AbortError" && timedOut
             ? "OCR timed out after 75s. Try again in a moment."
             : (err?.message || "unable to process PDF");
         elTitle.textContent = prevTitle;
-        await renderPdfBuffer(prevBytes);
+        await renderPdfBuffer(prevBytes, loadGen);
+        if (loadGen !== loadGeneration) return;
         syncViewerOcrButton();
         elTextStats.textContent = `OCR failed: ${errMsg}`;
         elServerBadge.textContent = "OCR FAILED";
@@ -1289,6 +1304,9 @@ async function renderPdfBuffer(bytes, expectedLoadGen = loadGeneration) {
     }
     btnDownload.disabled = false;
     btnPrint.disabled = false;
+    if (currentBlobUrl) {
+        btnRaw.href = currentBlobUrl;
+    }
     syncViewerOcrButton();
 
     try {
@@ -1705,6 +1723,15 @@ btnDownload?.addEventListener("click", () => {
 
 btnPrint?.addEventListener("click", () => {
     if (!currentBlobUrl) return;
+    const triggerFramePrint = () => {
+        try {
+            hiddenPrintFrame.contentWindow?.focus();
+            hiddenPrintFrame.contentWindow?.print();
+        } catch {
+            const w = window.open(currentBlobUrl, "_blank");
+            w?.addEventListener?.("load", () => w.print(), { once: true });
+        }
+    };
     try {
         if (!hiddenPrintFrame) {
             hiddenPrintFrame = document.createElement("iframe");
@@ -1713,14 +1740,14 @@ btnPrint?.addEventListener("click", () => {
             hiddenPrintFrame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
             document.body.appendChild(hiddenPrintFrame);
         }
+        // Re-assigning the same blob URL won't re-fire onload in Chrome/Edge — print directly if already loaded
+        if (hiddenPrintFrame.dataset.loadedBlobUrl === currentBlobUrl) {
+            triggerFramePrint();
+            return;
+        }
         hiddenPrintFrame.onload = () => {
-            try {
-                hiddenPrintFrame.contentWindow?.focus();
-                hiddenPrintFrame.contentWindow?.print();
-            } catch {
-                const w = window.open(currentBlobUrl, "_blank");
-                w?.addEventListener?.("load", () => w.print(), { once: true });
-            }
+            hiddenPrintFrame.dataset.loadedBlobUrl = currentBlobUrl;
+            triggerFramePrint();
         };
         hiddenPrintFrame.src = currentBlobUrl;
     } catch {

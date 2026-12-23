@@ -1,10 +1,9 @@
-const CACHE_NAME = "linksai-v2-shell-v72";
+const CACHE_NAME = "linksai-v2-shell-v73";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./auction-scanner.html",
   "./pdf-viewer.html",
-  "./styleguide.html",
   "./photos.html",
   "./photos-wholesale.html",
   "./manifest.webmanifest",
@@ -27,15 +26,31 @@ const APP_SHELL = [
   "./js/particles.js",
   "./assets/header-banner.webp",
   "./assets/icon-192.png",
-  "./assets/icon-512.png",
-  "./assets/icon-maskable-512.png",
   "./assets/apple-touch-icon.png"
 ];
 
-function fetchWithTimeout(request, timeoutMs = 4500) {
+const STATIC_ASSET_RE = /\.(?:js|css|webp|png|jpg|jpeg|svg|woff2?)$/i;
+
+function fetchWithTimeout(request, timeoutMs = 2200) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(request, { cache: "no-cache", signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
+async function cacheFallback(req, url) {
+  const exact = await caches.match(req);
+  if (exact) return exact;
+  const stripped = await caches.match(url.origin + url.pathname, { ignoreSearch: true });
+  if (stripped) return stripped;
+  if (req.mode === "navigate") {
+    const root = await caches.match("./index.html");
+    if (root) return root;
+  }
+  return new Response("Offline — cached resource unavailable.", {
+    status: 503,
+    statusText: "Service Unavailable",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
 }
 
 self.addEventListener("install", (event) => {
@@ -64,31 +79,46 @@ self.addEventListener("fetch", (event) => {
   // Never intercept cross-origin requests (backend API, NHTSA, Google Fonts, CDNs)
   if (url.origin !== self.location.origin) return;
 
-  // Network-first with timeout and query-tolerant cache fallback so deep links work offline
+  const cacheKey = url.search ? new Request(url.origin + url.pathname) : req;
+
+  // Stale-while-revalidate for static assets (instant auction-lot mobile loads + background refresh)
+  if (STATIC_ASSET_RE.test(url.pathname)) {
+    event.respondWith(
+      caches.match(cacheKey, { ignoreSearch: true }).then((cached) => {
+        const netPromise = fetchWithTimeout(req, 4000)
+          .then((resp) => {
+            if (resp && resp.status === 200) {
+              const clone = resp.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone)).catch(() => {});
+            }
+            return resp;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(netPromise);
+          return cached;
+        }
+        return netPromise.then((resp) => (resp && resp.ok ? resp : cacheFallback(req, url)));
+      })
+    );
+    return;
+  }
+
+  // Network-first (2.2s timeout) for HTML/JSON/manifests, falling back to cache on network error or 5xx
   event.respondWith(
-    fetchWithTimeout(req)
+    fetchWithTimeout(req, 2200)
       .then((resp) => {
         if (resp && resp.status === 200) {
           const clone = resp.clone();
-          const cacheKey = url.search ? new Request(url.origin + url.pathname) : req;
           caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, clone)).catch(() => {});
+          return resp;
+        }
+        if (resp && resp.status >= 500) {
+          return cacheFallback(req, url);
         }
         return resp;
       })
-      .catch(async () => {
-        const exact = await caches.match(req);
-        if (exact) return exact;
-        const stripped = await caches.match(url.origin + url.pathname, { ignoreSearch: true });
-        if (stripped) return stripped;
-        if (req.mode === "navigate") {
-          const root = await caches.match("./index.html");
-          if (root) return root;
-        }
-        return new Response("Offline — cached resource unavailable.", {
-          status: 503,
-          statusText: "Service Unavailable",
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
-        });
-      })
+      .catch(() => cacheFallback(req, url))
   );
 });

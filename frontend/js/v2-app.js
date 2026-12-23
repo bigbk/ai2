@@ -1955,7 +1955,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
     const existingSharedTimer = readSharedTimerState();
-    if (existingSharedTimer && (existingSharedTimer.running || existingSharedTimer.remainingMs !== 390000)) {
+    if (existingSharedTimer && (existingSharedTimer.running || existingSharedTimer.remainingMs !== DURATION_MS)) {
         applySharedTimerState(existingSharedTimer, false);
     } else {
         renderTimer(DURATION_MS);
