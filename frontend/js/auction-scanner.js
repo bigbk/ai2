@@ -963,6 +963,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const gen = decodeGeneration;
 
         lastDecodedVin = clean;
+        probeGeneration += 1;
         trimVerifyGeneration += 1;
         userEditedTrim = false;
         oemTrimDefinitive = false;
@@ -974,6 +975,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         vehicleState.rawTrim = "";
         vehicleState.cylinders = "";
         syncInputsFromState();
+        resetVerifiedPanel(`Decoding ${clean} — checking available OEM stickers and cached PDFs...`);
 
         setActivePill("warn", `DECODING ${clean}...`);
         showNhtsaSummary(`Decoding ${clean} via NHTSA vPIC...`);

@@ -987,6 +987,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         activeDecodeController = ctrl;
         const gen = ++decodeGeneration;
 
+        // Clear any prior VIN's state, trim banner, and cached vault cards immediately on direct 17-char switch
+        if (vehicleState.vin !== vin || lastVinFetched !== vin) {
+            currentNHTSAMake = "";
+            resetVehicleState();
+            const preWmiMake = getMakeFromVin(vin) || "";
+            vehicleState.vin = vin;
+            vehicleState.make = preWmiMake;
+            syncInputsFromState();
+            if (cachedVaultVin && cachedVaultVin !== vin) {
+                cachedVaultVin = "";
+                cachedVaultDocs = [];
+                renderModuleMatrix();
+            }
+        }
+
         lastVinFetched = vin;
         saveRecentVin(vin);
         lastSuccessfulOutputText = "";
@@ -1063,9 +1078,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             lastSuccessfulOutputText = "";
             const errCode = err?.code || (err?.isMaintenance ? "maintenance" : "error");
             const wmiMake = getMakeFromVin(vin);
+            vehicleState.vin = vin;
+            vehicleState.year = "";
+            vehicleState.make = wmiMake || "";
+            vehicleState.model = "";
+            vehicleState.trim = "";
+            vehicleState.rawTrim = "";
+            vehicleState.cylinders = "";
+            vehicleState.trimDefinitive = false;
+            syncInputsFromState();
             if (wmiMake) {
-                vehicleState.vin = vin;
-                vehicleState.make = wmiMake;
                 applyMakeSelection(wmiMake);
             }
             if (errCode === "maintenance") {
