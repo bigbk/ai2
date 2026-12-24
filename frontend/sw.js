@@ -1,4 +1,4 @@
-const CACHE_NAME = "linksai-v2-shell-v78";
+const CACHE_NAME = "linksai-v2-shell-v79";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -29,7 +29,7 @@ const APP_SHELL = [
   "./assets/apple-touch-icon.png"
 ];
 
-const STATIC_ASSET_RE = /\.(?:js|css|webp|png|jpg|jpeg|svg|woff2?)$/i;
+const MEDIA_ASSET_RE = /\.(?:webp|png|jpg|jpeg|svg|woff2?)$/i;
 
 function fetchWithTimeout(request, timeoutMs = 2200) {
   const controller = new AbortController();
@@ -81,8 +81,8 @@ self.addEventListener("fetch", (event) => {
 
   const cacheKey = url.search ? new Request(url.origin + url.pathname) : req;
 
-  // Stale-while-revalidate for static assets (instant auction-lot mobile loads + background refresh)
-  if (STATIC_ASSET_RE.test(url.pathname)) {
+  // Stale-while-revalidate for media/fonts; network-first (2.2s timeout) for HTML/JS/CSS/JSON to prevent module skew on deploys
+  if (MEDIA_ASSET_RE.test(url.pathname)) {
     event.respondWith(
       caches.match(cacheKey, { ignoreSearch: true }).then((cached) => {
         const netPromise = fetchWithTimeout(req, 4000)

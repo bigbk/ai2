@@ -1358,12 +1358,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             await handleNhtsaSafetyClick();
             return;
         }
-        if (service === "shelby") {
-            serviceModalTitle.textContent = `Shelby Registry VIN Validation — ${data.vin || ""}`;
-            serviceModalBody.appendChild(buildShelbyFragment(data, createSpecList));
-            return;
-        }
-
         if (service === "vinwiz") {
             if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
             let rawInput = (vinInput?.value || vehicleState.vin || "").trim();
