@@ -2,6 +2,7 @@ import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActi
 import { attachSharedTabTimer, createTimerChime } from "./timer.js";
 import {
     buildDealerListingFragment,
+    buildShelbyFragment,
     buildVehicleSearchUrl,
     buildVinwizFragment,
     extractDefinitiveTrim,
@@ -59,6 +60,8 @@ const SERVICE_LABELS = {
     infiniti: "Infiniti",
     siriusxm: "SiriusXM",
     dealer_listing: "Dealer Listing",
+    vinwiz: "VINwiz Classic (1960–1980)",
+    shelby: "Shelby Registry",
 };
 
 export function buildManheimDirectUrl(mode, vin) {
@@ -677,6 +680,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function renderServiceDetails(service, data) {
+        if (service === "shelby") {
+            openServiceModal(
+                `Shelby Registry VIN Validation — ${data.vin || ""}`,
+                buildShelbyFragment(data, createSpecList),
+            );
+            return;
+        }
         if (service === "vinwiz") {
             openServiceModal(
                 `Classic VIN Decoder (1960–1980) — ${data.vin || ""}`,

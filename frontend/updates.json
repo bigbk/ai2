@@ -1,7 +1,7 @@
 [
   {
     "date": "2026-12-23",
-    "note": "Added Shelby Registry VIN validation (2005+ Shelby Mustangs) next to the classic car checks and under Ford tools; fixed a mobile startup issue that kept pages and Scan VIN from loading on phones."
+    "note": "Upgraded Shelby Registry VIN validation (2005+ Shelby Mustangs & Trucks) to an instant 1-click Pop-Up next to the classic car checks and under Ford tools; fixed a mobile startup issue that kept pages and Scan VIN from loading on phones."
   },
   {
     "date": "2026-12-23",

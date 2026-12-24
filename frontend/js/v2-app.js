@@ -12,6 +12,7 @@ import {
 } from "./timer.js";
 import {
     buildDealerListingFragment,
+    buildShelbyFragment,
     buildVehicleSearchUrl,
     buildVinwizFragment,
     extractDefinitiveTrim,
@@ -73,6 +74,7 @@ function formatServiceName(service) {
         nissan: "Nissan",
         infiniti: "Infiniti",
         vinwiz: "VINwiz Classic (1960–1980)",
+        shelby: "Shelby Registry",
     };
     return names[service] || service.toUpperCase();
 }
@@ -737,6 +739,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
+        if (service === "shelby") {
+            serviceModalTitle.textContent = `Shelby Registry VIN Validation — ${data.vin || ""}`;
+            serviceModalBody.appendChild(buildShelbyFragment(data, createSpecList));
+            return;
+        }
+
         if (service === "vinwiz") {
             serviceModalTitle.textContent = `Classic VIN Decoder (1960–1980) — ${data.vin || ""}`;
             serviceModalBody.appendChild(buildVinwizFragment(data, createSpecList));
@@ -1350,6 +1358,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             await handleNhtsaSafetyClick();
             return;
         }
+        if (service === "shelby") {
+            serviceModalTitle.textContent = `Shelby Registry VIN Validation — ${data.vin || ""}`;
+            serviceModalBody.appendChild(buildShelbyFragment(data, createSpecList));
+            return;
+        }
+
         if (service === "vinwiz") {
             if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
             let rawInput = (vinInput?.value || vehicleState.vin || "").trim();

@@ -611,6 +611,70 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
 }
 
 /**
+ * Render the backend Shelby Registry (shelby.com/ivinchecker) validation payload.
+ */
+export function buildShelbyFragment(data, createSpecList) {
+    const frag = document.createDocumentFragment();
+    const status = String(data?.status || "unknown");
+
+    const badge = document.createElement("span");
+    if (status === "verified") {
+        badge.className = "hud-badge hud-badge-ok";
+        badge.textContent = "SHELBY REGISTRY // VIN VERIFIED";
+    } else if (status === "not_verified") {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "SHELBY REGISTRY // NOT VERIFIED";
+    } else {
+        badge.className = "hud-badge hud-badge-muted";
+        badge.textContent = "SHELBY REGISTRY // NO DEFINITIVE RESULT";
+    }
+    frag.appendChild(badge);
+
+    const rows = [];
+    if (data?.vin) rows.push(["VIN Checked", data.vin, true]);
+    if (data?.message) rows.push(["Registry Response", data.message]);
+    if (rows.length) frag.appendChild(createSpecList(rows));
+
+    const note = document.createElement("div");
+    note.className = "hud-cell-sub";
+    note.textContent =
+        data?.note || "Shelby VIN validation covers 2005 and later Shelby Mustangs and Trucks only.";
+    frag.appendChild(note);
+
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.flexWrap = "wrap";
+    actions.style.gap = "8px";
+    actions.style.marginTop = "8px";
+
+    const aReg = document.createElement("a");
+    aReg.href = safeExternalHttpUrl(data?.registry_url) || "https://shelby.com/Registry";
+    aReg.target = "_blank";
+    aReg.rel = "noopener";
+    aReg.className = "hud-btn hud-btn-primary hud-btn-xs";
+    aReg.textContent = "Open Shelby Registry \u2197";
+    if (data?.vin) {
+        aReg.addEventListener("click", () => {
+            navigator.clipboard?.writeText(String(data.vin)).catch(() => {});
+        });
+    }
+    actions.appendChild(aReg);
+
+    if (status !== "verified") {
+        const aContact = document.createElement("a");
+        aContact.href = safeExternalHttpUrl(data?.contact_url) || "https://shelby.com/contact-us/registry";
+        aContact.target = "_blank";
+        aContact.rel = "noopener";
+        aContact.className = "hud-btn hud-btn-secondary hud-btn-xs";
+        aContact.textContent = "Submit VIN Request \u2197";
+        actions.appendChild(aContact);
+    }
+
+    frag.appendChild(actions);
+    return frag;
+}
+
+/**
  * Render the backend VINwiz (1960–1980 Classic VIN) decode payload into a dark-HUD DocumentFragment.
  */
 export function buildVinwizFragment(data, createSpecList) {
