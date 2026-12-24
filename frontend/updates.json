@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-23",
+    "note": "Expanded NHTSA + J.D. Power trim cross-verification across 14 OEM formatting quirks (2007–2014 Mustang Shelby GT500, Audi TFSI/45/55, BMW xDrive, GM PEG codes & Trim2, Kia/Hyundai Hybrid & Soul +, Nissan *Ltd Avail*, Honda EXL-N/R, Volvo B5, truck beds, and `-4 Cyl.` headings) while strictly rejecting genuine trim differences."
+  },
+  {
+    "date": "2026-12-23",
     "note": "Upgraded Shelby Registry VIN validation (2005+ Shelby Mustangs & Trucks) to an instant 1-click Pop-Up next to the classic car checks and under Ford tools; fixed a mobile startup issue that kept pages and Scan VIN from loading on phones."
   },
   {

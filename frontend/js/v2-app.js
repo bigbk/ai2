@@ -414,6 +414,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function crossVerifyTrimWithJdPower(vin, vehicle) {
         const nhtsaTrim = String(vehicle?.Trim || "").trim();
+        const nhtsaTrim2 = String(vehicle?.Trim2 || "").trim();
         const nhtsaSeries = String(vehicle?.Series || "").trim();
         if (!nhtsaTrim && !nhtsaSeries) return;
         if (authRequired && !getAuthToken()) return;
@@ -424,6 +425,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (vehicleState.make) qs.set("make", vehicleState.make);
         if (vehicleState.model) qs.set("model", vehicleState.model);
         if (nhtsaTrim) qs.set("nhtsa_trim", nhtsaTrim);
+        if (nhtsaTrim2) qs.set("nhtsa_trim2", nhtsaTrim2);
         if (nhtsaSeries) qs.set("nhtsa_series", nhtsaSeries);
 
         try {
@@ -446,9 +448,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                     "ok",
                     `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim(),
                 );
-                appendLog("ok", `Trim verified (NHTSA + J.D. Power match): ${vehicleState.trim}`);
+                appendLog("ok", `Trim verified (${vin}, NHTSA + J.D. Power): ${vehicleState.trim}`);
             } else if (res?.available && res.jdp_trim) {
-                appendLog("info", `Trim left blank — NHTSA (${nhtsaTrim || nhtsaSeries}) vs J.D. Power (${res.jdp_trim}) did not match.`);
+                const nhtsaLabel = [nhtsaTrim || nhtsaSeries, nhtsaTrim && nhtsaTrim2 ? nhtsaTrim2 : ""].filter(Boolean).join(" / ");
+                appendLog("info", `Trim left blank (${vin}) — NHTSA (${nhtsaLabel}) vs J.D. Power (${res.jdp_trim}) did not match.`);
             }
         } catch {
             // Silently keep trim blank if cross-verification is unavailable

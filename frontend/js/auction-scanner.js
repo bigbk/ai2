@@ -406,6 +406,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function crossVerifyTrimWithJdPower(vin, vehicle) {
         const nhtsaTrim = String(vehicle?.Trim || "").trim();
+        const nhtsaTrim2 = String(vehicle?.Trim2 || "").trim();
         const nhtsaSeries = String(vehicle?.Series || "").trim();
         if (!nhtsaTrim && !nhtsaSeries) return;
         if (authRequired && (!isAuthenticated || !getAuthToken())) return;
@@ -416,6 +417,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (vehicleState.make) qs.set("make", vehicleState.make);
         if (vehicleState.model) qs.set("model", vehicleState.model);
         if (nhtsaTrim) qs.set("nhtsa_trim", nhtsaTrim);
+        if (nhtsaTrim2) qs.set("nhtsa_trim2", nhtsaTrim2);
         if (nhtsaSeries) qs.set("nhtsa_series", nhtsaSeries);
 
         try {
