@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-23",
+    "note": "Added Shelby Registry VIN validation (2005+ Shelby Mustangs) next to the classic car checks and under Ford tools; fixed a mobile startup issue that kept pages and Scan VIN from loading on phones."
+  },
+  {
+    "date": "2026-12-23",
     "note": "Upgraded Classic VINs (1960–1980) to an instant VINwiz Pop-Up decoder (auto-stripping 4+ leading/trailing filler X's), added 1-click ?vin= equipment decoders for Porsche, Mercedes-Benz, Audi/VW, GM, Lexus/Toyota & Jeep plus classic/safety links, improved PDF option detection (ignoring option-delete lines & GPS antenna false positives), and expanded WMI & mobile PWA support."
   },
   {

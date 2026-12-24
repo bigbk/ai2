@@ -85,6 +85,7 @@
         { "label": "License Plate Search", "href": "https://www.faxvin.com/license-plate-lookup" },
         { "label": "Classic VINs (1960–1980)", "service": "vinwiz", "tag": "POP-UP", "tagClass": "tag-popup" },
         { "label": "Classic Decoder (Backup)", "href": "https://classicdecoder.com/", "copyVin": true, "tag": "COPY", "tagClass": "tag-copy" },
+        { "label": "Shelby Registry VIN Check (2005+)", "href": "https://shelby.com/Registry", "copyVin": true, "tag": "COPY", "tagClass": "tag-copy" },
         { "label": "GM Heritage Specs (1916–2019)", "href": "https://www.gm.com/heritage/archive/vehicle-information-kits" }
       ]
     },
@@ -132,7 +133,8 @@
     "FORD": [
       { "title": "Window Sticker (Dealer Inv.)", "desc": "Monroney PDF (active dealer inventory only).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "ford_sticker" },
       { "title": "Equipment Listing (FTE)", "desc": "Direct ?vin= lookup on Ford Truck Enthusiasts.", "type": "INFO", "status": "1-CLICK", "badge": "ok", "site": "ford_trucks", "href": "https://www.ford-trucks.com/forums/vindecoder.php" },
-      { "title": "Factory As-Built Data (Motorcraft)", "desc": "Official Ford & Lincoln module calibration lookup.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.motorcraftservice.com/AsBuilt", "copyVin": true }
+      { "title": "Factory As-Built Data (Motorcraft)", "desc": "Official Ford & Lincoln module calibration lookup.", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://www.motorcraftservice.com/AsBuilt", "copyVin": true },
+      { "title": "Shelby Registry VIN Validation", "desc": "Official Shelby authenticity check (2005+ Shelby Mustangs).", "type": "INFO", "status": "COPY + OPEN", "badge": "warn", "href": "https://shelby.com/Registry", "copyVin": true }
     ],
     "GM": [
       { "title": "Window Sticker (2020+)", "desc": "Covers most 2020+ GM vehicles (select 2019s).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "gm_sticker_retail" },
