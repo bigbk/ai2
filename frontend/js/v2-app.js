@@ -44,6 +44,7 @@ const INTERNAL_APP_TRACK_IDS = Object.freeze({
     "./pdf-viewer.html": "app:pdf_viewer",
     "./auction-scanner.html": "app:auction_scanner",
     "./redesign.html": "app:redesign_preview",
+    "./index-legacy.html": "app:legacy_backup",
     "./index.html": "app:main_page",
 });
 

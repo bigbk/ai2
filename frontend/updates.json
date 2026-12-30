@@ -1,7 +1,11 @@
 [
   {
     "date": "2026-12-30",
-    "note": "Added canonical zero-latency link & tool usage tracking across all pages (including Auction Scanner, Photo Viewers, PDF Viewer, Owner's Manuals, and pop-up modal actions) with 'ai2 links' & 'ai2 unused' Telegram popularity reports, plus a live 'Redesign' preview page (redesign.html) showcasing regrouped resource panels and speed-ordered OEM tools."
+    "note": "Promoted the regrouped resource layout to the Main Page (Retail Comps & Dealer Listings with Active Dealer Listing Check, AutoTempest Retail Pricing & Wholesale Market Value on the left alongside Trim/Packages, Mechanical/Recalls & Towing; Black Book, VIN History/Salvage, Classic & Specialty, Manheim & Wholesale Auctions, and Regional Lanes NJ/PA/MD on the right; speed-ordered OEM tools) and pinned the top banner & VIN input bar on scroll. Previous layout backed up at index-legacy.html."
+  },
+  {
+    "date": "2026-12-30",
+    "note": "Added canonical zero-latency link & tool usage tracking across all pages (including Auction Scanner, Photo Viewers, PDF Viewer, Owner's Manuals, and pop-up modal actions) with 'ai2 links' & 'ai2 unused' Telegram popularity reports."
   },
   {
     "date": "2026-12-30",

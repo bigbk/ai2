@@ -1,7 +1,8 @@
-const CACHE_NAME = "linksai-v2-shell-v95";
+const CACHE_NAME = "linksai-v2-shell-v96";
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./index-legacy.html",
   "./redesign.html",
   "./auction-scanner.html",
   "./pdf-viewer.html",
@@ -12,13 +13,14 @@ const APP_SHELL = [
   "./updates.json",
   "./css/theme.css",
   "./data/links.json",
-  "./data/links-redesign.json",
+  "./data/links-legacy.json",
   "./js/api.js",
   "./js/auction-scanner.js",
   "./js/config.js",
   "./js/pdf-viewer.js",
   "./js/photos-retail.js",
   "./js/photos-wholesale.js",
+  "./js/redesign-redirect.js",
   "./js/sticker-presets.js",
   "./js/timer.js",
   "./js/v2-app.js",

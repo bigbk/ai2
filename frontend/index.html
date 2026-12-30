@@ -50,7 +50,6 @@
           </div>
         </div>
 
-        <a class="hud-btn hud-btn-xs" id="btnHeaderRedesign" href="./redesign.html" data-carry-app="./redesign.html" data-track-id="app:redesign_preview" title="Test the regrouped resource layout (carries over active VIN)">Redesign</a>
         <a class="hud-btn hud-btn-secondary hud-btn-xs" id="btnHeaderAuctionScanner" href="./auction-scanner.html" data-carry-app="./auction-scanner.html" data-track-id="app:auction_scanner" title="Switch to mobile-first Auction Scanner">Auction Scanner</a>
         <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnAuthLock" title="Session access lock">Unlock</button>
         <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnInstallApp" title="Install VIN Links App on Phone">Install App</button>
@@ -105,6 +104,7 @@
           class="hud-btn hud-btn-secondary hud-btn-cfx"
           id="btnCfxHistory"
           data-action="cfx_history"
+          data-track-id="cfx_history"
           title="CFX History report — active participating dealer inventory only"
           aria-label="Pull CFX History report (active participating dealer inventory only)"
         >
@@ -122,8 +122,8 @@
   <!-- 2. Full 3-Column Modular Workspace -->
   <main class="hud-workspace">
 
-    <!-- LEFT SIDEBAR COLUMN -->
-    <aside class="hud-sidebar-col" id="leftSidebarContainer" aria-label="Inventory, Specialty, Mechanical & Towing"></aside>
+    <!-- LEFT SIDEBAR COLUMN (Retail Comps, Trim/Packages, Recalls/Mechanical, Towing) -->
+    <aside class="hud-sidebar-col" id="leftSidebarContainer" aria-label="Retail Comps, Specs, Mechanical & Towing"></aside>
 
     <!-- CENTER MAIN WORKSPACE -->
     <section class="hud-main">
@@ -155,7 +155,7 @@
           <input type="text" class="hud-input" id="fModel" placeholder="Model (e.g., CR-V)" aria-label="Model">
           <input type="text" class="hud-input" id="fTrim" placeholder="Trim (e.g., EX-L)" aria-label="Trim">
           <input type="text" class="hud-input" id="fCyl" placeholder="Cyl (e.g., 4)" aria-label="Cylinders">
-          <button type="button" class="hud-btn hud-btn-primary" id="btnLaunchCarmax">Search CarMax</button>
+          <button type="button" class="hud-btn hud-btn-primary" id="btnLaunchCarmax" data-track-id="tool:carmax_filter_btn">Search CarMax</button>
 
           <div class="hud-options-wrap" id="carmaxOptionsWrap"></div>
         </div>
@@ -191,7 +191,7 @@
           <span class="hud-panel-title">MINI Order &amp; Pricing Guides:</span>
           <input type="text" class="hud-input" id="myear" placeholder="Year" size="6" aria-label="MINI Model Year">
           <input type="text" class="hud-input" id="mmodel" placeholder="Model (e.g., Cooper S)" size="16" aria-label="MINI Model">
-          <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide" data-no-vin="true">Search MINI Guides</button>
+          <button type="button" class="hud-btn hud-btn-secondary hud-btn-xs" data-action="mini_order_guide" data-no-vin="true" data-track-id="mini_order_guide">Search MINI Guides</button>
         </div>
         <!-- Inline Stellantis Server Selector (shown when CHRYSLER/JEEP/DODGE/RAM active) -->
         <div class="hud-inline-inputs" id="fcaServerBar" style="display: none;">
@@ -219,8 +219,8 @@
 
     </section>
 
-    <!-- RIGHT SIDEBAR COLUMN -->
-    <aside class="hud-sidebar-col hud-sidebar-col-right" id="rightSidebarContainer" aria-label="Black Book, Research Tools & Auctions"></aside>
+    <!-- RIGHT SIDEBAR COLUMN (Black Book, VIN History/Salvage, Classic & Specialty, Manheim & Wholesale Auctions, Regional Lanes NJ/PA/MD) -->
+    <aside class="hud-sidebar-col hud-sidebar-col-right" id="rightSidebarContainer" aria-label="Black Book, VIN History, Classic/Specialty, Wholesale Auctions & Regional Lanes"></aside>
 
   </main>
 
@@ -313,6 +313,6 @@
   </div>
 
   <script defer src="./js/particles.js"></script>
-  <script type="module" src="./js/v2-app.js?v=92"></script>
+  <script type="module" src="./js/v2-app.js?v=96"></script>
 </body>
 </html>
