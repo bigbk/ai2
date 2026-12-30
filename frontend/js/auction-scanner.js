@@ -22,7 +22,7 @@ import {
     normalizeTrimForSearch,
     renderCarMaxOptions,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=97";
+} from "./vehicle-search.js?v=99";
 import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=92";
 import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=92";
 
@@ -488,6 +488,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 { skipAuthClear: true, signal: ctrl.signal },
             );
             if (gen !== trimVerifyGeneration || ctrl.signal.aborted || vehicleState.vin !== vin) return;
+            if (res?.description) {
+                vehicleState.jdpDescription = String(res.description).trim();
+                updateSearchLinks();
+            }
             if (oemTrimDefinitive || userEditedTrim) return;
 
             if (res?.matched && res.verified_trim) {
@@ -1165,11 +1169,21 @@ document.addEventListener("DOMContentLoaded", async () => {
             trim: "",
             rawTrim: "",
             cylinders: "",
+            displacementL: "",
             driveType: "",
             bodyClass: "",
+            bodyCabType: "",
+            doors: "",
             fuelType: "",
+            fuelTypeSecondary: "",
+            electrificationLevel: "",
+            turbo: "",
+            engineModel: "",
+            jdpDescription: "",
             mileage: "",
             manualDrivetrain: "",
+            manualCabType: "",
+            manualEngineId: "",
             crScore: "",
             acGroup: "Clean",
             adjMmr: "",
@@ -1206,9 +1220,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.make = String(vehicle.Make || vehicleState.make || "").trim().toUpperCase();
             vehicleState.model = String(vehicle.Model || "").trim();
             vehicleState.cylinders = cylRaw;
+            vehicleState.displacementL = String(vehicle.DisplacementL || "").trim();
             vehicleState.driveType = String(vehicle.DriveType || "").trim();
             vehicleState.bodyClass = String(vehicle.BodyClass || "").trim();
+            vehicleState.bodyCabType = String(vehicle.BodyCabType || "").trim();
+            vehicleState.doors = String(vehicle.Doors || "").trim();
             vehicleState.fuelType = String(vehicle.FuelTypePrimary || "").trim();
+            vehicleState.fuelTypeSecondary = String(vehicle.FuelTypeSecondary || "").trim();
+            vehicleState.electrificationLevel = String(vehicle.ElectrificationLevel || "").trim();
+            vehicleState.turbo = String(vehicle.Turbo || "").trim();
+            vehicleState.engineModel = String(vehicle.EngineModel || "").trim();
             // Keep trim empty until verified by an OEM lookup so multi-trim NHTSA strings don't break CarMax/AutoTempest URLs
             vehicleState.rawTrim = String(vehicle.Trim || "").trim();
             if (!oemTrimDefinitive && !userEditedTrim) {
@@ -1318,11 +1339,21 @@ document.addEventListener("DOMContentLoaded", async () => {
             trim: "",
             rawTrim: "",
             cylinders: "",
+            displacementL: "",
             driveType: "",
             bodyClass: "",
+            bodyCabType: "",
+            doors: "",
             fuelType: "",
+            fuelTypeSecondary: "",
+            electrificationLevel: "",
+            turbo: "",
+            engineModel: "",
+            jdpDescription: "",
             mileage: "",
             manualDrivetrain: "",
+            manualCabType: "",
+            manualEngineId: "",
             crScore: "",
             acGroup: "Clean",
             adjMmr: "",
@@ -1413,11 +1444,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         showVerifiedTrimBanner(cleanTrim, data.factory_spec || SERVICE_LABELS[serviceId] || "");
     }
 
-    async function runAutotempestEstimate({ mileage, trim = "", drivetrain = "", force = false } = {}) {
+    async function runAutotempestEstimate({
+        mileage,
+        trim = "",
+        drivetrain = "",
+        cabType = "",
+        cabKeyword = "",
+        engineId = "",
+        engine = "",
+        cylinders = "",
+        fuelType = "",
+        displacementL = "",
+        force = false,
+    } = {}) {
         syncStateFromInputs();
         const activeVin = getActiveVin();
         if (mileage) vehicleState.mileage = String(mileage);
         if (drivetrain !== undefined) vehicleState.manualDrivetrain = String(drivetrain || "");
+        if (cabType !== undefined) vehicleState.manualCabType = String(cabType || "");
+        if (engineId) vehicleState.manualEngineId = String(engineId);
         if (trim && !vehicleState.trim) {
             vehicleState.trim = String(trim).trim();
             syncInputsFromState();
@@ -1452,6 +1497,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     trim: trim || vehicleState.trim,
                     mileage: vehicleState.mileage,
                     drivetrain: drivetrain || vehicleState.manualDrivetrain || vehicleState.driveType,
+                    cabType,
+                    cabKeyword,
+                    engine,
+                    cylinders: cylinders || vehicleState.cylinders,
+                    fuelType,
+                    displacementL,
                     options: mergedOpts,
                     force,
                 },
@@ -1476,6 +1527,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         const activeVin = getActiveVin();
         vehicleState.mileage = String(formVals.mileage || "");
         vehicleState.manualDrivetrain = String(formVals.drivetrain || "");
+        if (formVals.cabType !== undefined) vehicleState.manualCabType = String(formVals.cabType || "");
+        if (formVals.engineId) vehicleState.manualEngineId = String(formVals.engineId);
         vehicleState.crScore = formVals.crScore !== null && formVals.crScore !== undefined ? String(formVals.crScore) : "";
         vehicleState.acGroup = String(formVals.acGroup || "Clean");
         vehicleState.adjMmr = formVals.adjMmr ? String(formVals.adjMmr) : "";
@@ -1509,6 +1562,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     model: vehicleState.model,
                     trim: effTrim,
                     drivetrain: formVals.drivetrain || vehicleState.driveType,
+                    cabType: formVals.cabType || "",
+                    cabKeyword: formVals.cabKeyword || "",
+                    engine: formVals.engine || "",
+                    cylinders: formVals.cylinders || vehicleState.cylinders || "",
+                    fuelType: formVals.fuelType || "",
+                    displacementL: formVals.displacementL || "",
                     mileage: formVals.mileage,
                     crScore: formVals.crScore,
                     acGroup: formVals.acGroup,
@@ -1549,9 +1608,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     .join(" ")
                     .trim() || activeVin;
             const promptFrag = buildAutotempestRetailPromptFragment(vehicleState, createSpecList, {
-                onOpenRedirect: ({ mileage, trim, drivetrain }) => {
+                onOpenRedirect: (vals) => {
+                    const { mileage, trim, drivetrain, cabType, cabKeyword, engineId, cylinders, fuelType, displacementL } = vals;
                     vehicleState.mileage = String(mileage);
                     if (drivetrain) vehicleState.manualDrivetrain = drivetrain;
+                    if (cabType !== undefined) vehicleState.manualCabType = String(cabType || "");
+                    if (engineId) vehicleState.manualEngineId = String(engineId);
                     if (trim && !vehicleState.trim) {
                         vehicleState.trim = trim;
                         syncInputsFromState();
@@ -1563,6 +1625,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                         trim: trim || vehicleState.trim,
                         mileage,
                         drivetrain,
+                        cabKeyword,
+                        cylinders,
+                        fuelType,
+                        displacementL,
                     });
                     trackTelemetryEvent({
                         event_type: "search_site",
@@ -1576,8 +1642,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                     window.open(url, "_blank", "noopener");
                     closeServiceModal();
                 },
-                onFetchEstimate: ({ mileage, trim, drivetrain }) =>
-                    runAutotempestEstimate({ mileage, trim, drivetrain, force: refresh }),
+                onFetchEstimate: (vals) =>
+                    runAutotempestEstimate({ ...vals, force: refresh }),
             });
             openServiceModal(`AutoTempest Retail Pricing — ${targetDesc}`, promptFrag);
             return;

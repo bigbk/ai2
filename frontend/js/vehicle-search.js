@@ -302,6 +302,10 @@ export function slugifyCarComplaints(val) {
 export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", selectedOptions = []) {
     const { year = "", make = "", model = "", trim = "", cylinders = "" } = vehicleState || {};
     const cleanVin = String(activeVin || vehicleState?.vin || "").trim().toUpperCase();
+    const isTruck = isPickupTruckVehicle(vehicleState);
+    const truckCab = isTruck ? resolveTruckCabInfo(vehicleState) : null;
+    const truckEng = isTruck ? resolveTruckEngineInfo(vehicleState) : null;
+    const effCyl = String(truckEng?.cylinders || cylinders || "").replace(/[^0-9]/g, "");
     const queryTrim = trim
         ? normalizeTrimForSearch(trim, {
               make,
@@ -324,16 +328,25 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
 
     if (site === "carmax") {
         const cleanYear = String(year || "").replace(/[^0-9]/g, "");
-        const cleanCyl = String(cylinders || "").replace(/[^0-9]/g, "");
-        const cyl = cleanCyl ? `cylinders-${cleanCyl}` : "";
+        const cyl = effCyl ? `cylinders-${effCyl}` : "";
         const cleanTerm = (val) => String(val || "").trim().replace(/\s+/g, " ");
+        const optList = Array.isArray(selectedOptions) ? [...selectedOptions] : [];
+        const hasCabOpt = optList.some((o) => /-cab$/i.test(String(o || "")));
+        if (isTruck && truckCab?.carmaxToken && !hasCabOpt) {
+            optList.push(truckCab.carmaxToken);
+        }
+        if (isTruck && truckEng?.fuel === "diesel" && !optList.includes("diesel-engine")) {
+            optList.push("diesel-engine");
+        }
+        const dispTerm = isTruck && truckEng?.displacementL ? `${truckEng.displacementL}L` : "";
         const searchTerms = [
             cleanYear,
             cleanTerm(make),
             cleanTerm(searchModel),
             cleanTerm(queryTrim),
+            dispTerm,
             cyl,
-            ...(Array.isArray(selectedOptions) ? selectedOptions.map((opt) => cleanTerm(opt)) : []),
+            ...optList.map((opt) => cleanTerm(opt)),
         ].filter(Boolean);
         if (!searchTerms.length) {
             return "https://www.carmax.com/cars";
@@ -370,7 +383,20 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
             qs.set("minyear", year);
             qs.set("maxyear", year);
         }
+        if (effCyl && ["3", "4", "5", "6", "8", "10", "12"].includes(effCyl) && isTruck) {
+            qs.set("cylinders", effCyl);
+        }
+        if (isTruck && truckEng?.fuel && ["diesel", "hybrid", "electric"].includes(truckEng.fuel)) {
+            qs.set("fuel", truckEng.fuel);
+        }
         if (queryTrim) qs.set("trim_kw", queryTrim);
+        if (isTruck) {
+            const kwParts = [
+                truckCab?.searchKeyword || "",
+                truckEng?.displacementL ? `${truckEng.displacementL}L` : "",
+            ].filter(Boolean);
+            if (kwParts.length) qs.set("keywords", kwParts.join(" "));
+        }
         return `https://www.autotempest.com/results?${qs.toString()}`;
     }
     if (site === "truecar") {
@@ -1570,6 +1596,12 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
     if (cleanQueryTrim) params.set("trim", cleanQueryTrim);
     if (q.mileage) params.set("mileage", String(q.mileage).trim());
     if (q.drivetrain) params.set("drivetrain", String(q.drivetrain).trim());
+    if (q.cabType) params.set("cabType", String(q.cabType).trim());
+    if (q.cabKeyword) params.set("cabKeyword", String(q.cabKeyword).trim());
+    if (q.engine) params.set("engine", String(q.engine).trim());
+    if (q.cylinders) params.set("cylinders", String(q.cylinders).trim());
+    if (q.fuelType) params.set("fuelType", String(q.fuelType).trim());
+    if (q.displacementL) params.set("displacementL", String(q.displacementL).trim());
     if (rawOpts.length > 0) params.set("options", rawOpts.join(","));
     if (q.force) params.set("force", "1");
     const qs = params.toString();
@@ -1677,6 +1709,11 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
                 model: q.model ? String(q.model).trim() : "",
                 trim: cleanQueryTrim,
                 drivetrain: q.drivetrain ? String(q.drivetrain).trim() : "",
+                cabType: q.cabType ? String(q.cabType).trim() : "",
+                engine: q.engine ? String(q.engine).trim() : "",
+                cylinders: q.cylinders ? String(q.cylinders).trim() : "",
+                fuelType: q.fuelType ? String(q.fuelType).trim() : "",
+                displacementL: q.displacementL ? String(q.displacementL).trim() : "",
                 mileage: q.mileage ? String(q.mileage).trim() : "",
                 options: rawOpts,
             };
@@ -1699,6 +1736,10 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
                         trim: q.trim,
                         mileage: parseMileageInput(q.mileage),
                         drivetrain: q.drivetrain,
+                        cabKeyword: q.cabKeyword,
+                        cylinders: q.cylinders,
+                        fuelType: q.fuelType,
+                        displacementL: q.displacementL,
                     });
                 const synthEst = synthesizeRetailEstimateFromWarehouse(
                     wJson,
@@ -1867,6 +1908,13 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
     const rows = [];
     const vehTitle = [veh.year, veh.make, veh.model, veh.trim].filter(Boolean).join(" ").trim();
     if (vehTitle) rows.push(["Vehicle", vehTitle]);
+    const truckSpecParts = [
+        veh.cabKeyword || (veh.cabType ? `${String(veh.cabType).toUpperCase()} Cab` : ""),
+        veh.engine || (veh.displacementL ? `${veh.displacementL}L` : ""),
+    ].filter(Boolean);
+    if (truckSpecParts.length) {
+        rows.push(["Truck Cab & Engine", truckSpecParts.join(" • "), true]);
+    }
     if (data?.vin || veh.vin) rows.push(["VIN", String(data?.vin || veh.vin)]);
 
     if (curMileage > 0) {
@@ -2161,6 +2209,336 @@ export function normalizeDecodedDrivetrain(driveType = "", trim = "", model = ""
     return { decoded: false, code: "", bucket: "", label: "" };
 }
 
+const PICKUP_MODEL_RE =
+    /\b(?:f[\s\-]?(?:150|250|350|450)|super\s+duty|ranger|maverick|silverado(?:\s+\d{4}|\s+hd|\s+ev)?|sierra(?:\s+\d{4}|\s+hd|\s+ev)?|colorado|canyon|avalanche|hummer\s+ev\s+pickup|dakota|gladiator|tundra|tacoma|frontier|titan(?:\s+xd)?|ridgeline|santa\s+cruz|cybertruck|r1t)\b/i;
+
+/**
+ * Return true when `state` represents a pickup truck / chassis-cab truck where Cab Size
+ * and Exact Engine materially drive retail and wholesale valuation.
+ */
+export function isPickupTruckVehicle(state = {}) {
+    const bodyCls = String(state?.bodyClass || "").trim();
+    if (/\b(?:pickup|chassis\s+cab)\b/i.test(bodyCls)) return true;
+    const cabRaw = String(state?.bodyCabType || "").trim();
+    if (cabRaw && !/^(?:not\s+applicable|n\/?a|unknown|none)$/i.test(cabRaw)) return true;
+    const mk = String(state?.make || "").trim().toUpperCase();
+    const md = String(state?.model || "").trim();
+    if (!md) return false;
+    if (/promaster|transit|savana|express|sprinter|metris|nv\d/i.test(md)) return false;
+    if (PICKUP_MODEL_RE.test(md)) return true;
+    if ((mk === "RAM" || mk === "DODGE") && /\b(?:1500|2500|3500)\b/.test(md)) return true;
+    return false;
+}
+
+export function getTruckCabSearchKeyword(cabCode, make = "", model = "", year = "") {
+    const c = String(cabCode || "").trim().toLowerCase();
+    if (!c) return "";
+    const mk = String(make || "").trim().toUpperCase();
+    const md = String(model || "").trim().toLowerCase();
+    const yr = parseInt(String(year || "").replace(/[^0-9]/g, ""), 10) || 0;
+    const isTacoma = md.includes("tacoma");
+    const isTundra = md.includes("tundra");
+
+    if (c === "mega") return "Mega Cab";
+    if (c === "regular") return "Regular Cab";
+    if (c === "crew") {
+        if (isTacoma) return "Double Cab";
+        if (isTundra) return "CrewMax";
+        if (mk === "FORD" && (md.includes("150") || md.includes("ranger"))) return "SuperCrew";
+        return "Crew Cab";
+    }
+    if (c === "extended") {
+        if (isTacoma) return yr >= 2024 ? "XtraCab" : "Access Cab";
+        if (isTundra) return "Double Cab";
+        if (mk === "FORD") return "SuperCab";
+        if (mk === "RAM" || mk === "DODGE") return "Quad Cab";
+        if (mk === "NISSAN") return "King Cab";
+        if ((mk === "CHEVROLET" || mk === "GMC") && (md.includes("silverado") || md.includes("sierra")) && (yr === 0 || yr >= 2014)) {
+            return "Double Cab";
+        }
+        return "Extended Cab";
+    }
+    return "";
+}
+
+function cabCodeToCarMaxToken(cabCode) {
+    if (cabCode === "crew") return "4d-crew-cab";
+    if (cabCode === "mega") return "4d-extended-crew-cab";
+    if (cabCode === "extended") return "4d-extended-cab";
+    if (cabCode === "regular") return "2d-regular-cab";
+    return "";
+}
+
+export function getTruckCabChoices(make = "", model = "", year = "") {
+    const mk = String(make || "").trim().toUpperCase();
+    const md = String(model || "").trim().toLowerCase();
+    const isTacoma = md.includes("tacoma");
+    const isTundra = md.includes("tundra");
+    const isRamHd = (mk === "RAM" || mk === "DODGE") && /\b(?:2500|3500)\b/.test(md);
+    const crewKw = getTruckCabSearchKeyword("crew", make, model, year) || "Crew Cab";
+    const extKw = getTruckCabSearchKeyword("extended", make, model, year) || "Extended Cab";
+
+    const list = [{ code: "", label: "Any Cab" }];
+    if (isTacoma) {
+        list.push({ code: "crew", label: "Double Cab (4D)" });
+        list.push({ code: "extended", label: `${extKw} (Ext)` });
+        list.push({ code: "regular", label: "Regular Cab" });
+        return list;
+    }
+    list.push({
+        code: "crew",
+        label: crewKw === "Crew Cab" ? "Crew Cab" : `${crewKw} (Crew)`,
+    });
+    if (isRamHd) {
+        list.push({ code: "mega", label: "Mega Cab" });
+    }
+    list.push({
+        code: "extended",
+        label: isTundra ? "Double Cab (Ext)" : extKw === "Extended Cab" ? "Extended Cab" : `${extKw} (Ext)`,
+    });
+    list.push({ code: "regular", label: "Regular Cab" });
+    return list;
+}
+
+/**
+ * Resolve decoded or manually chosen pickup truck Cab Size (`crew`, `mega`, `extended`, `regular`).
+ */
+export function resolveTruckCabInfo(state = {}) {
+    const make = state?.make || "";
+    const model = state?.model || "";
+    const year = state?.year || "";
+    const isTacoma = /tacoma/i.test(String(model));
+    const manual = String(state?.manualCabType || state?.cabType || "").trim().toLowerCase();
+    const finish = (code, decoded) => {
+        const kw = getTruckCabSearchKeyword(code, make, model, year);
+        return {
+            decoded: Boolean(code && decoded),
+            code,
+            label: kw || (code ? `${code.charAt(0).toUpperCase()}${code.slice(1)} Cab` : ""),
+            searchKeyword: kw,
+            carmaxToken: cabCodeToCarMaxToken(code),
+        };
+    };
+    if (["crew", "mega", "extended", "regular"].includes(manual)) {
+        return finish(manual, false);
+    }
+
+    // 1. Check J.D. Power heading + trim + model for explicit OEM cab wording first
+    const textBlob = `${state?.jdpDescription || ""} ${state?.rawTrim || ""} ${state?.trim || ""} ${model}`.trim();
+    if (/\b(?:mega\s+cab|extended\s+crew)\b/i.test(textBlob)) return finish("mega", true);
+    if (/\b(?:super\s*crew|crew\s*max|crew\s+cab)\b/i.test(textBlob)) return finish("crew", true);
+    if (isTacoma) {
+        if (/\bdouble\s+cab\b/i.test(textBlob)) return finish("crew", true);
+        if (/\b(?:access\s+cab|xtra\s*cab)\b/i.test(textBlob)) return finish("extended", true);
+    } else if (/\b(?:super\s*cab|quad\s+cab|double\s+cab|king\s+cab|access\s+cab|xtra\s*cab|extended\s+cab)\b/i.test(textBlob)) {
+        return finish("extended", true);
+    }
+    if (/\b(?:regular\s+cab|single\s+cab|standard\s+cab)\b/i.test(textBlob)) return finish("regular", true);
+
+    // 2. Check NHTSA BodyCabType + BodyClass + Doors
+    const cabNhtsa = `${state?.bodyCabType || ""} ${state?.bodyClass || ""}`;
+    if (/\bmega\b/i.test(cabNhtsa)) return finish("mega", true);
+    if (/\bcrew\b/i.test(cabNhtsa)) return finish("crew", true);
+    if (/\b(?:regular|single|standard)\b/i.test(cabNhtsa)) return finish("regular", true);
+    if (/\b(?:extra|super|quad|double|king|extended)\b/i.test(cabNhtsa)) {
+        if (isTacoma) {
+            // NHTSA groups Tacoma 4-door Double Cab AND Access Cab under 'Extra/Super/Quad/Double/King/Extended'
+            const doors = String(state?.doors || "").trim();
+            const vinPos4 = /^[A-HJ-NPR-Z0-9]{17}$/i.test(String(state?.vin || "")) ? String(state.vin)[3].toUpperCase() : "";
+            if (doors === "4" || ["L", "M", "C", "D", "B"].includes(vinPos4)) return finish("crew", true);
+            if (["U", "T", "S", "X", "J", "K"].includes(vinPos4)) return finish("extended", true);
+            return finish("", false);
+        }
+        return finish("extended", true);
+    }
+
+    // 3. Crew-only pickup models
+    if (/\b(?:ridgeline|gladiator|maverick|santa\s+cruz|cybertruck|r1t|hummer\s+ev)\b/i.test(String(model))) {
+        return finish("crew", true);
+    }
+    return finish("", false);
+}
+
+export function getTruckEnginePresets(make = "", model = "") {
+    const mk = String(make || "").trim().toUpperCase();
+    const md = String(model || "").trim().toLowerCase();
+
+    if (mk === "FORD" && (md.includes("250") || md.includes("350") || md.includes("450") || md.includes("super duty"))) {
+        return [
+            { id: "6.7_diesel_8", label: "6.7L Power Stroke Diesel", displacementL: "6.7", cylinders: "8", fuel: "diesel" },
+            { id: "7.3_gas_8", label: "7.3L V8 Gas", displacementL: "7.3", cylinders: "8", fuel: "gas" },
+            { id: "6.8_gas_8", label: "6.8L V8 Gas", displacementL: "6.8", cylinders: "8", fuel: "gas" },
+            { id: "6.2_gas_8", label: "6.2L V8 Gas", displacementL: "6.2", cylinders: "8", fuel: "gas" },
+        ];
+    }
+    if (mk === "FORD" && md.includes("150")) {
+        if (md.includes("lightning")) {
+            return [{ id: "ev_0", label: "Dual-Motor Electric", displacementL: "", cylinders: "0", fuel: "electric" }];
+        }
+        return [
+            { id: "3.5_gas_6", label: "3.5L V6 EcoBoost", displacementL: "3.5", cylinders: "6", fuel: "gas" },
+            { id: "5.0_gas_8", label: "5.0L V8", displacementL: "5.0", cylinders: "8", fuel: "gas" },
+            { id: "2.7_gas_6", label: "2.7L V6 EcoBoost", displacementL: "2.7", cylinders: "6", fuel: "gas" },
+            { id: "3.5_hybrid_6", label: "3.5L PowerBoost Hybrid", displacementL: "3.5", cylinders: "6", fuel: "hybrid" },
+            { id: "3.0_diesel_6", label: "3.0L Power Stroke Diesel", displacementL: "3.0", cylinders: "6", fuel: "diesel" },
+        ];
+    }
+    if (mk === "FORD" && md.includes("ranger")) {
+        return [
+            { id: "2.3_gas_4", label: "2.3L EcoBoost 4-Cyl", displacementL: "2.3", cylinders: "4", fuel: "gas" },
+            { id: "2.7_gas_6", label: "2.7L V6 EcoBoost", displacementL: "2.7", cylinders: "6", fuel: "gas" },
+            { id: "3.0_gas_6", label: "3.0L V6 EcoBoost", displacementL: "3.0", cylinders: "6", fuel: "gas" },
+        ];
+    }
+    if ((mk === "CHEVROLET" || mk === "GMC") && (md.includes("2500") || md.includes("3500") || md.includes("hd"))) {
+        return [
+            { id: "6.6_diesel_8", label: "6.6L Duramax Diesel", displacementL: "6.6", cylinders: "8", fuel: "diesel" },
+            { id: "6.6_gas_8", label: "6.6L V8 Gas", displacementL: "6.6", cylinders: "8", fuel: "gas" },
+            { id: "6.0_gas_8", label: "6.0L V8 Gas", displacementL: "6.0", cylinders: "8", fuel: "gas" },
+        ];
+    }
+    if ((mk === "CHEVROLET" || mk === "GMC") && (md.includes("silverado") || md.includes("sierra"))) {
+        return [
+            { id: "5.3_gas_8", label: "5.3L V8", displacementL: "5.3", cylinders: "8", fuel: "gas" },
+            { id: "6.2_gas_8", label: "6.2L V8", displacementL: "6.2", cylinders: "8", fuel: "gas" },
+            { id: "2.7_gas_4", label: "2.7L Turbo 4-Cyl", displacementL: "2.7", cylinders: "4", fuel: "gas" },
+            { id: "3.0_diesel_6", label: "3.0L Duramax Diesel", displacementL: "3.0", cylinders: "6", fuel: "diesel" },
+            { id: "4.3_gas_6", label: "4.3L V6", displacementL: "4.3", cylinders: "6", fuel: "gas" },
+        ];
+    }
+    if ((mk === "CHEVROLET" || mk === "GMC") && (md.includes("colorado") || md.includes("canyon"))) {
+        return [
+            { id: "2.7_gas_4", label: "2.7L Turbo 4-Cyl", displacementL: "2.7", cylinders: "4", fuel: "gas" },
+            { id: "3.6_gas_6", label: "3.6L V6", displacementL: "3.6", cylinders: "6", fuel: "gas" },
+            { id: "2.8_diesel_4", label: "2.8L Duramax Diesel", displacementL: "2.8", cylinders: "4", fuel: "diesel" },
+            { id: "2.5_gas_4", label: "2.5L 4-Cyl", displacementL: "2.5", cylinders: "4", fuel: "gas" },
+        ];
+    }
+    if ((mk === "RAM" || mk === "DODGE") && /\b(?:2500|3500)\b/.test(md)) {
+        return [
+            { id: "6.7_diesel_6", label: "6.7L Cummins Diesel", displacementL: "6.7", cylinders: "6", fuel: "diesel" },
+            { id: "6.4_gas_8", label: "6.4L HEMI V8 Gas", displacementL: "6.4", cylinders: "8", fuel: "gas" },
+        ];
+    }
+    if ((mk === "RAM" || mk === "DODGE") && md.includes("1500")) {
+        return [
+            { id: "5.7_gas_8", label: "5.7L HEMI V8", displacementL: "5.7", cylinders: "8", fuel: "gas" },
+            { id: "3.0_gas_6", label: "3.0L Hurricane I6", displacementL: "3.0", cylinders: "6", fuel: "gas" },
+            { id: "3.6_gas_6", label: "3.6L V6", displacementL: "3.6", cylinders: "6", fuel: "gas" },
+            { id: "3.0_diesel_6", label: "3.0L EcoDiesel", displacementL: "3.0", cylinders: "6", fuel: "diesel" },
+        ];
+    }
+    if (mk === "TOYOTA" && md.includes("tundra")) {
+        return [
+            { id: "3.4_gas_6", label: "3.4L Twin-Turbo V6", displacementL: "3.4", cylinders: "6", fuel: "gas" },
+            { id: "3.4_hybrid_6", label: "3.4L i-FORCE MAX Hybrid", displacementL: "3.4", cylinders: "6", fuel: "hybrid" },
+            { id: "5.7_gas_8", label: "5.7L V8", displacementL: "5.7", cylinders: "8", fuel: "gas" },
+            { id: "4.6_gas_8", label: "4.6L V8", displacementL: "4.6", cylinders: "8", fuel: "gas" },
+        ];
+    }
+    if (mk === "TOYOTA" && md.includes("tacoma")) {
+        return [
+            { id: "2.4_gas_4", label: "2.4L Turbo 4-Cyl", displacementL: "2.4", cylinders: "4", fuel: "gas" },
+            { id: "2.4_hybrid_4", label: "2.4L i-FORCE MAX Hybrid", displacementL: "2.4", cylinders: "4", fuel: "hybrid" },
+            { id: "3.5_gas_6", label: "3.5L V6", displacementL: "3.5", cylinders: "6", fuel: "gas" },
+            { id: "2.7_gas_4", label: "2.7L 4-Cyl", displacementL: "2.7", cylinders: "4", fuel: "gas" },
+        ];
+    }
+    if (mk === "NISSAN" && md.includes("titan")) {
+        return [
+            { id: "5.6_gas_8", label: "5.6L V8", displacementL: "5.6", cylinders: "8", fuel: "gas" },
+            { id: "5.0_diesel_8", label: "5.0L Cummins Diesel", displacementL: "5.0", cylinders: "8", fuel: "diesel" },
+        ];
+    }
+    if (mk === "NISSAN" && md.includes("frontier")) {
+        return [
+            { id: "3.8_gas_6", label: "3.8L V6", displacementL: "3.8", cylinders: "6", fuel: "gas" },
+            { id: "4.0_gas_6", label: "4.0L V6", displacementL: "4.0", cylinders: "6", fuel: "gas" },
+            { id: "2.5_gas_4", label: "2.5L 4-Cyl", displacementL: "2.5", cylinders: "4", fuel: "gas" },
+        ];
+    }
+    if (mk === "JEEP" && md.includes("gladiator")) {
+        return [
+            { id: "3.6_gas_6", label: "3.6L V6", displacementL: "3.6", cylinders: "6", fuel: "gas" },
+            { id: "3.0_diesel_6", label: "3.0L EcoDiesel", displacementL: "3.0", cylinders: "6", fuel: "diesel" },
+        ];
+    }
+    return [
+        { id: "gas_8", label: "V8 Gas", displacementL: "", cylinders: "8", fuel: "gas" },
+        { id: "diesel", label: "Turbo-Diesel", displacementL: "", cylinders: "", fuel: "diesel" },
+        { id: "gas_6", label: "V6 Gas", displacementL: "", cylinders: "6", fuel: "gas" },
+        { id: "gas_4", label: "4-Cyl Turbo / Gas", displacementL: "", cylinders: "4", fuel: "gas" },
+        { id: "hybrid", label: "Hybrid", displacementL: "", cylinders: "", fuel: "hybrid" },
+    ];
+}
+
+/**
+ * Resolve decoded or manually chosen pickup truck Exact Engine (`displacementL`, `cylinders`, `fuel`, `label`).
+ * Treats Ram 48V eTorque (`Mild HEV`) as standard `gas` so queries aren't mistakenly locked to `fuel=hybrid`.
+ */
+export function resolveTruckEngineInfo(state = {}) {
+    const presets = getTruckEnginePresets(state?.make, state?.model);
+    const manualId = String(state?.manualEngineId || "").trim();
+    if (manualId === "any") {
+        return { decoded: false, id: "", label: "", displacementL: "", cylinders: "", fuel: "" };
+    }
+    if (manualId) {
+        const hit = presets.find((p) => p.id === manualId);
+        if (hit) return { decoded: false, ...hit };
+    }
+
+    const rawDisp = String(state?.displacementL || "").trim();
+    const dispNum = parseFloat(rawDisp);
+    const disp = Number.isFinite(dispNum) && dispNum > 0 ? dispNum.toFixed(1) : "";
+    const cyl = String(state?.cylinders || "").replace(/[^0-9]/g, "");
+    const fuelBlob = `${state?.fuelType || ""} ${state?.fuelTypeSecondary || ""} ${state?.jdpDescription || ""}`;
+    const elec = String(state?.electrificationLevel || "");
+
+    let fuel = "";
+    if (/\b(?:diesel|duramax|cummins|power\s*stroke|ecodiesel)\b/i.test(fuelBlob)) {
+        fuel = "diesel";
+    } else if (/\belectric\b/i.test(String(state?.fuelType || "")) && !/\b(?:gasoline|hybrid)\b/i.test(fuelBlob)) {
+        fuel = "electric";
+    } else if (
+        (/\b(?:powerboost|i[\s\-]*force\s+max|strong\s+hev|full\s+hybrid)\b/i.test(`${fuelBlob} ${elec}`) ||
+            (/\b(?:hybrid|hev)\b/i.test(`${fuelBlob} ${elec}`) && !/\bmild\s+hev\b/i.test(elec) && !/\betorque\b/i.test(fuelBlob)))
+    ) {
+        fuel = "hybrid";
+    } else if (/\b(?:gasoline|gas|flex|ffv|e85)\b/i.test(fuelBlob) || disp || cyl) {
+        fuel = "gas";
+    }
+
+    if (!disp && !cyl && !fuel) {
+        return { decoded: false, id: "", label: "", displacementL: "", cylinders: "", fuel: "" };
+    }
+
+    // Match against OEM preset when (displacement, fuel, cylinders) align
+    const matchedPreset =
+        presets.find(
+            (p) =>
+                (!p.displacementL || p.displacementL === disp) &&
+                (!p.fuel || !fuel || p.fuel === fuel) &&
+                (!p.cylinders || !cyl || p.cylinders === cyl) &&
+                Boolean(p.displacementL ? disp : fuel || cyl),
+        ) || null;
+    if (matchedPreset) {
+        return { decoded: true, ...matchedPreset };
+    }
+
+    const cylLbl = cyl === "8" ? "V8" : cyl === "6" ? "6-Cyl" : cyl === "4" ? "4-Cyl" : cyl ? `${cyl}-Cyl` : "";
+    const fuelLbl = fuel === "diesel" ? "Diesel" : fuel === "hybrid" ? "Hybrid" : fuel === "electric" ? "Electric" : "Gas";
+    const builtLabel = [disp ? `${disp}L` : "", cylLbl, fuelLbl].filter(Boolean).join(" ").trim();
+    const synthId = `${disp || "x"}_${fuel || "x"}_${cyl || "x"}`;
+    return {
+        decoded: true,
+        id: synthId,
+        label: builtLabel,
+        displacementL: disp,
+        cylinders: cyl,
+        fuel,
+    };
+}
+
 /**
  * Normalize (make, model, trim) and build a CarMax-comparable clean-title dealer AutoTempest search URL
  * synchronously on the client so direct browser redirects open cleanly inside user click gestures.
@@ -2172,6 +2550,11 @@ export function buildAutotempestCleanDealerUrl({
     trim = "",
     mileage = 0,
     drivetrain = "",
+    cabKeyword = "",
+    cylinders = "",
+    fuelType = "",
+    displacementL = "",
+    keywords = "",
     radiusMiles = 35000,
     zip = "21162",
 } = {}) {
@@ -2256,8 +2639,27 @@ export function buildAutotempestCleanDealerUrl({
     if (["fwd", "rwd", "awd", "4wd"].includes(drvLow)) {
         params.set("drive", drvLow);
     }
+    const cleanCyl = String(cylinders || "").replace(/[^0-9]/g, "");
+    if (["2", "3", "4", "5", "6", "8", "10", "12"].includes(cleanCyl)) {
+        params.set("cylinders", cleanCyl);
+    }
+    const fuelLow = String(fuelType || "").trim().toLowerCase();
+    if (fuelLow.includes("diesel")) {
+        params.set("fuel", "diesel");
+    } else if (fuelLow.includes("electric") && !fuelLow.includes("hybrid")) {
+        params.set("fuel", "electric");
+    } else if (fuelLow.includes("hybrid") && !fuelLow.includes("mild")) {
+        params.set("fuel", "hybrid");
+    }
     if (trimKw) {
         params.set("trim_kw", trimKw);
+    }
+    const dispMatch = String(displacementL || "").match(/\b([2-7]\.\d)\b/);
+    const kwCombined =
+        String(keywords || "").trim() ||
+        [String(cabKeyword || "").trim(), dispMatch ? `${dispMatch[1]}L` : ""].filter(Boolean).join(" ").trim();
+    if (kwCombined) {
+        params.set("keywords", kwCombined);
     }
     return `https://www.autotempest.com/results?${params.toString()}`;
 }
@@ -2286,10 +2688,109 @@ function setTogglePillActive(btn, active) {
     btn.setAttribute("aria-pressed", active ? "true" : "false");
 }
 
+function createTruckCabAndEngineSelector(state, formBox) {
+    if (!isPickupTruckVehicle(state)) {
+        return {
+            getSelection: () => ({
+                cabType: "",
+                cabKeyword: "",
+                engineId: "",
+                engine: "",
+                cylinders: String(state?.cylinders || "").replace(/[^0-9]/g, ""),
+                fuelType: "",
+                displacementL: "",
+            }),
+        };
+    }
+
+    const cabInfo = resolveTruckCabInfo(state);
+    const engInfo = resolveTruckEngineInfo(state);
+    const cabChoices = getTruckCabChoices(state?.make, state?.model, state?.year);
+    const basePresets = getTruckEnginePresets(state?.make, state?.model);
+    const engineChoices = [{ id: "", label: "Any Engine", displacementL: "", cylinders: "", fuel: "" }];
+    if (engInfo.id && !basePresets.some((p) => p.id === engInfo.id)) {
+        engineChoices.push({
+            id: engInfo.id,
+            label: `${engInfo.label} (VIN)`,
+            displacementL: engInfo.displacementL,
+            cylinders: engInfo.cylinders,
+            fuel: engInfo.fuel,
+        });
+    }
+    basePresets.forEach((p) => engineChoices.push(p));
+
+    let selectedCab = cabInfo.code || "";
+    let selectedEngId = engInfo.id || "";
+
+    // Cab Size Pill Row
+    const cabGroup = document.createElement("div");
+    cabGroup.appendChild(
+        createHudFieldLabel(
+            cabInfo.decoded ? `Truck Cab Size (VIN Decoded: ${cabInfo.label})` : "Truck Cab Size",
+        ),
+    );
+    const cabRow = document.createElement("div");
+    cabRow.style.display = "flex";
+    cabRow.style.flexWrap = "wrap";
+    cabRow.style.gap = "6px";
+    const cabBtns = new Map();
+    cabChoices.forEach((ch) => {
+        const btn = createTogglePillButton(ch.label, selectedCab === ch.code);
+        btn.addEventListener("click", () => {
+            selectedCab = ch.code;
+            cabBtns.forEach((b, k) => setTogglePillActive(b, k === selectedCab));
+        });
+        cabBtns.set(ch.code, btn);
+        cabRow.appendChild(btn);
+    });
+    cabGroup.appendChild(cabRow);
+    formBox.appendChild(cabGroup);
+
+    // Exact Engine Pill Row
+    const engGroup = document.createElement("div");
+    engGroup.appendChild(
+        createHudFieldLabel(
+            engInfo.decoded ? `Truck Exact Engine (VIN Decoded: ${engInfo.label})` : "Truck Exact Engine",
+        ),
+    );
+    const engRow = document.createElement("div");
+    engRow.style.display = "flex";
+    engRow.style.flexWrap = "wrap";
+    engRow.style.gap = "6px";
+    const engBtns = new Map();
+    engineChoices.forEach((ch) => {
+        const btn = createTogglePillButton(ch.label, selectedEngId === ch.id);
+        btn.addEventListener("click", () => {
+            selectedEngId = ch.id;
+            engBtns.forEach((b, k) => setTogglePillActive(b, k === selectedEngId));
+        });
+        engBtns.set(ch.id, btn);
+        engRow.appendChild(btn);
+    });
+    engGroup.appendChild(engRow);
+    formBox.appendChild(engGroup);
+
+    return {
+        getSelection: () => {
+            const chosenEng = engineChoices.find((e) => e.id === selectedEngId) || engineChoices[0];
+            const cabKw = getTruckCabSearchKeyword(selectedCab, state?.make, state?.model, state?.year);
+            return {
+                cabType: selectedCab,
+                cabKeyword: cabKw,
+                engineId: selectedEngId || "any",
+                engine: chosenEng.id ? chosenEng.label.replace(/\s*\(VIN\)$/, "") : "",
+                cylinders: chosenEng.id ? chosenEng.cylinders : "",
+                fuelType: chosenEng.id ? chosenEng.fuel : "",
+                displacementL: chosenEng.id ? chosenEng.displacementL : "",
+            };
+        },
+    };
+}
+
 /**
  * Pre-redirect / pre-estimate pop-up form for AutoTempest Retail Pricing.
- * Prompts for required Mileage (plus Drivetrain/Trim only if not already decoded from VIN)
- * before redirecting to AutoTempest or querying the Auction Browser server.
+ * Prompts for required Mileage (plus Truck Cab Size & Exact Engine on pickups, and
+ * Drivetrain/Trim only if not already decoded from VIN).
  */
 export function buildAutotempestRetailPromptFragment(
     state,
@@ -2392,6 +2893,9 @@ export function buildAutotempestRetailPromptFragment(
         formBox.appendChild(drvGroup);
     }
 
+    // 4. Truck Cab Size & Exact Engine selectors (shown automatically on pickup trucks)
+    const truckCtrl = createTruckCabAndEngineSelector(s, formBox);
+
     const errMsg = document.createElement("div");
     errMsg.className = "font-mono";
     errMsg.style.color = "#ff6b81";
@@ -2409,10 +2913,12 @@ export function buildAutotempestRetailPromptFragment(
         }
         errMsg.style.display = "none";
         const effTrim = String((trimInput ? trimInput.value : s.trim) || "").trim();
+        const truckVals = truckCtrl.getSelection();
         return {
             mileage: miles,
             trim: effTrim,
             drivetrain: selectedDrv,
+            ...truckVals,
         };
     };
 
@@ -2488,6 +2994,12 @@ export async function fetchWholesaleMarketEstimate(query, fetchApiJsonFn, { sign
         model: String(q.model || "").trim(),
         trim: cleanWhTrim,
         drivetrain: String(q.drivetrain || "").trim(),
+        cabType: String(q.cabType || "").trim(),
+        cabKeyword: String(q.cabKeyword || "").trim(),
+        engine: String(q.engine || "").trim(),
+        cylinders: String(q.cylinders || "").trim(),
+        fuelType: String(q.fuelType || "").trim(),
+        displacementL: String(q.displacementL || "").trim(),
         mileage: String(q.mileage || "").trim(),
         crScore:
             q.crScore !== null && q.crScore !== undefined && String(q.crScore).trim() !== ""
@@ -2752,6 +3264,9 @@ export function buildWholesaleValuePromptFragment(
     }
     if (activeOpts.has("panoramic_roof")) activeOpts.delete("sunroof");
 
+    // 5. Value-Added Options tracked in Auction Browser (+ Truck Cab Size & Exact Engine right above options on pickups)
+    const truckWhCtrl = createTruckCabAndEngineSelector(s, formBox);
+
     const optsGroup = document.createElement("div");
     optsGroup.appendChild(createHudFieldLabel("Value-Added Options (Tracked in Auction Browser)"));
     const optsGrid = document.createElement("div");
@@ -2851,10 +3366,12 @@ export function buildWholesaleValuePromptFragment(
             return n > 0 ? n : null;
         };
         const effTrim = String((trimInput ? trimInput.value : s.trim) || "").trim();
+        const truckVals = truckWhCtrl.getSelection();
         onSubmit?.({
             mileage: miles,
             trim: effTrim,
             drivetrain: selectedDrv,
+            ...truckVals,
             crScore: crVal,
             acGroup: selectedAc,
             options: [...activeOpts],
@@ -2989,6 +3506,17 @@ export function buildWholesaleValueResultFragment(data, createSpecList, { onEdit
     const rows = [];
     const vehDesc = [inp.year, inp.make, inp.model, inp.trim].filter(Boolean).join(" ").trim();
     if (vehDesc) rows.push(["Vehicle", vehDesc]);
+    const whTruckSpec = est?.truckSpecsApplied && typeof est.truckSpecsApplied === "object" ? est.truckSpecsApplied : null;
+    const cabEcho =
+        inp.cabKeyword ||
+        getTruckCabSearchKeyword(inp.cabType || whTruckSpec?.cabType || "", inp.make, inp.model, inp.year);
+    const engEcho =
+        inp.engine ||
+        whTruckSpec?.engine ||
+        (whTruckSpec?.displacementL ? `${whTruckSpec.displacementL}L ${whTruckSpec.fuelType || ""}`.trim() : "");
+    if (cabEcho || engEcho) {
+        rows.push(["Truck Cab & Engine", [cabEcho, engEcho].filter(Boolean).join(" • "), true]);
+    }
     const specSummary = [
         Number(inp.mileage) > 0 ? `${Number(inp.mileage).toLocaleString()} mi` : "",
         inp.drivetrain ? String(inp.drivetrain).toUpperCase() : "",
