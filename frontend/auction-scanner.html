@@ -27,14 +27,16 @@
   <!-- Compact Mobile-First Header -->
   <header class="hud-as-header">
     <div class="hud-as-topbar">
-      <div class="hud-as-brand">
-        <span class="hud-pulse-dot" id="apiStatusDot"></span>
-        <span class="hud-as-brand-title">LINKS_AI // AUCTION SCANNER</span>
+      <div class="hud-as-topbar-left">
+        <a class="hud-btn hud-btn-secondary hud-btn-xs hud-as-back-btn" id="btnBackToMain" href="./index.html" data-carry-app="./index.html" title="Go back to Main VIN Links page" aria-label="Back to Main Page">&#8592; Main Page</a>
+        <div class="hud-as-brand">
+          <span class="hud-pulse-dot" id="apiStatusDot"></span>
+          <span class="hud-as-brand-title"><span class="hud-as-brand-prefix">LINKS_AI // </span>AUCTION SCANNER</span>
+        </div>
       </div>
       <div class="hud-as-top-actions">
         <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnAuthLock" title="Session access lock">Unlock</button>
         <button type="button" class="hud-btn hud-btn-primary hud-btn-xs is-hidden" id="btnInstallApp" title="Install Auction Scanner as its own mobile app">Install App</button>
-        <a class="hud-btn hud-btn-xs" href="./index.html" data-carry-app="./index.html" title="Open full VIN Links workspace">Full App</a>
       </div>
     </div>
 
@@ -207,6 +209,13 @@
         </div>
         <ul class="hud-link-list" id="generalInventoryList"></ul>
       </section>
+    </div>
+
+    <div class="hud-as-footer-nav">
+      <a class="hud-btn hud-btn-secondary hud-as-action-btn" id="btnFooterBackToMain" href="./index.html" data-carry-app="./index.html">
+        <span>&#8592; Back to Main Page (Full VIN Links Hub)</span>
+        <span class="hud-link-tag tag-ready">MAIN</span>
+      </a>
     </div>
 
   </main>

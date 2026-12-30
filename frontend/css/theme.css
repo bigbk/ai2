@@ -1872,6 +1872,7 @@ a:hover {
 
 .hud-as-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1880,10 +1881,23 @@ a:hover {
   margin: 0 auto;
 }
 
-.hud-as-brand {
+.hud-as-topbar-left {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.hud-as-back-btn {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.hud-as-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
 }
 
 .hud-as-brand-title {
@@ -1892,6 +1906,25 @@ a:hover {
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--accent-cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-as-footer-nav {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.hud-as-footer-nav .hud-as-action-btn {
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .hud-as-brand-prefix {
+    display: none;
+  }
 }
 
 .hud-as-top-actions {

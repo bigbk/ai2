@@ -94,6 +94,15 @@ function resolveMakeKey(makeName) {
 document.addEventListener("DOMContentLoaded", async () => {
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
     const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+    const isStandaloneApp =
+        Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches) ||
+        Boolean(window.matchMedia?.("(display-mode: fullscreen)")?.matches) ||
+        window.navigator.standalone === true;
+    const headerScannerLink = document.getElementById("btnHeaderAuctionScanner");
+    if (headerScannerLink && !isStandaloneApp && !isCoarsePointer) {
+        headerScannerLink.target = "_blank";
+        headerScannerLink.rel = "noopener";
+    }
     const enableParticleMotion = !prefersReducedMotion && !isCoarsePointer;
     // Initialize Midnight Telemetry Dynamic Cyan Particle Background
     if (typeof window.particlesJS === "function") {
@@ -509,8 +518,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const a = document.createElement("a");
                 a.href = lnk.href || "#";
                 if (lnk.href && !lnk.service && !lnk.action) {
-                    a.target = "_blank";
-                    a.rel = "noopener";
+                    const isSameWindowAppNav =
+                        lnk.href === "./auction-scanner.html" && (isStandaloneApp || isCoarsePointer);
+                    const isSameWindowPdfNav = lnk.href === "./pdf-viewer.html" && isStandaloneApp;
+                    if (!isSameWindowAppNav && !isSameWindowPdfNav) {
+                        a.target = "_blank";
+                        a.rel = "noopener";
+                    }
                     if (lnk.href === "./auction-scanner.html" || lnk.href === "./pdf-viewer.html") {
                         a.dataset.carryApp = lnk.href;
                     }
@@ -1616,7 +1630,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         Object.entries(cfg).forEach(([k, v]) => {
             if (v) qs.set(k, String(v));
         });
-        window.open(`./pdf-viewer.html?${qs.toString()}`, "_blank", "noopener");
+        const targetUrl = `./pdf-viewer.html?${qs.toString()}`;
+        if (isStandaloneApp) {
+            window.location.assign(targetUrl);
+            return;
+        }
+        window.open(targetUrl, "_blank", "noopener");
     }
 
     async function handleActionClick(actionId, requireVin = true, meta = {}) {

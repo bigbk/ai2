@@ -184,6 +184,9 @@ const btnPrint = document.getElementById("btnPrintPdf");
 const btnRaw = document.getElementById("btnRawPdf");
 const btnRunViewerOcr = document.getElementById("btnRunViewerOcr");
 const btnMmrLink = document.getElementById("btnMmrLink");
+const btnPdfBack = document.getElementById("btnPdfBack");
+const fromScanner =
+    params.get("from") === "scanner" || /auction-scanner\.html/i.test(document.referrer || "");
 const btnCopyText = document.getElementById("btnCopyPdfText");
 const btnToggleInspector = document.getElementById("btnToggleInspector");
 const btnHighlightAll = document.getElementById("btnHighlightAll");
@@ -262,11 +265,27 @@ function buildBackendUrl(withWrapperFlag = false, { includeToken = false } = {})
     return getActionUrl(targetId, query, { includeToken });
 }
 
+function syncPdfBackLink(currentVin = activeVin) {
+    if (!btnPdfBack) return;
+    const base = fromScanner ? "./auction-scanner.html" : "./index.html";
+    btnPdfBack.textContent = fromScanner ? "\u2190 Scanner" : "\u2190 Main";
+    btnPdfBack.title = fromScanner ? "Back to Auction Scanner" : "Back to Main Page";
+    const qs = new URLSearchParams();
+    if (currentVin) qs.set("vin", currentVin);
+    if (year) qs.set("year", year);
+    if (make) qs.set("make", make);
+    if (model) qs.set("model", model);
+    if (trim) qs.set("trim", trim);
+    const qStr = qs.toString();
+    btnPdfBack.href = qStr ? `${base}?${qStr}` : base;
+}
+
 function updateMmrLink(candidateVin) {
     const clean = String(candidateVin || "").trim().toUpperCase();
     if (/^[A-HJ-NPR-Z0-9]{17}$/.test(clean)) {
         activeVin = clean;
         elVinBadge.textContent = `VIN: ${activeVin}`;
+        syncPdfBackLink(activeVin);
         if (btnMmrLink) {
             btnMmrLink.href = "#";
             btnMmrLink.dataset.mmrVin = activeVin;
@@ -276,12 +295,14 @@ function updateMmrLink(candidateVin) {
         return;
     }
     activeVin = "";
+    syncPdfBackLink("");
     if (btnMmrLink) {
         btnMmrLink.href = "#";
         delete btnMmrLink.dataset.mmrVin;
         btnMmrLink.classList.add("is-hidden");
     }
 }
+syncPdfBackLink(activeVin);
 
 btnMmrLink?.addEventListener("click", (e) => {
     const targetVin = btnMmrLink.dataset.mmrVin || activeVin;

@@ -125,6 +125,16 @@ if (typeof document !== "undefined") {
 document.addEventListener("DOMContentLoaded", async () => {
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
     const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+    const isStandalonePwa =
+        Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches) ||
+        Boolean(window.matchMedia?.("(display-mode: fullscreen)")?.matches) ||
+        window.navigator.standalone === true;
+    if (isStandalonePwa) {
+        document.querySelectorAll('a[data-carry-app="./pdf-viewer.html"]').forEach((el) => {
+            el.removeAttribute("target");
+            el.removeAttribute("rel");
+        });
+    }
     const enableParticleMotion = !prefersReducedMotion && !isCoarsePointer;
     if (typeof window.particlesJS === "function") {
         try {
@@ -670,10 +680,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function openPdfWrapper(cfg) {
         const qs = new URLSearchParams();
+        qs.set("from", "scanner");
         Object.entries(cfg).forEach(([k, v]) => {
             if (v) qs.set(k, String(v));
         });
-        window.open(`./pdf-viewer.html?${qs.toString()}`, "_blank", "noopener");
+        const targetUrl = `./pdf-viewer.html?${qs.toString()}`;
+        if (isStandalonePwa) {
+            window.location.assign(targetUrl);
+            return;
+        }
+        window.open(targetUrl, "_blank", "noopener");
     }
 
     function createSpecList(rows) {
