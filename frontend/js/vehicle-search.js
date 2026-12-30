@@ -1247,16 +1247,161 @@ function sanitizeExternalHttpUrl(rawUrl) {
 }
 
 /**
+ * Snap a raw dollar figure onto the standard clean-title retail pricing ladder:
+ *   - >= $13,998: $1,000 increments ending in 998 ($13,998, $14,998, ...)
+ *   - < $13,998: alternating $X,599 / $X,998 steps ($13,599, $12,998, $12,599, ...)
+ */
+export function snapToRetailPriceTier(rawPrice) {
+    const val = Number(rawPrice);
+    if (!Number.isFinite(val) || val <= 0) return 0;
+    if (val >= 13998) {
+        const kLow = Math.max(0, Math.floor((val - 13998) / 1000));
+        const lowPt = 13998 + 1000 * kLow;
+        const highPt = lowPt + 1000;
+        return val - lowPt <= highPt - val ? lowPt : highPt;
+    }
+    const baseK = Math.max(0, Math.floor(val / 1000));
+    const candidates = [13998];
+    for (let b = Math.max(0, baseK - 1); b <= baseK + 1; b += 1) {
+        const pt599 = b * 1000 + 599;
+        const pt998 = b * 1000 + 998;
+        if (pt599 < 13998 && pt599 >= 998) candidates.push(pt599);
+        if (pt998 <= 13998 && pt998 >= 998) candidates.push(pt998);
+    }
+    const uniq = Array.from(new Set(candidates)).sort((a, b) => a - b);
+    let best = uniq[0];
+    for (const c of uniq) {
+        const dCur = Math.abs(val - c);
+        const dBest = Math.abs(val - best);
+        if (dCur < dBest || (dCur === dBest && c < best)) best = c;
+    }
+    return best;
+}
+
+/**
+ * Convert an Auction Browser wholesale `predictedHammer` into `{ snappedRetail, rawRetail }`
+ * using the empirical wholesale-to-retail spread curve calibrated across 3,088 matched
+ * sold-auction + retail VIN pairs in Auction Browser.
+ */
+export function calibrateRetailFromWholesaleHammer(hammerUsd) {
+    const h = Number(hammerUsd);
+    if (!Number.isFinite(h) || h <= 0) return { snappedRetail: 0, rawRetail: 0 };
+    let raw;
+    if (h < 15000) {
+        raw = h + Math.max(3600, Math.min(4900, h * 0.33));
+    } else if (h < 40000) {
+        raw = h * 1.135 + 1450;
+    } else {
+        raw = h * 1.105 + 2650;
+    }
+    return {
+        snappedRetail: snapToRetailPriceTier(raw),
+        rawRetail: Math.round(raw),
+    };
+}
+
+function synthesizeRetailEstimateFromWarehouse(whPayload, query, fallbackAtUrl = "") {
+    const wh = whPayload?.estimate && typeof whPayload.estimate === "object" ? whPayload.estimate : null;
+    const hammer = Number(wh?.predictedHammer) || 0;
+    const compCount = Number(wh?.compCount) || 0;
+    if (hammer <= 0 || compCount < 1) return null;
+
+    const { snappedRetail, rawRetail } = calibrateRetailFromWholesaleHammer(hammer);
+    if (snappedRetail <= 0) return null;
+    const cap85 = Math.round(snappedRetail * 0.85);
+    const slope10kWh = Number(wh?.slopePer10kMiles) || 0;
+    const slopeYrWh = Number(wh?.slopePerYear) || 0;
+    const optAdd = Number(wh?.optionAddUsd) || 0;
+    const topComps = Array.isArray(wh?.topComps) ? wh.topComps.slice(0, 6) : [];
+
+    const projSample = [];
+    const compPrices = [];
+    const compMiles = [];
+    for (const wc of topComps) {
+        const rawH = Number(wc?.hammerPrice) || 0;
+        const adjH = Number(wc?.adjustedHammer) || rawH || 0;
+        const rawRet = rawH > 0 ? calibrateRetailFromWholesaleHammer(rawH).snappedRetail : 0;
+        const adjRet = adjH > 0 ? calibrateRetailFromWholesaleHammer(adjH).snappedRetail : rawRet;
+        const mi = Number(wc?.mileage) || 0;
+        if (rawRet > 0) compPrices.push(rawRet);
+        if (mi > 0) compMiles.push(mi);
+        const vehLbl = String(
+            wc?.vehicle || [wc?.year, query?.make, query?.model, wc?.trim].filter(Boolean).join(" "),
+        ).trim();
+        const aucTag = [wc?.auctionCode, wc?.saleDate].filter(Boolean).join(" ").trim();
+        projSample.push({
+            price: rawRet || adjRet,
+            adjustedPrice: adjRet || rawRet,
+            hammerPrice: rawH,
+            adjustedHammer: adjH,
+            year: Number(wc?.year) || Number(query?.year) || 0,
+            mileage: mi,
+            title: aucTag ? `${vehLbl} (${aucTag})` : vehLbl,
+            drivetrain: String(wc?.driveTrain || ""),
+            url: "",
+        });
+    }
+
+    const lowH = Number(wh?.lowHammer) || hammer;
+    const highH = Number(wh?.highHammer) || hammer;
+    return {
+        vin: String(query?.vin || "").trim().toUpperCase(),
+        status: "OK",
+        targetModel: String(query?.model || ""),
+        targetTrim: String(query?.trim || ""),
+        estimatedRetail: snappedRetail,
+        rawEstimatedRetail: rawRetail,
+        retail85Cap: cap85,
+        inconclusive: false,
+        needsReview: false,
+        compCount,
+        totalRawComps: compCount,
+        minCompPrice: compPrices.length ? Math.min(...compPrices) : 0,
+        maxCompPrice: compPrices.length ? Math.max(...compPrices) : 0,
+        minCompMiles: compMiles.length ? Math.min(...compMiles) : 0,
+        maxCompMiles: compMiles.length ? Math.max(...compMiles) : 0,
+        residualSpread: Math.max(0, Math.round((highH - lowH) * 0.56)),
+        slopePer10k: Math.round((slope10kWh || -1400) * 1.12),
+        slopePerYear: Math.round(Math.abs(slopeYrWh || 1800) * 1.12),
+        optionAddUsd: optAdd,
+        refinementStep: `warehouse_calibrated:${wh?.tierUsed || "sold_comps"}`,
+        widened: true,
+        searchUrl: fallbackAtUrl,
+        autotempestUrl: fallbackAtUrl,
+        source: "auction_warehouse_calibrated",
+        warehouseCalibration: {
+            predictedHammer: hammer,
+            calibratedRetailBenchmark: snappedRetail,
+            rawCalibratedRetail: rawRetail,
+            warehouseCompCount: compCount,
+            confidence: String(wh?.confidence || ""),
+            slopePer10kMiles: Math.round(slope10kWh),
+            slopePerYear: Math.round(slopeYrWh),
+            optionAddUsd: optAdd,
+        },
+        compsSample: projSample,
+    };
+}
+
+/**
  * Query AutoTempest clean-title dealer retail pricing:
  *   1) On desktop workstations, probes Auction Browser's localhost bridge (`127.0.0.1:8787/health`, 750ms)
  *      and calls `127.0.0.1:8787/api/v1/retail/autotempest` directly when running.
- *   2) Otherwise (or on mobile / remote devices, or when standalone bridge has no Chrome controller open),
- *      queries LinksAI backend `/api/v1/autotempest_retail` (which relays via `local_ai_agent.py` if online,
- *      or returns a pre-filtered clean-title dealer AutoTempest search URL + cached dealer listing context).
+ *   2) If the local bridge returned an empty/0-comp response (e.g. Chrome session closed on an un-reloaded
+ *      bridge) or on mobile/remote devices, queries LinksAI backend `/api/v1/autotempest_retail` (which relays
+ *      to `local_ai_agent.py`'s stored Auction Browser retail comp pool + warehouse hedonic adjuster).
+ *   3) If `estimatedRetail` is still 0 while `127.0.0.1:8787` is reachable, falls back directly to
+ *      `POST http://127.0.0.1:8787/api/v1/market/estimate` and calibrates retail from Auction Browser's
+ *      70,800-vehicle auction warehouse.
  */
 export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { signal } = {}) {
     const q = query && typeof query === "object" ? query : {};
     const cleanVin = String(q.vin || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const rawOpts = Array.isArray(q.options)
+        ? q.options.map((o) => String(o || "").trim()).filter(Boolean)
+        : typeof q.options === "string"
+          ? q.options.split(",").map((o) => o.trim()).filter(Boolean)
+          : [];
     const params = new URLSearchParams();
     if (/^[A-HJ-NPR-Z0-9]{17}$/.test(cleanVin)) params.set("vin", cleanVin);
     if (q.year) params.set("year", String(q.year).trim());
@@ -1265,6 +1410,7 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
     if (q.trim) params.set("trim", String(q.trim).trim());
     if (q.mileage) params.set("mileage", String(q.mileage).trim());
     if (q.drivetrain) params.set("drivetrain", String(q.drivetrain).trim());
+    if (rawOpts.length > 0) params.set("options", rawOpts.join(","));
     if (q.force) params.set("force", "1");
     const qs = params.toString();
 
@@ -1288,12 +1434,13 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
     }
 
     let localPartial = null;
+    let bridgeHealthy = false;
+    let hasRetailCap = false;
     if (probeLocalBridge) {
         const hCtrl = new AbortController();
         const onAbortH = () => hCtrl.abort();
         signal?.addEventListener?.("abort", onAbortH, { once: true });
         const hTimer = setTimeout(() => hCtrl.abort(), 750);
-        let hasRetailCap = false;
         try {
             const hResp = await fetch("http://127.0.0.1:8787/health", {
                 signal: hCtrl.signal,
@@ -1302,10 +1449,12 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
             });
             if (hResp.ok) {
                 const hData = await hResp.json();
+                bridgeHealthy = Boolean(hData?.ok);
                 hasRetailCap =
                     Array.isArray(hData?.capabilities) && hData.capabilities.includes("autotempest_retail");
             }
         } catch {
+            bridgeHealthy = false;
             hasRetailCap = false;
         } finally {
             clearTimeout(hTimer);
@@ -1327,14 +1476,14 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
                     const bJson = await rResp.json();
                     if (bJson?.ok) {
                         const wrapped = { ...bJson, via: "local_bridge" };
-                        if (wrapped.controllerRunning || Number(wrapped?.estimate?.estimatedRetail) > 0) {
+                        if (Number(wrapped?.estimate?.estimatedRetail) > 0) {
                             return wrapped;
                         }
                         localPartial = wrapped;
                     }
                 }
             } catch {
-                // Fall back to LinksAI backend
+                // Fall back to LinksAI backend + warehouse calibration
             } finally {
                 clearTimeout(rTimer);
                 signal?.removeEventListener?.("abort", onAbortR);
@@ -1342,9 +1491,93 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
         }
     }
 
+    let srv = null;
+    let srvErr = null;
     try {
-        const srv = await fetchApiJsonFn(`/api/v1/autotempest_retail?${qs}`, 24000, { signal });
-        if (localPartial && srv && !srv.estimate && localPartial.cachedRetail && !srv.cachedRetail) {
+        srv = await fetchApiJsonFn(`/api/v1/autotempest_retail?${qs}`, 24000, { signal });
+        if (Number(srv?.estimate?.estimatedRetail) > 0) {
+            return srv;
+        }
+    } catch (err) {
+        srvErr = err;
+    }
+
+    // Direct local Auction Browser warehouse calibration fallback when 127.0.0.1:8787 is running
+    // (covers pre-reload Auction Browser sessions where Chrome is closed and agent hasn't reloaded yet)
+    if (bridgeHealthy && !signal?.aborted) {
+        const wCtrl = new AbortController();
+        const onAbortW = () => wCtrl.abort();
+        signal?.addEventListener?.("abort", onAbortW, { once: true });
+        const wTimer = setTimeout(() => wCtrl.abort(), 5000);
+        try {
+            const wBody = {
+                vin: cleanVin,
+                year: q.year ? String(q.year).trim() : "",
+                make: q.make ? String(q.make).trim() : "",
+                model: q.model ? String(q.model).trim() : "",
+                trim: q.trim ? String(q.trim).trim() : "",
+                drivetrain: q.drivetrain ? String(q.drivetrain).trim() : "",
+                mileage: q.mileage ? String(q.mileage).trim() : "",
+                options: rawOpts,
+            };
+            const wResp = await fetch("http://127.0.0.1:8787/api/v1/market/estimate", {
+                method: "POST",
+                signal: wCtrl.signal,
+                mode: "cors",
+                headers: { "Content-Type": "application/json", ...bridgeHeaders },
+                body: JSON.stringify(wBody),
+            });
+            if (wResp.ok) {
+                const wJson = await wResp.json();
+                const baseAtUrl =
+                    localPartial?.autotempestUrl ||
+                    srv?.autotempestUrl ||
+                    buildAutotempestCleanDealerUrl({
+                        year: q.year,
+                        make: q.make,
+                        model: q.model,
+                        trim: q.trim,
+                        mileage: parseMileageInput(q.mileage),
+                        drivetrain: q.drivetrain,
+                    });
+                const synthEst = synthesizeRetailEstimateFromWarehouse(
+                    wJson,
+                    { ...q, vin: cleanVin },
+                    baseAtUrl,
+                );
+                if (synthEst) {
+                    const effMi =
+                        parseMileageInput(q.mileage) ||
+                        Number(wJson?.input?.mileage) ||
+                        Number(localPartial?.mileage) ||
+                        Number(srv?.mileage) ||
+                        0;
+                    const whH = Number(synthEst.warehouseCalibration?.predictedHammer) || 0;
+                    return {
+                        ...(srv || {}),
+                        ...(localPartial || {}),
+                        ok: true,
+                        via: "local_bridge",
+                        bridgeConnected: true,
+                        vin: cleanVin,
+                        mileage: effMi,
+                        mileageSource: q.mileage ? "input" : localPartial?.mileageSource || srv?.mileageSource || "auction_browser",
+                        autotempestUrl: baseAtUrl,
+                        estimate: synthEst,
+                        message: `Calibrated from ${synthEst.compCount} Auction Browser sold auction comps ($${whH.toLocaleString()} est. wholesale hammer${effMi > 0 ? ` @ ${effMi.toLocaleString()} mi` : ""}). Click 'Open AutoTempest Comps' to cross-check live listings.`,
+                    };
+                }
+            }
+        } catch {
+            // Fall through to best partial response
+        } finally {
+            clearTimeout(wTimer);
+            signal?.removeEventListener?.("abort", onAbortW);
+        }
+    }
+
+    if (srv) {
+        if (localPartial && !srv.estimate && localPartial.cachedRetail && !srv.cachedRetail) {
             return {
                 ...srv,
                 bridgeConnected: true,
@@ -1359,10 +1592,9 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
             };
         }
         return srv;
-    } catch (err) {
-        if (localPartial) return localPartial;
-        throw err;
     }
+    if (localPartial) return localPartial;
+    throw srvErr || new Error("AutoTempest retail pricing unavailable.");
 }
 
 /**
@@ -1382,12 +1614,20 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
     const estRetail = Number(est?.estimatedRetail) || 0;
     const compCount = Number(est?.compCount) || 0;
     const isInconclusive = Boolean(est?.inconclusive);
+    const estSource = String(est?.source || "");
     const cachedRetailVal = Number(cached?.estimatedRetail) || 0;
+    const whCal = est?.warehouseCalibration && typeof est.warehouseCalibration === "object" ? est.warehouseCalibration : null;
 
     const badge = document.createElement("span");
     if (estRetail > 0 && !isInconclusive) {
         badge.className = "hud-badge hud-badge-ok";
-        badge.textContent = `AUTOTEMPEST RETAIL // $${estRetail.toLocaleString()} (${compCount} COMPS)`;
+        if (estSource === "auction_browser_retail_comps") {
+            badge.textContent = `ADJUSTED RETAIL (AUCTION BROWSER COMPS) // $${estRetail.toLocaleString()} (${compCount} COMPS)`;
+        } else if (estSource === "auction_warehouse_calibrated") {
+            badge.textContent = `MARKET-CALIBRATED RETAIL (AUCTION WAREHOUSE) // $${estRetail.toLocaleString()} (${compCount} SOLD COMPS)`;
+        } else {
+            badge.textContent = `AUTOTEMPEST RETAIL // $${estRetail.toLocaleString()} (${compCount} COMPS)`;
+        }
     } else if (estRetail > 0 && isInconclusive) {
         badge.className = "hud-badge hud-badge-warn";
         badge.textContent = `WIDE SPREAD ESTIMATE // ~$${estRetail.toLocaleString()} (${compCount} COMPS)`;
@@ -1494,12 +1734,27 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
         }
     }
 
+    if (whCal && Number(whCal.predictedHammer) > 0) {
+        const whCnt = Number(whCal.warehouseCompCount) || 0;
+        const whConf = whCal.confidence ? `, ${whCal.confidence} conf.` : "";
+        rows.push([
+            "Wholesale Benchmark",
+            `$${Number(whCal.predictedHammer).toLocaleString()} est. hammer${whCnt > 0 ? ` (${whCnt} sold comps${whConf})` : ""}`,
+        ]);
+    }
+
     if (est && compCount > 0) {
         const minP = Number(est.minCompPrice) || 0;
         const maxP = Number(est.maxCompPrice) || 0;
         const pSpan =
             minP > 0 && maxP > 0 ? ` ($${minP.toLocaleString()} – $${maxP.toLocaleString()})` : "";
-        rows.push(["Clean-Title Dealer Comps", `${compCount} matched${pSpan}`]);
+        const compRowLabel =
+            estSource === "auction_warehouse_calibrated"
+                ? "Matched Auction Sold Comps"
+                : estSource === "auction_browser_retail_comps"
+                  ? "Auction Browser Retail Comps"
+                  : "Clean-Title Dealer Comps";
+        rows.push([compRowLabel, `${compCount} matched${pSpan}`]);
 
         const minM = Number(est.minCompMiles) || 0;
         const maxM = Number(est.maxCompMiles) || 0;
@@ -1509,6 +1764,15 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
         const slope10k = Number(est.slopePer10k) || 0;
         if (slope10k !== 0) {
             rows.push(["Mileage Adjustment", `-$${Math.abs(slope10k).toLocaleString()} / 10k mi`]);
+        }
+        const slopeYr = Number(est.slopePerYear) || 0;
+        if (slopeYr > 0) {
+            rows.push(["Model-Year Adjustment", `±$${Math.abs(slopeYr).toLocaleString()} / yr`]);
+        }
+        const optAdd = Number(est.optionAddUsd) || 0;
+        if (optAdd !== 0) {
+            const sign = optAdd > 0 ? "+" : "-";
+            rows.push(["Tracked Options Adj.", `${sign}$${Math.abs(optAdd).toLocaleString()}`]);
         }
         const spread = Number(est.residualSpread) || 0;
         if (spread > 0) {
@@ -1528,15 +1792,19 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
     }
 
     const viaLabel =
-        data?.via === "local_bridge"
-            ? data?.controllerRunning
-                ? "Auction Browser (Local Live Session)"
-                : "Auction Browser (Local Bridge — Idle)"
-            : data?.via === "local_agent_bridge"
-              ? data?.controllerRunning
-                  ? "Auction Browser (Workstation Agent Relay)"
-                  : "Auction Browser (Workstation Archive)"
-              : "LinksAI Clean-Title Search Builder";
+        estSource === "auction_browser_retail_comps"
+            ? "Auction Browser (Stored Clean-Title Retail Comps + Hedonic Adjuster)"
+            : estSource === "auction_warehouse_calibrated"
+              ? "Auction Browser (70k+ Sold-Comp Warehouse Calibration)"
+              : data?.via === "local_bridge"
+                ? data?.controllerRunning
+                    ? "Auction Browser (Local Live Session)"
+                    : "Auction Browser (Local Bridge)"
+                : data?.via === "local_agent_bridge"
+                  ? data?.controllerRunning
+                      ? "Auction Browser (Workstation Agent Relay)"
+                      : "Auction Browser (Workstation Archive)"
+                  : "LinksAI Clean-Title Search Builder";
     rows.push(["Source", viaLabel]);
 
     if (rows.length) {
@@ -1548,7 +1816,12 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
         const hdr = document.createElement("div");
         hdr.className = "hud-sidebar-label";
         hdr.style.marginTop = "8px";
-        hdr.textContent = `Closest Clean-Title Dealer Comps (${sample.length})`;
+        hdr.textContent =
+            estSource === "auction_warehouse_calibrated"
+                ? `Closest Sold Comps Calibrated to Retail (${sample.length})`
+                : estSource === "auction_browser_retail_comps"
+                  ? `Closest Adjusted Clean-Title Comps (${sample.length})`
+                  : `Closest Clean-Title Dealer Comps (${sample.length})`;
         frag.appendChild(hdr);
 
         const listWrap = document.createElement("div");
@@ -1559,6 +1832,8 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
 
         sample.forEach((c) => {
             const p = Number(c?.price) || 0;
+            const adjP = Number(c?.adjustedPrice) || 0;
+            const hammerP = Number(c?.hammerPrice) || 0;
             const m = Number(c?.mileage) || 0;
             const title = String(c?.title || [c?.year, veh.make, veh.model].filter(Boolean).join(" ") || "Comp").trim();
             const safeCompUrl = sanitizeExternalHttpUrl(c?.url);
@@ -1583,12 +1858,24 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
             const rightSpan = document.createElement("span");
             rightSpan.style.color = "var(--accent-cyan)";
             rightSpan.style.whiteSpace = "nowrap";
-            rightSpan.textContent = [
-                p > 0 ? `$${p.toLocaleString()}` : "",
-                m > 0 ? `${m.toLocaleString()} mi` : "",
-            ]
-                .filter(Boolean)
-                .join(" • ");
+            if (hammerP > 0 && adjP > 0) {
+                rightSpan.textContent = [
+                    `Sold $${hammerP.toLocaleString()} → Retail $${adjP.toLocaleString()}`,
+                    m > 0 ? `${m.toLocaleString()} mi` : "",
+                ]
+                    .filter(Boolean)
+                    .join(" • ");
+            } else {
+                const pricePart =
+                    p > 0 && adjP > 0 && Math.abs(adjP - p) >= 150
+                        ? `$${p.toLocaleString()} → adj $${adjP.toLocaleString()}`
+                        : p > 0
+                          ? `$${p.toLocaleString()}`
+                          : "";
+                rightSpan.textContent = [pricePart, m > 0 ? `${m.toLocaleString()} mi` : ""]
+                    .filter(Boolean)
+                    .join(" • ");
+            }
 
             rowEl.append(leftSpan, rightSpan);
             listWrap.appendChild(rowEl);

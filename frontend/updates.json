@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-30",
+    "note": "Fixed 'Get Pricing' / 'Estimate via Auction Browser' in Retail Pricing (AutoTempest) returning 0 comps when Chrome was closed or running on a background thread: live AutoTempest fetches now dispatch safely on Auction Browser's main Playwright thread, and retail pricing automatically adjusts from Auction Browser's stored clean-title retail comp pool and 70k+ auction warehouse mileage/year/drivetrain/options depreciation curves."
+  },
+  {
+    "date": "2026-12-30",
     "note": "Updated 'Get Retail Pricing (AutoTempest)' with a mileage & un-decoded specs pop-up prompt before redirecting or estimating, and added 'Get Wholesale Market Value' right below it to calculate sold-comp wholesale valuations from Auction Browser with a pop-up for mileage, un-decoded drivetrain/trim, CR grade, AutoCheck history, and value-added tracked options."
   },
   {

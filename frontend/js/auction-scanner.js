@@ -1401,6 +1401,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 .trim() || activeVin;
         openServiceModal(`AutoTempest Retail Pricing — ${targetDesc}`, loading);
         try {
+            const mergedOpts = Array.from(
+                new Set([
+                    ...(Array.isArray(vehicleState.wholesaleOptions) ? vehicleState.wholesaleOptions : []),
+                    ...getSelectedCarMaxOptions(document),
+                ]),
+            );
             const data = await fetchAutotempestRetailLookup(
                 {
                     vin: activeVin,
@@ -1410,6 +1416,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     trim: trim || vehicleState.trim,
                     mileage: vehicleState.mileage,
                     drivetrain: drivetrain || vehicleState.manualDrivetrain || vehicleState.driveType,
+                    options: mergedOpts,
                     force,
                 },
                 fetchApiJson,
