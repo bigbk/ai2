@@ -1621,7 +1621,9 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
     const badge = document.createElement("span");
     if (estRetail > 0 && !isInconclusive) {
         badge.className = "hud-badge hud-badge-ok";
-        if (estSource === "auction_browser_retail_comps") {
+        if (estSource === "autotempest") {
+            badge.textContent = `AUTOTEMPEST LIVE RETAIL (ADJUSTED) // $${estRetail.toLocaleString()} (${compCount} COMPS)`;
+        } else if (estSource === "auction_browser_retail_comps") {
             badge.textContent = `ADJUSTED RETAIL (AUCTION BROWSER COMPS) // $${estRetail.toLocaleString()} (${compCount} COMPS)`;
         } else if (estSource === "auction_warehouse_calibrated") {
             badge.textContent = `MARKET-CALIBRATED RETAIL (AUCTION WAREHOUSE) // $${estRetail.toLocaleString()} (${compCount} SOLD COMPS)`;
@@ -2092,6 +2094,7 @@ export function buildAutotempestCleanDealerUrl({
 
     params.set("title", "clean");
     params.set("saleby", "dealer");
+    params.set("saletype", "classified");
 
     const drvLow = String(drivetrain || "").trim().toLowerCase();
     if (["fwd", "rwd", "awd", "4wd"].includes(drvLow)) {

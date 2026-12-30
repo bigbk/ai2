@@ -1,4 +1,4 @@
-import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js";
+import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js?v=91";
 import {
     claimTimerChime,
     createBackgroundTicker,
@@ -9,7 +9,7 @@ import {
     publishSharedTimerState,
     readSharedTimerState,
     subscribeSharedTimerState,
-} from "./timer.js";
+} from "./timer.js?v=91";
 import {
     buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
@@ -31,9 +31,9 @@ import {
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
     stripClassicVinFillers,
-} from "./vehicle-search.js";
-import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js";
-import { extractVinFromText, initVinScanner } from "./vin-scanner.js";
+} from "./vehicle-search.js?v=91";
+import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=91";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=91";
 
 const LINKS_DATA_URL = "./data/links.json";
 const STRICT_VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -2666,7 +2666,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Mobile PWA Installability (Service Worker + Android Prompt + iOS Guidance)
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker
+            .register("./sw.js", { scope: "./", updateViaCache: "none" })
+            .then((reg) => reg.update().catch(() => {}))
+            .catch(() => {});
     }
 
     const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;

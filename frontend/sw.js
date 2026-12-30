@@ -1,4 +1,4 @@
-const CACHE_NAME = "linksai-v2-shell-v90";
+const CACHE_NAME = "linksai-v2-shell-v91";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -59,8 +59,20 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+      .then((cache) =>
+        Promise.all(
+          APP_SHELL.map((u) => {
+            const req = MEDIA_ASSET_RE.test(u)
+              ? new Request(u)
+              : new Request(u, { cache: "reload" });
+            return fetch(req).then((resp) => {
+              if (!resp || !resp.ok) throw new Error(`Install fetch failed: ${u}`);
+              return cache.put(u, resp);
+            });
+          }),
+        ),
+      )
+      .then(() => self.skipWaiting()),
   );
 });
 

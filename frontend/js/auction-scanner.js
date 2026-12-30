@@ -1,5 +1,5 @@
-import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js";
-import { attachSharedTabTimer, createTimerChime } from "./timer.js";
+import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js?v=91";
+import { attachSharedTabTimer, createTimerChime } from "./timer.js?v=91";
 import {
     buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
@@ -21,9 +21,9 @@ import {
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
     stripClassicVinFillers,
-} from "./vehicle-search.js";
-import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js";
-import { extractVinFromText, initVinScanner } from "./vin-scanner.js";
+} from "./vehicle-search.js?v=91";
+import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=91";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=91";
 
 const LINKS_DATA_URL = "./data/links.json";
 const RECENT_VINS_KEY = "linksai_recent_vins";
@@ -2093,7 +2093,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker
+            .register("./sw.js", { scope: "./", updateViaCache: "none" })
+            .then((reg) => reg.update().catch(() => {}))
+            .catch(() => {});
     }
 
     // Auto-load ?vin= (plus carried-over ?year=&make=&model=&trim=&cyl=) if passed in query string
