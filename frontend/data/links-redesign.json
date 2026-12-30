@@ -5,30 +5,6 @@
       "title": "Retail Comps & Dealer Listings",
       "links": [
         {
-          "label": "Get Retail Pricing (AutoTempest)",
-          "service": "autotempest_retail",
-          "tag": "POP-UP",
-          "tagClass": "tag-popup",
-          "trackId": "autotempest_retail",
-          "group": "inventory_div"
-        },
-        {
-          "label": "Get Wholesale Market Value",
-          "service": "wholesale_value",
-          "tag": "POP-UP",
-          "tagClass": "tag-popup",
-          "trackId": "wholesale_value",
-          "group": "inventory_div"
-        },
-        {
-          "label": "Active Dealer Listing Check",
-          "service": "dealer_listing",
-          "tag": "POP-UP",
-          "tagClass": "tag-popup",
-          "trackId": "dealer_listing",
-          "group": "inventory_div"
-        },
-        {
           "label": "Visor.VIN Market History",
           "action": "visor",
           "tag": "VIN",
@@ -120,6 +96,30 @@
           "group": "inventory_div"
         },
         {
+          "label": "Active Dealer Listing Check",
+          "service": "dealer_listing",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "dealer_listing",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Get Retail Pricing (AutoTempest)",
+          "service": "autotempest_retail",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "autotempest_retail",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Get Wholesale Market Value",
+          "service": "wholesale_value",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "wholesale_value",
+          "group": "inventory_div"
+        },
+        {
           "label": "Retail Photos",
           "href": "./photos.html",
           "trackId": "app:photos_retail",
@@ -134,50 +134,6 @@
           "group": "inventory_div",
           "tag": "APP",
           "tagClass": "tag-ready"
-        }
-      ]
-    },
-    {
-      "id": "history_div",
-      "title": "VIN History, Salvage & Plate Checks",
-      "links": [
-        {
-          "label": "Stat.vin Auction History",
-          "action": "stat",
-          "tag": "VIN",
-          "tagClass": "tag-ready",
-          "trackId": "stat",
-          "group": "history_div"
-        },
-        {
-          "label": "Stat.vin Photo Report (PDF)",
-          "action": "statvin_pdf",
-          "tag": "PDF",
-          "tagClass": "tag-popup",
-          "trackId": "statvin_pdf",
-          "group": "history_div"
-        },
-        {
-          "label": "AC History (AutoCheck)",
-          "action": "carmax_ac_history",
-          "tag": "VIN",
-          "tagClass": "tag-ready",
-          "trackId": "carmax_ac_history",
-          "group": "history_div"
-        },
-        {
-          "label": "BidHistory Salvage Records",
-          "action": "bidhistory",
-          "tag": "VIN",
-          "tagClass": "tag-ready",
-          "trackId": "bidhistory",
-          "group": "history_div"
-        },
-        {
-          "label": "License Plate Search",
-          "href": "https://www.faxvin.com/license-plate-lookup",
-          "trackId": "ext:faxvin_plate",
-          "group": "history_div"
         }
       ]
     },
@@ -394,6 +350,50 @@
           "href": "https://www.blackbook.com/market-insights/",
           "trackId": "ext:bb_market_insights",
           "group": "blackbook_div"
+        }
+      ]
+    },
+    {
+      "id": "history_div",
+      "title": "VIN History, Salvage & Plate Checks",
+      "links": [
+        {
+          "label": "Stat.vin Auction History",
+          "action": "stat",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "stat",
+          "group": "history_div"
+        },
+        {
+          "label": "Stat.vin Photo Report (PDF)",
+          "action": "statvin_pdf",
+          "tag": "PDF",
+          "tagClass": "tag-popup",
+          "trackId": "statvin_pdf",
+          "group": "history_div"
+        },
+        {
+          "label": "AC History (AutoCheck)",
+          "action": "carmax_ac_history",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "carmax_ac_history",
+          "group": "history_div"
+        },
+        {
+          "label": "BidHistory Salvage Records",
+          "action": "bidhistory",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "bidhistory",
+          "group": "history_div"
+        },
+        {
+          "label": "License Plate Search",
+          "href": "https://www.faxvin.com/license-plate-lookup",
+          "trackId": "ext:faxvin_plate",
+          "group": "history_div"
         }
       ]
     },
