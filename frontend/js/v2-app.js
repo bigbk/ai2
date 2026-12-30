@@ -542,7 +542,22 @@ document.addEventListener("DOMContentLoaded", async () => {
                 appendLog("ok", `Verified Trim (${vin}): ${screenTrim} (NHTSA + J.D. Power)${queryNote}`);
             } else if (res?.available && res.jdp_trim) {
                 const nhtsaLabel = [nhtsaTrim || nhtsaSeries, nhtsaTrim && nhtsaTrim2 ? nhtsaTrim2 : ""].filter(Boolean).join(" / ");
-                appendLog("info", `Trim unverified (${vin}) — NHTSA (${nhtsaLabel}) ≠ J.D. Power (${res.jdp_trim}); left blank to avoid false filter.`);
+                if (res.reason === "ambiguous_toyota_multi_trim_vds") {
+                    const warnLine = `Note: Toyota shares this VIN pattern across multiple grades (beyond NHTSA '${nhtsaLabel}' & J.D. Power base '${res.jdp_trim}' fallback) — check Official Toyota VIN Specs or Manheim for exact trim.`;
+                    if (lastSuccessfulOutputText) {
+                        lastSuccessfulOutputText = lastSuccessfulOutputText.replace(
+                            "Source: NHTSA — verify trim and options independently.",
+                            warnLine,
+                        );
+                        showSummary(lastSuccessfulOutputText);
+                    }
+                    appendLog(
+                        "info",
+                        `Trim unverified (${vin}) — Toyota multi-grade VIN pattern (NHTSA: ${nhtsaLabel}; J.D. Power base fallback: ${res.jdp_trim}); left blank — check Official Toyota VIN Specs or Manheim.`,
+                    );
+                } else {
+                    appendLog("info", `Trim unverified (${vin}) — NHTSA (${nhtsaLabel}) ≠ J.D. Power (${res.jdp_trim}); left blank to avoid false filter.`);
+                }
             }
         } catch (err) {
             if (gen === trimVerifyGeneration && !ctrl.signal.aborted && err?.name !== "AbortError") {
