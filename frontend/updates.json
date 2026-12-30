@@ -1,7 +1,11 @@
 [
   {
     "date": "2026-12-30",
-    "note": "Standardized labels, status messages, and automotive industry acronyms (OEM, Monroney, Manheim MMR, VDP, CR, OVE, CFX, AC AutoCheck, OCR, Adaptive Cruise, and 360°/UV CarMax photo labels) across all pages and pop-up modals."
+    "note": "Added 'Get Retail Pricing (AutoTempest)' above Retail Photos (queries your Auction Browser server when running for live clean-title dealer comps, mileage-adjusted retail pricing & 85% wholesale cap, or opens a pre-filtered clean-title dealer AutoTempest search), and renamed the photo viewer links to 'Retail Photos' and 'Wholesale Photos'."
+  },
+  {
+    "date": "2026-12-30",
+    "note": "Standardized labels, status messages, and automotive industry acronyms (OEM, Monroney, Manheim MMR, VDP, CR, OVE, CFX, AC AutoCheck, OCR, Adaptive Cruise, and 360°/UV photo labels) across all pages and pop-up modals."
   },
   {
     "date": "2026-12-30",

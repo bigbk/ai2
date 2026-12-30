@@ -11,6 +11,7 @@ import {
     subscribeSharedTimerState,
 } from "./timer.js";
 import {
+    buildAutotempestRetailFragment,
     buildCarryOverAppUrl,
     buildDealerListingFragment,
     buildShelbyFragment,
@@ -19,6 +20,7 @@ import {
     buildVinwizFragment,
     createSafeModalImage,
     extractDefinitiveTrim,
+    fetchAutotempestRetailLookup,
     fetchStoredCrLookup,
     formatOemPowertrain,
     getSelectedCarMaxOptions,
@@ -81,6 +83,7 @@ function formatServiceName(service) {
         vinwiz: "Classic VIN Decoder (1960–1980)",
         shelby: "Shelby Registry",
         stored_cr: "Archived Manheim CR",
+        autotempest_retail: "AutoTempest Retail Pricing",
     };
     return names[service] || service.toUpperCase();
 }
@@ -819,6 +822,25 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
+        if (service === "autotempest_retail") {
+            const vObj = data?.vehicle || {};
+            const titleLabel =
+                [vObj.year, vObj.make, vObj.model, vObj.trim].filter(Boolean).join(" ").trim() ||
+                data?.vin ||
+                "Vehicle";
+            serviceModalTitle.textContent = `AutoTempest Retail Pricing — ${titleLabel}`;
+            serviceModalBody.appendChild(
+                buildAutotempestRetailFragment(data, createSpecList, {
+                    onRecheck: ({ mileage, force }) =>
+                        handleServiceClick("autotempest_retail", {
+                            refresh: Boolean(force),
+                            overrideMileage: mileage,
+                        }),
+                }),
+            );
+            return;
+        }
+
         if (service === "siriusxm") {
             serviceModalTitle.textContent = `SiriusXM Radio & Trial — ${data.vin || ""}`;
             if (!data.equipped) {
@@ -1421,9 +1443,77 @@ document.addEventListener("DOMContentLoaded", async () => {
         appendLog("ok", "Opened prefilled CarMax inventory search.");
     });
 
-    async function handleServiceClick(service, { refresh = false } = {}) {
+    async function handleServiceClick(service, { refresh = false, overrideMileage = "" } = {}) {
         if (service === "nhtsa_safety") {
             await handleNhtsaSafetyClick();
+            return;
+        }
+        if (service === "autotempest_retail") {
+            syncStateFromInputs();
+            const rawVin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+            const activeVin = STRICT_VIN_RE.test(rawVin) ? rawVin : "";
+            const hasYmm = Boolean(vehicleState.year && (vehicleState.make || vehicleState.model));
+            if (!activeVin && !hasYmm) {
+                const msg =
+                    "Enter a 17-character VIN (or fill Year, Make, and Model under Vehicle Search) for AutoTempest Retail Pricing.";
+                showSummary(msg);
+                appendLog("warn", msg);
+                return;
+            }
+            if (!ensureUnlockedOrPrompt(() => handleServiceClick(service, { refresh, overrideMileage }))) return;
+            if (activeModalController) activeModalController.abort();
+            const ctrl = new AbortController();
+            activeModalController = ctrl;
+            const reqId = ++modalRequestId;
+            const loading = document.createElement("div");
+            loading.className = "text-muted-hud";
+            loading.textContent =
+                "Requesting AutoTempest clean-title dealer pricing (checks Auction Browser server first)...";
+            const targetDesc =
+                [vehicleState.year, vehicleState.make, vehicleState.model, vehicleState.trim]
+                    .filter(Boolean)
+                    .join(" ")
+                    .trim() || activeVin;
+            openServiceModal(`AutoTempest Retail Pricing — ${targetDesc}`, loading);
+            try {
+                const data = await fetchAutotempestRetailLookup(
+                    {
+                        vin: activeVin,
+                        year: vehicleState.year,
+                        make: vehicleState.make,
+                        model: vehicleState.model,
+                        trim: vehicleState.trim,
+                        mileage: overrideMileage,
+                        force: refresh,
+                    },
+                    fetchApiJson,
+                    { signal: ctrl.signal },
+                );
+                if (reqId !== modalRequestId || ctrl.signal.aborted) return;
+                const estPrice = Number(data?.estimate?.estimatedRetail) || 0;
+                reportClientMetric(
+                    "service",
+                    "autotempest_retail",
+                    estPrice > 0
+                        ? `AutoTempest Retail ($${estPrice.toLocaleString()})`
+                        : "AutoTempest Retail (Direct Search)",
+                    activeVin,
+                );
+                renderServiceResult("autotempest_retail", data);
+                appendLog(
+                    "ok",
+                    estPrice > 0
+                        ? `AutoTempest retail estimate loaded: $${estPrice.toLocaleString()} (${data?.estimate?.compCount || 0} comps).`
+                        : `AutoTempest clean-title dealer search ready for ${targetDesc}.`,
+                );
+            } catch (err) {
+                if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
+                serviceModalTitle.textContent = "AutoTempest Retail Lookup Unavailable";
+                serviceModalBody.textContent = err.message;
+                appendLog("err", `AutoTempest retail lookup failed: ${err.message}`);
+            } finally {
+                if (activeModalController === ctrl) activeModalController = null;
+            }
             return;
         }
         if (service === "vinwiz") {

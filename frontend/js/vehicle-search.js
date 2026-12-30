@@ -1217,3 +1217,392 @@ export function buildStoredCrFragment(data, createSpecList) {
 
     return frag;
 }
+
+function sanitizeAutotempestUrl(rawUrl) {
+    const u = String(rawUrl || "").trim();
+    if (!u) return "https://www.autotempest.com/";
+    try {
+        const parsed = new URL(u);
+        if (parsed.protocol === "https:" && /(?:^|\.)autotempest\.com$/i.test(parsed.hostname)) {
+            return parsed.toString();
+        }
+    } catch {
+        // Fall through
+    }
+    return "https://www.autotempest.com/";
+}
+
+function sanitizeExternalHttpUrl(rawUrl) {
+    const u = String(rawUrl || "").trim();
+    if (!u) return "";
+    try {
+        const parsed = new URL(u);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+            return parsed.toString();
+        }
+    } catch {
+        // Ignore invalid URL
+    }
+    return "";
+}
+
+/**
+ * Query AutoTempest clean-title dealer retail pricing:
+ *   1) On desktop workstations, probes Auction Browser's localhost bridge (`127.0.0.1:8787/health`, 750ms)
+ *      and calls `127.0.0.1:8787/api/v1/retail/autotempest` directly when running.
+ *   2) Otherwise (or on mobile / remote devices, or when standalone bridge has no Chrome controller open),
+ *      queries LinksAI backend `/api/v1/autotempest_retail` (which relays via `local_ai_agent.py` if online,
+ *      or returns a pre-filtered clean-title dealer AutoTempest search URL + cached dealer listing context).
+ */
+export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { signal } = {}) {
+    const q = query && typeof query === "object" ? query : {};
+    const cleanVin = String(q.vin || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const params = new URLSearchParams();
+    if (/^[A-HJ-NPR-Z0-9]{17}$/.test(cleanVin)) params.set("vin", cleanVin);
+    if (q.year) params.set("year", String(q.year).trim());
+    if (q.make) params.set("make", String(q.make).trim());
+    if (q.model) params.set("model", String(q.model).trim());
+    if (q.trim) params.set("trim", String(q.trim).trim());
+    if (q.mileage) params.set("mileage", String(q.mileage).trim());
+    if (q.drivetrain) params.set("drivetrain", String(q.drivetrain).trim());
+    if (q.force) params.set("force", "1");
+    const qs = params.toString();
+
+    let probeLocalBridge = false;
+    let bridgeHeaders = {};
+    if (typeof window !== "undefined") {
+        const isTouchHttpsDevice =
+            window.location?.protocol === "https:" &&
+            (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+                (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+                Boolean(window.matchMedia?.("(pointer: coarse)")?.matches));
+        let forceBridge = false;
+        try {
+            forceBridge = localStorage.getItem("linksai_enable_local_bridge") === "1";
+            const bKey = (localStorage.getItem("linksai_bridge_key") || "").trim();
+            if (bKey) bridgeHeaders = { "X-Bridge-Key": bKey };
+        } catch {
+            forceBridge = false;
+        }
+        probeLocalBridge = !isTouchHttpsDevice || forceBridge;
+    }
+
+    let localPartial = null;
+    if (probeLocalBridge) {
+        const hCtrl = new AbortController();
+        const onAbortH = () => hCtrl.abort();
+        signal?.addEventListener?.("abort", onAbortH, { once: true });
+        const hTimer = setTimeout(() => hCtrl.abort(), 750);
+        let hasRetailCap = false;
+        try {
+            const hResp = await fetch("http://127.0.0.1:8787/health", {
+                signal: hCtrl.signal,
+                mode: "cors",
+                headers: bridgeHeaders,
+            });
+            if (hResp.ok) {
+                const hData = await hResp.json();
+                hasRetailCap =
+                    Array.isArray(hData?.capabilities) && hData.capabilities.includes("autotempest_retail");
+            }
+        } catch {
+            hasRetailCap = false;
+        } finally {
+            clearTimeout(hTimer);
+            signal?.removeEventListener?.("abort", onAbortH);
+        }
+
+        if (hasRetailCap && !signal?.aborted) {
+            const rCtrl = new AbortController();
+            const onAbortR = () => rCtrl.abort();
+            signal?.addEventListener?.("abort", onAbortR, { once: true });
+            const rTimer = setTimeout(() => rCtrl.abort(), 22000);
+            try {
+                const rResp = await fetch(`http://127.0.0.1:8787/api/v1/retail/autotempest?${qs}`, {
+                    signal: rCtrl.signal,
+                    mode: "cors",
+                    headers: bridgeHeaders,
+                });
+                if (rResp.ok) {
+                    const bJson = await rResp.json();
+                    if (bJson?.ok) {
+                        const wrapped = { ...bJson, via: "local_bridge" };
+                        if (wrapped.controllerRunning || Number(wrapped?.estimate?.estimatedRetail) > 0) {
+                            return wrapped;
+                        }
+                        localPartial = wrapped;
+                    }
+                }
+            } catch {
+                // Fall back to LinksAI backend
+            } finally {
+                clearTimeout(rTimer);
+                signal?.removeEventListener?.("abort", onAbortR);
+            }
+        }
+    }
+
+    try {
+        const srv = await fetchApiJsonFn(`/api/v1/autotempest_retail?${qs}`, 24000, { signal });
+        if (localPartial && srv && !srv.estimate && localPartial.cachedRetail && !srv.cachedRetail) {
+            return {
+                ...srv,
+                bridgeConnected: true,
+                cachedRetail: localPartial.cachedRetail,
+                mileage: localPartial.mileage || srv.mileage,
+                mileageSource:
+                    localPartial.mileageSource === "auction_browser"
+                        ? localPartial.mileageSource
+                        : srv.mileageSource,
+                vehicle: { ...(srv.vehicle || {}), ...(localPartial.vehicle || {}) },
+                message: localPartial.message || srv.message,
+            };
+        }
+        return srv;
+    } catch (err) {
+        if (localPartial) return localPartial;
+        throw err;
+    }
+}
+
+/**
+ * Render the AutoTempest Retail Pricing modal fragment with inline mileage refinement,
+ * clean-title dealer comps, 85% wholesale cap, and 1-click AutoTempest launch.
+ */
+export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck } = {}) {
+    const frag = document.createDocumentFragment();
+    const est = data?.estimate && typeof data.estimate === "object" ? data.estimate : null;
+    const cached = data?.cachedRetail && typeof data.cachedRetail === "object" ? data.cachedRetail : null;
+    const dealerHint = data?.dealerListingHint && typeof data.dealerListingHint === "object" ? data.dealerListingHint : null;
+    const veh = data?.vehicle && typeof data.vehicle === "object" ? data.vehicle : {};
+    const atUrl = sanitizeAutotempestUrl(
+        est?.autotempestUrl || est?.searchUrl || data?.autotempestUrl,
+    );
+
+    const estRetail = Number(est?.estimatedRetail) || 0;
+    const compCount = Number(est?.compCount) || 0;
+    const isInconclusive = Boolean(est?.inconclusive);
+    const cachedRetailVal = Number(cached?.estimatedRetail) || 0;
+
+    const badge = document.createElement("span");
+    if (estRetail > 0 && !isInconclusive) {
+        badge.className = "hud-badge hud-badge-ok";
+        badge.textContent = `AUTOTEMPEST RETAIL // $${estRetail.toLocaleString()} (${compCount} COMPS)`;
+    } else if (estRetail > 0 && isInconclusive) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = `WIDE SPREAD ESTIMATE // ~$${estRetail.toLocaleString()} (${compCount} COMPS)`;
+    } else if (data?.blocked) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "VERIFICATION GATE // OPEN AUTOTEMPEST IN BROWSER";
+    } else if (cachedRetailVal > 0) {
+        badge.className = "hud-badge hud-badge-info";
+        badge.textContent = `ARCHIVED RETAIL CACHE // $${cachedRetailVal.toLocaleString()}`;
+    } else if (data?.bridgeConnected && !data?.controllerRunning) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "AUCTION BROWSER IDLE // DIRECT SEARCH READY";
+    } else if (est && compCount === 0) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "NO MATCHING COMPS // ADJUST MILEAGE OR OPEN SEARCH";
+    } else {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "AUCTION BROWSER OFFLINE // DIRECT SEARCH READY";
+    }
+    frag.appendChild(badge);
+
+    const controls = document.createElement("div");
+    controls.style.display = "flex";
+    controls.style.flexWrap = "wrap";
+    controls.style.alignItems = "center";
+    controls.style.gap = "8px";
+    controls.style.margin = "8px 0";
+
+    const miInput = document.createElement("input");
+    miInput.type = "text";
+    miInput.inputMode = "numeric";
+    miInput.className = "hud-input font-mono";
+    miInput.style.width = "145px";
+    miInput.style.minHeight = "30px";
+    miInput.style.padding = "4px 8px";
+    miInput.style.fontSize = "12px";
+    miInput.placeholder = "Mileage (e.g. 45k)";
+    miInput.setAttribute("aria-label", "Target Mileage");
+    const curMileage = Number(data?.mileage) || 0;
+    if (curMileage > 0) {
+        miInput.value = curMileage.toLocaleString();
+    }
+    controls.appendChild(miInput);
+
+    if (typeof onRecheck === "function") {
+        const btnRecheck = document.createElement("button");
+        btnRecheck.type = "button";
+        btnRecheck.className = "hud-btn hud-btn-secondary hud-btn-xs";
+        btnRecheck.textContent = estRetail > 0 ? "Re-Price" : "Get Pricing";
+        const triggerRecheck = () => {
+            const rawMi = String(miInput.value || "").trim();
+            onRecheck({ mileage: rawMi, force: true });
+        };
+        btnRecheck.addEventListener("click", triggerRecheck);
+        miInput.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+                ev.preventDefault();
+                triggerRecheck();
+            }
+        });
+        controls.appendChild(btnRecheck);
+    }
+
+    const aOpen = document.createElement("a");
+    aOpen.href = atUrl;
+    aOpen.target = "_blank";
+    aOpen.rel = "noopener";
+    aOpen.className = "hud-btn hud-btn-primary hud-btn-xs";
+    aOpen.textContent = "Open AutoTempest Comps ↗";
+    controls.appendChild(aOpen);
+    frag.appendChild(controls);
+
+    const rows = [];
+    const vehTitle = [veh.year, veh.make, veh.model, veh.trim].filter(Boolean).join(" ").trim();
+    if (vehTitle) rows.push(["Vehicle", vehTitle]);
+    if (data?.vin || veh.vin) rows.push(["VIN", String(data?.vin || veh.vin)]);
+
+    if (curMileage > 0) {
+        const srcMap = {
+            input: "entered",
+            auction_browser: "Auction Browser",
+            cached_dealer_listing: "cached Dealer Listing",
+            estimated_12k_per_yr: "assumed ~12k/yr — enter exact mi above",
+        };
+        const miNote = srcMap[data?.mileageSource] || "";
+        rows.push([
+            "Target Mileage",
+            `${curMileage.toLocaleString()} mi${miNote ? ` (${miNote})` : ""}`,
+            data?.mileageSource === "input" || data?.mileageSource === "auction_browser",
+        ]);
+    }
+
+    if (estRetail > 0) {
+        const rawEst = Number(est?.rawEstimatedRetail) || 0;
+        const estText =
+            rawEst > 0 && rawEst !== estRetail
+                ? `$${estRetail.toLocaleString()} (raw $${rawEst.toLocaleString()})`
+                : `$${estRetail.toLocaleString()}`;
+        rows.push(["Est. Retail Price", estText, true]);
+
+        const cap85 = Number(est?.retail85Cap) || Math.round(estRetail * 0.85);
+        if (cap85 > 0) {
+            rows.push(["85% Wholesale Cap", `$${cap85.toLocaleString()}`]);
+        }
+    }
+
+    if (est && compCount > 0) {
+        const minP = Number(est.minCompPrice) || 0;
+        const maxP = Number(est.maxCompPrice) || 0;
+        const pSpan =
+            minP > 0 && maxP > 0 ? ` ($${minP.toLocaleString()} – $${maxP.toLocaleString()})` : "";
+        rows.push(["Clean-Title Dealer Comps", `${compCount} matched${pSpan}`]);
+
+        const minM = Number(est.minCompMiles) || 0;
+        const maxM = Number(est.maxCompMiles) || 0;
+        if (minM > 0 || maxM > 0) {
+            rows.push(["Comp Mileage Range", `${minM.toLocaleString()} – ${maxM.toLocaleString()} mi`]);
+        }
+        const slope10k = Number(est.slopePer10k) || 0;
+        if (slope10k !== 0) {
+            rows.push(["Mileage Adjustment", `-$${Math.abs(slope10k).toLocaleString()} / 10k mi`]);
+        }
+        const spread = Number(est.residualSpread) || 0;
+        if (spread > 0) {
+            rows.push(["Price Spread (MAE)", `±$${spread.toLocaleString()}`]);
+        }
+    }
+
+    if (cachedRetailVal > 0 && (!est || cachedRetailVal !== estRetail)) {
+        const cSrc = String(cached?.source || "cached").replace(/_/g, " ");
+        rows.push(["Archived Retail Cache", `$${cachedRetailVal.toLocaleString()} (${cSrc})`, estRetail === 0]);
+    }
+
+    if (dealerHint?.found && Number(dealerHint.price) > 0) {
+        const dlMi = Number(dealerHint.mileage) > 0 ? ` @ ${Number(dealerHint.mileage).toLocaleString()} mi` : "";
+        const dlWho = dealerHint.dealer_name ? ` — ${dealerHint.dealer_name}` : "";
+        rows.push(["Active Listing (Cached)", `$${Number(dealerHint.price).toLocaleString()}${dlMi}${dlWho}`]);
+    }
+
+    const viaLabel =
+        data?.via === "local_bridge"
+            ? data?.controllerRunning
+                ? "Auction Browser (Local Live Session)"
+                : "Auction Browser (Local Bridge — Idle)"
+            : data?.via === "local_agent_bridge"
+              ? data?.controllerRunning
+                  ? "Auction Browser (Workstation Agent Relay)"
+                  : "Auction Browser (Workstation Archive)"
+              : "LinksAI Clean-Title Search Builder";
+    rows.push(["Source", viaLabel]);
+
+    if (rows.length) {
+        frag.appendChild(createSpecList(rows));
+    }
+
+    const sample = Array.isArray(est?.compsSample) ? est.compsSample.slice(0, 6) : [];
+    if (sample.length) {
+        const hdr = document.createElement("div");
+        hdr.className = "hud-sidebar-label";
+        hdr.style.marginTop = "8px";
+        hdr.textContent = `Closest Clean-Title Dealer Comps (${sample.length})`;
+        frag.appendChild(hdr);
+
+        const listWrap = document.createElement("div");
+        listWrap.style.display = "flex";
+        listWrap.style.flexDirection = "column";
+        listWrap.style.gap = "4px";
+        listWrap.style.marginTop = "4px";
+
+        sample.forEach((c) => {
+            const p = Number(c?.price) || 0;
+            const m = Number(c?.mileage) || 0;
+            const title = String(c?.title || [c?.year, veh.make, veh.model].filter(Boolean).join(" ") || "Comp").trim();
+            const safeCompUrl = sanitizeExternalHttpUrl(c?.url);
+            const rowEl = document.createElement(safeCompUrl ? "a" : "div");
+            if (safeCompUrl) {
+                rowEl.href = safeCompUrl;
+                rowEl.target = "_blank";
+                rowEl.rel = "noopener";
+                rowEl.style.textDecoration = "none";
+            }
+            rowEl.className = "hud-safety-card font-mono";
+            rowEl.style.padding = "5px 8px";
+            rowEl.style.fontSize = "11.5px";
+            rowEl.style.display = "flex";
+            rowEl.style.justifyContent = "space-between";
+            rowEl.style.gap = "8px";
+
+            const leftSpan = document.createElement("span");
+            leftSpan.style.color = "var(--text-main)";
+            leftSpan.textContent = safeCompUrl ? `${title} ↗` : title;
+
+            const rightSpan = document.createElement("span");
+            rightSpan.style.color = "var(--accent-cyan)";
+            rightSpan.style.whiteSpace = "nowrap";
+            rightSpan.textContent = [
+                p > 0 ? `$${p.toLocaleString()}` : "",
+                m > 0 ? `${m.toLocaleString()} mi` : "",
+            ]
+                .filter(Boolean)
+                .join(" • ");
+
+            rowEl.append(leftSpan, rightSpan);
+            listWrap.appendChild(rowEl);
+        });
+        frag.appendChild(listWrap);
+    }
+
+    if (data?.message) {
+        const note = document.createElement("div");
+        note.className = "hud-cell-sub";
+        note.style.marginTop = "6px";
+        note.textContent = String(data.message);
+        frag.appendChild(note);
+    }
+
+    return frag;
+}
