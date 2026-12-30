@@ -398,6 +398,70 @@
       ]
     },
     {
+      "id": "special_div",
+      "title": "Classic, Heritage & Specialty Vehicles",
+      "links": [
+        {
+          "label": "Shelby Registry Check (2005+)",
+          "service": "shelby",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "shelby",
+          "group": "special_div"
+        },
+        {
+          "label": "Classic VIN Decoder (1960–1980)",
+          "service": "vinwiz",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "vinwiz",
+          "group": "special_div"
+        },
+        {
+          "label": "Hagerty Classic Valuations",
+          "href": "https://www.hagerty.com/valuation-tools",
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "ext:hagerty",
+          "group": "special_div"
+        },
+        {
+          "label": "ClassicDecoder.com (Backup)",
+          "href": "https://classicdecoder.com/",
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "ext:classicdecoder",
+          "group": "special_div"
+        },
+        {
+          "label": "GM Heritage Specs (1916–2019)",
+          "href": "https://www.gm.com/heritage/archive/vehicle-information-kits",
+          "trackId": "ext:gm_heritage",
+          "group": "special_div"
+        },
+        {
+          "label": "Commercial Truck Trader",
+          "href": "https://www.commercialtrucktrader.com/",
+          "trackId": "ext:commercial_truck_trader",
+          "group": "special_div"
+        },
+        {
+          "label": "Wheelchair Vans (BLVD)",
+          "href": "https://www.blvd.com/",
+          "trackId": "ext:blvd_wheelchair",
+          "group": "special_div"
+        },
+        {
+          "label": "Conversion Vans",
+          "href": "https://conversionvanland.com/used-vans/",
+          "trackId": "ext:conversion_vans",
+          "group": "special_div"
+        }
+      ]
+    },
+    {
       "id": "auction_div",
       "title": "Manheim & Wholesale Auctions",
       "links": [
@@ -501,70 +565,6 @@
           "tagClass": "tag-ready",
           "trackId": "lotvision_bcmp",
           "group": "regional_lanes_div"
-        }
-      ]
-    },
-    {
-      "id": "special_div",
-      "title": "Classic, Heritage & Specialty Vehicles",
-      "links": [
-        {
-          "label": "Shelby Registry Check (2005+)",
-          "service": "shelby",
-          "tag": "POP-UP",
-          "tagClass": "tag-popup",
-          "trackId": "shelby",
-          "group": "special_div"
-        },
-        {
-          "label": "Classic VIN Decoder (1960–1980)",
-          "service": "vinwiz",
-          "tag": "POP-UP",
-          "tagClass": "tag-popup",
-          "trackId": "vinwiz",
-          "group": "special_div"
-        },
-        {
-          "label": "Hagerty Classic Valuations",
-          "href": "https://www.hagerty.com/valuation-tools",
-          "copyVin": true,
-          "tag": "COPY VIN",
-          "tagClass": "tag-copy",
-          "trackId": "ext:hagerty",
-          "group": "special_div"
-        },
-        {
-          "label": "ClassicDecoder.com (Backup)",
-          "href": "https://classicdecoder.com/",
-          "copyVin": true,
-          "tag": "COPY VIN",
-          "tagClass": "tag-copy",
-          "trackId": "ext:classicdecoder",
-          "group": "special_div"
-        },
-        {
-          "label": "GM Heritage Specs (1916–2019)",
-          "href": "https://www.gm.com/heritage/archive/vehicle-information-kits",
-          "trackId": "ext:gm_heritage",
-          "group": "special_div"
-        },
-        {
-          "label": "Commercial Truck Trader",
-          "href": "https://www.commercialtrucktrader.com/",
-          "trackId": "ext:commercial_truck_trader",
-          "group": "special_div"
-        },
-        {
-          "label": "Wheelchair Vans (BLVD)",
-          "href": "https://www.blvd.com/",
-          "trackId": "ext:blvd_wheelchair",
-          "group": "special_div"
-        },
-        {
-          "label": "Conversion Vans",
-          "href": "https://conversionvanland.com/used-vans/",
-          "trackId": "ext:conversion_vans",
-          "group": "special_div"
         }
       ]
     }
