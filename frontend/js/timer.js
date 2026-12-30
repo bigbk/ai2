@@ -253,6 +253,16 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
     const handleVisibility = () => {
         if (active) onTick();
     };
+    const handlePageHide = () => {
+        // Release Web Lock when entering bfcache so browser back/forward restoration stays instant
+        releaseTimerLock();
+    };
+    const handlePageShow = () => {
+        if (active) {
+            acquireLock(runGeneration);
+            onTick();
+        }
+    };
 
     const lockName = `linksai-session-timer-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -295,6 +305,8 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
         }
         if (typeof window !== "undefined") {
             window.addEventListener("focus", handleVisibility);
+            window.addEventListener("pagehide", handlePageHide);
+            window.addEventListener("pageshow", handlePageShow);
         }
 
         try {
@@ -339,6 +351,8 @@ export function createBackgroundTicker(onTick, intervalMs = 250) {
         }
         if (typeof window !== "undefined") {
             window.removeEventListener("focus", handleVisibility);
+            window.removeEventListener("pagehide", handlePageHide);
+            window.removeEventListener("pageshow", handlePageShow);
         }
         if (worker) {
             worker.terminate();

@@ -4,8 +4,8 @@ Static zero-build ES6+ Progressive Web App (PWA) for automotive VIN decoding, ca
 
 ## Frontend Architecture (`frontend/`)
 
-- **`index.html`**, **`auction-scanner.html`**, **`pdf-viewer.html`**, **`photos.html`**, **`photos-wholesale.html`**, **`styleguide.html`**: Static HTML entry points loading native `<script type="module">` modules.
-- **`css/theme.css`**: Midnight Telemetry CSS custom properties (`:root`) and responsive HUD layout across all six views.
+- **`index.html`**, **`auction-scanner.html`**, **`pdf-viewer.html`**, **`photos.html`**, **`photos-wholesale.html`**: Static HTML entry points loading native `<script type="module">` modules.
+- **`css/theme.css`**: Midnight Telemetry CSS custom properties (`:root`) and responsive HUD layout across all five views.
 - **`js/config.js`**: Environment-aware API base URL and NHTSA vPIC endpoint constant.
 - **`js/api.js`**: Normalized `fetch()` helper, browser client ID (`X-Client-Id`), session token header handling, token-safe action redirects, and non-blocking `keepalive` client telemetry reporting.
 - **`js/vin-decoder.js`**: Local 3-character WMI-to-make lookup table (`WMI_TO_MAKE`), brand family grouping, and timeout-guarded NHTSA vPIC batch VIN decoder client.
@@ -13,7 +13,7 @@ Static zero-build ES6+ Progressive Web App (PWA) for automotive VIN decoding, ca
 - **`js/vehicle-search.js`**: Shared 1-click inventory search URL builders, definitive trim extraction, CarMax option filter taxonomy, and dealer listing summary renderer.
 - **`js/sticker-presets.js`** & **`js/pdf-viewer.js`**: PDF.js document viewer with 1-to-1 Unicode-normalized 23-preset CarMax option scanner, colorblind-safe yellow highlighter, 1-click OCR trigger, and synced tab timer.
 - **`js/auction-scanner.js`**: Mobile-first standalone Auction Scanner workflow with auto-verified stickers/trims, Lot Vision locator, and Manheim OneSearch / Simulcast Lane & Run helpers.
-- **`js/timer.js`**: Cross-tab synchronized `6:30` countdown backed by an inline Web Worker + Web Lock + `BroadcastChannel` and a two-note Web Audio expiration chime.
+- **`js/timer.js`**: Cross-tab synchronized `6:20` countdown backed by an inline Web Worker + Web Lock + `BroadcastChannel` and a two-note Web Audio expiration chime.
 - **`js/v2-app.js`**: Main workspace state coordination, modular sidebar/matrix rendering from `data/links.json`, contextual toolbars, +/-10s timer controls, and a 5-item Recent VINs strip.
 - **`manifest.webmanifest`**, **`auction-scanner.webmanifest`** & **`sw.js`**: Installable mobile/desktop PWA manifests (including `share_target` into `pdf-viewer.html`) and timeout-resilient app-shell service worker.
 

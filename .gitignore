@@ -28,8 +28,10 @@ auto_dev_api_key.txt
 /PROJECT_BRIEF.md
 /assets/
 
-# OS / Editor / NTFS Alternate Data Streams
+# OS / Editor / Backups / Local Browser Profiles / NTFS Alternate Data Streams
 .DS_Store
 Thumbs.db
 *.swp
+*.bak*
+chrome_profile/
 *:Zone.Identifier

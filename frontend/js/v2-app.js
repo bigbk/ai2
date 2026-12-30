@@ -15,7 +15,9 @@ import {
     buildShelbyFragment,
     buildVehicleSearchUrl,
     buildVinwizFragment,
+    createSafeModalImage,
     extractDefinitiveTrim,
+    formatOemPowertrain,
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
     stripClassicVinFillers,
@@ -817,30 +819,22 @@ document.addEventListener("DOMContentLoaded", async () => {
             const extLabel = data.exteriorColorName
                 ? `${data.exteriorColorName} (${data.exteriorColorCode || ""})`
                 : (data.exteriorColorCode || "N/A");
-            if (data.image_url) {
-                const img = document.createElement("img");
-                img.src = data.image_url;
-                img.alt = "Subaru Factory Color Image";
-                img.className = "hud-modal-img";
-                serviceModalBody.appendChild(img);
-            }
-            serviceModalBody.appendChild(createSpecList([
+            const img = createSafeModalImage(data.image_url, "Subaru Factory Color Image");
+            if (img) serviceModalBody.appendChild(img);
+            const specRows = [
                 ["Vehicle", `${data.year || ""} ${data.model || ""}`.trim()],
                 ["Trim / Option", `${data.trim || ""} ${data.option || ""}`.trim()],
-                ["Powertrain", `${data.engine || ""}L ${data.turbo ? "Turbo" : ""} ${data.drivetrain || ""} ${data.transmission || ""}`.trim()],
-                ["Colors", `Ext: ${extLabel} | Int: ${data.interiorColorCode || "N/A"}`],
-            ]));
+            ];
+            const powertrain = formatOemPowertrain(data);
+            if (powertrain) specRows.push(["Powertrain", powertrain]);
+            specRows.push(["Colors", `Ext: ${extLabel} | Int: ${data.interiorColorCode || "N/A"}`]);
+            serviceModalBody.appendChild(createSpecList(specRows));
             return;
         }
 
         serviceModalTitle.textContent = `${formatServiceName(service)} Vehicle Details — ${data.vin || ""}`;
-        if (data.image_url) {
-            const img = document.createElement("img");
-            img.src = data.image_url;
-            img.alt = "Vehicle Image";
-            img.className = "hud-modal-img";
-            serviceModalBody.appendChild(img);
-        }
+        const img = createSafeModalImage(data.image_url, `${formatServiceName(service)} Vehicle Image`);
+        if (img) serviceModalBody.appendChild(img);
         const rows = [];
         if (data.color_label) rows.push(["Exterior Color", data.color_label]);
         if (data.vehicle) rows.push(["Vehicle", data.vehicle]);
@@ -1529,14 +1523,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
                 if (!vehicleState.make) {
                     const fallbackMakes = {
+                        honda: "HONDA",
                         subaru: "SUBARU",
                         acura: "ACURA",
                         vw: "VOLKSWAGEN",
                         kia: "KIA",
                         nissan: "NISSAN",
                         infiniti: "INFINITI",
+                        shelby: "FORD",
                     };
-                    vehicleState.make = data.make || fallbackMakes[service] || "HONDA";
+                    vehicleState.make = data.make || fallbackMakes[service] || getMakeFromVin(vin) || "";
                 }
                 if (!vehicleState.model && data.model) vehicleState.model = data.model;
                 vehicleState.rawTrim = data.trim;
@@ -1592,7 +1588,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         window.open(`./pdf-viewer.html?${qs.toString()}`, "_blank", "noopener");
     }
 
-    function handleActionClick(actionId, requireVin = true, meta = {}) {
+    async function handleActionClick(actionId, requireVin = true, meta = {}) {
         if (!ensureUnlockedOrPrompt(() => handleActionClick(actionId, requireVin, meta))) return;
         let vin = "";
         if (requireVin) {
@@ -1662,12 +1658,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        openActionRedirect(actionId, params, {
+        const launchedUrl = await openActionRedirect(actionId, params, {
             onError: (err) => {
                 showSummary(err.message);
                 appendLog("warn", `Action ${actionId} unavailable: ${err.message}`);
             },
         });
+        if (!launchedUrl) return;
         if (actionId === "cfx_history") {
             appendLog("ok", `Launched CFX History for ${vin} (partnered dealer inventory only).`);
         } else {
@@ -2150,10 +2147,31 @@ document.addEventListener("DOMContentLoaded", async () => {
         return false;
     }
 
+    function clearVaultOnLock() {
+        if (activeVaultController) {
+            activeVaultController.abort();
+            activeVaultController = null;
+        }
+        if (cachedVaultVin || cachedVaultDocs.length) {
+            cachedVaultVin = "";
+            cachedVaultDocs = [];
+            renderModuleMatrix();
+        }
+    }
+
+    function hydrateActiveVinAfterUnlock() {
+        const curVin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
+        if (STRICT_VIN_RE.test(curVin)) {
+            fetchVinVaultDocs(curVin);
+        }
+    }
+
     window.addEventListener("storage", (e) => {
         if (e.key === "linksai_auth_token") {
             isAuthenticated = !authRequired || Boolean(getAuthToken());
             syncAuthUi();
+            if (!isAuthenticated) clearVaultOnLock();
+            else hydrateActiveVinAfterUnlock();
         }
     });
 
@@ -2189,6 +2207,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             clearAuthToken();
             isAuthenticated = false;
             syncAuthUi();
+            clearVaultOnLock();
             appendLog("info", "Session locked.");
         } else {
             openAuthModal("");
@@ -2218,6 +2237,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             syncAuthUi();
             authModal?.classList.remove("is-open");
             appendLog("ok", "Access passcode verified — session unlocked for 30 days.");
+            hydrateActiveVinAfterUnlock();
             const retry = pendingAuthRetry;
             pendingAuthRetry = null;
             if (retry) retry();
@@ -2236,6 +2256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         authRequired = true;
         isAuthenticated = false;
         syncAuthUi();
+        clearVaultOnLock();
         openAuthModal(e.detail || "Session expired — enter passcode to continue.", true);
     });
 

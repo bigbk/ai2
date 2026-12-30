@@ -46,7 +46,7 @@ Typography pairs a crisp UI sans stack (`Inter` / system sans) for navigation an
 ## 3. Core Layout & Interactive Components
 
 1. **HUD Header & Command Bar (`index.html`):**
-   - **Countdown Timer (`js/timer.js`):** 6:30 (`390s`) session timer synced into `document.title`, `-10s` / `+10s` adjustment buttons, and mute/unmute toggle for expiration Web Audio chime, backed by an inline Web Worker + Web Lock so background tabs never sleep.
+   - **Countdown Timer (`js/timer.js`):** 6:20 (`380s`) session timer synced into `document.title`, `-10s` / `+10s` adjustment buttons, and mute/unmute toggle for expiration Web Audio chime, backed by an inline Web Worker + Web Lock (released on `pagehide` for `bfcache` compatibility) so background tabs never sleep.
    - **Make & VIN Command Bar:** Brand family `<select>`, 17-character uppercase `#vinInput` (`3`-char WMI auto-unlocks Make & filters Make Modules before full NHTSA decode), **Scan VIN** trigger, and live `#activeVehiclePill` telemetry indicator.
 2. **VIN Scanner Modal (`js/vin-scanner.js`):**
    - Live camera stream viewfinder with tap-to-focus / zoom (`1x`/`2x`/`3x`), image file upload (**Pick Photo**), and clipboard paste (`Ctrl+V`).
@@ -63,5 +63,5 @@ Typography pairs a crisp UI sans stack (`Inter` / system sans) for navigation an
    - Collapsible live execution log (`.hud-exec-bar`), inline clickable 17-character VIN recall links inside log lines, and a compact **Recent VINs** bar capped at `5` most recent VIN chips (`MAX_RECENT_VINS = 5`).
 6. **PWA, PDF/Photo Viewers & Responsive Behavior:**
    - Installable on iOS/Android via `manifest.webmanifest` and standalone `auction-scanner.webmanifest` (`192x192`, `512x512`, `maskable`, `apple-touch-icon`), with `share_target` routing shared links directly into `pdf-viewer.html`.
-   - `pdf-viewer.html` opens full-width horizontally by default, syncs the `6:30` tab timer, and highlights 23 CarMax-aligned option presets in colorblind-safe yellow over PDF.js text spans.
+   - `pdf-viewer.html` opens full-width horizontally by default, syncs the `6:20` tab timer, and highlights 23 CarMax-aligned option presets in colorblind-safe yellow over PDF.js text spans.
    - Below desktop breakpoints, columns stack vertically with the center vehicle module column ordered first, followed by left and right link sidebars.

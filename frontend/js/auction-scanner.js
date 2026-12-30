@@ -5,7 +5,9 @@ import {
     buildShelbyFragment,
     buildVehicleSearchUrl,
     buildVinwizFragment,
+    createSafeModalImage,
     extractDefinitiveTrim,
+    formatOemPowertrain,
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
     stripClassicVinFillers,
@@ -715,13 +717,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         const frag = document.createDocumentFragment();
         const label = SERVICE_LABELS[service] || service.toUpperCase();
-        if (data.image_url) {
-            const img = document.createElement("img");
-            img.src = data.image_url;
-            img.alt = `${label} Factory Image`;
-            img.className = "hud-modal-img";
-            frag.appendChild(img);
-        }
+        const img = createSafeModalImage(data.image_url, `${label} Factory Image`);
+        if (img) frag.appendChild(img);
         const rows = [];
         if (data.vehicle) rows.push(["Vehicle", data.vehicle]);
         else if (data.year || data.model) rows.push(["Vehicle", `${data.year || ""} ${data.model || ""}`.trim()]);
@@ -733,8 +730,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
         }
         if (data.option) rows.push(["Option Code", data.option]);
-        if (data.engine || data.drivetrain || data.transmission) {
-            rows.push(["Powertrain", `${data.engine || ""} ${data.drivetrain || ""} ${data.transmission || ""}`.trim()]);
+        const powertrain = formatOemPowertrain(data);
+        if (powertrain) {
+            rows.push(["Powertrain", powertrain]);
         }
         if (data.color_label || data.exteriorColorName) {
             rows.push(["Exterior Color", data.color_label || `${data.exteriorColorName} (${data.exteriorColorCode || ""})`.trim()]);
@@ -1369,6 +1367,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         syncStateFromInputs();
 
         if (isPdf) {
+            let fcaSrv = "";
+            if (["chrysler_sticker", "chrysler_build_sheet", "jeep_build_sheet", "dodge_build_sheet"].includes(actionId)) {
+                let savedSrv = "auto";
+                try {
+                    savedSrv = localStorage.getItem("linksai_fca_server") || "auto";
+                } catch {
+                    savedSrv = "auto";
+                }
+                fcaSrv = savedSrv === "alfa" && actionId !== "chrysler_sticker" ? "auto" : savedSrv;
+            }
             openPdfWrapper({
                 kind: "action",
                 id: actionId,
@@ -1377,7 +1385,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 make: vehicleState.make,
                 model: vehicleState.model,
                 trim: vehicleState.trim,
-                server: actionId.startsWith("chrysler_") ? "auto" : "",
+                server: fcaSrv,
                 title: docTitle || actionId.replace(/_/g, " ").toUpperCase(),
             });
             return;
@@ -1424,6 +1432,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const vaultEl = e.target.closest("[data-vault-doc]");
         if (vaultEl) {
             e.preventDefault();
+            if (!ensureUnlockedOrPrompt(() => vaultEl.click())) return;
             const docId = vaultEl.getAttribute("data-vault-doc");
             const vin = getActiveVin();
             if (docId) {
@@ -1511,9 +1520,24 @@ document.addEventListener("DOMContentLoaded", async () => {
             clearAuthToken();
             isAuthenticated = false;
             syncAuthUi();
+            resetVerifiedPanel("Unlock session above to auto-verify OEM stickers & trim lookups.");
+            setProbeBadge("LOCKED", "hud-badge-warn");
             showToast("Session locked.");
         } else {
             ensureUnlockedOrPrompt(null);
+        }
+    });
+    window.addEventListener("storage", (e) => {
+        if (e.key === "linksai_auth_token") {
+            isAuthenticated = !authRequired || Boolean(getAuthToken());
+            syncAuthUi();
+            const activeVin = getActiveVin();
+            if (!isAuthenticated) {
+                resetVerifiedPanel("Unlock session above to auto-verify OEM stickers & trim lookups.");
+                setProbeBadge("LOCKED", "hud-badge-warn");
+            } else if (activeVin) {
+                runAvailabilityProbe(activeVin);
+            }
         }
     });
     authForm?.addEventListener("submit", async (e) => {
@@ -1548,6 +1572,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         authRequired = true;
         isAuthenticated = false;
         syncAuthUi();
+        resetVerifiedPanel("Unlock session above to auto-verify OEM stickers & trim lookups.");
+        setProbeBadge("LOCKED", "hud-badge-warn");
         openAuthModal(e.detail || "Session expired — enter passcode to continue.", true);
     });
 
@@ -1703,6 +1729,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         decodeAndVerifyVin(initVin);
     }
 
-    window.addEventListener("beforeunload", () => sharedTimer.destroy());
+    window.addEventListener("pagehide", (e) => {
+        if (!e.persisted) sharedTimer.destroy();
+    });
 });
 }

@@ -325,7 +325,52 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
         const ms = slugifyHyphen(make);
         return ms ? `https://www.auto-brochures.com/${ms}.html` : "https://www.auto-brochures.com/";
     }
+    if (site === "lotvision_bcmp" || site === "lotvision_nade" || site === "lotvision_maa") {
+        const slug = site.slice("lotvision_".length);
+        const base = `https://xt.lotvision.cognosos.net/${slug}`;
+        return /^[A-HJ-NPR-Z0-9]{17}$/.test(cleanVin) ? `${base}/assets?q=${encodeURIComponent(cleanVin)}` : base;
+    }
     return "#";
+}
+
+/**
+ * Format OEM engine/turbo/drivetrain/transmission specs cleanly without duplicate "L" suffixes
+ * or orphan "L" units when engine displacement is absent.
+ */
+export function formatOemPowertrain(data = {}) {
+    const rawEngine = String(data?.engine || "").trim();
+    let engineLabel = "";
+    if (rawEngine) {
+        engineLabel = /^\d+(?:\.\d+)?$/.test(rawEngine) ? `${rawEngine}L` : rawEngine;
+    }
+    const turboLabel = data?.turbo && !/\bturbo\b/i.test(engineLabel) ? "Turbo" : "";
+    return [engineLabel, turboLabel, String(data?.drivetrain || "").trim(), String(data?.transmission || "").trim()]
+        .filter(Boolean)
+        .join(" ");
+}
+
+/**
+ * Create a validated HTTPS `<img>` element for OEM service modals that hides itself cleanly on load failure.
+ */
+export function createSafeModalImage(rawUrl, altText = "Vehicle Image", doc = globalThis.document) {
+    const candidate = typeof rawUrl === "string" ? rawUrl.trim() : "";
+    if (!candidate || !doc || typeof doc.createElement !== "function") return null;
+    let safeHref = "";
+    try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol === "https:") safeHref = parsed.href;
+    } catch {
+        return null;
+    }
+    if (!safeHref) return null;
+    const img = doc.createElement("img");
+    img.src = safeHref;
+    img.alt = altText;
+    img.className = "hud-modal-img";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => img.remove(), { once: true });
+    return img;
 }
 
 function safeExternalHttpUrl(raw) {

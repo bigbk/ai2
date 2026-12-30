@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-29",
+    "note": "Added 1-click VIN deep-linking for Manheim MD/NJ/PA Lot Vision sidebar links, instant client-side eTrailer hitch fit launch, cross-tab passcode sync & Chrysler/FCA server preference sharing in Auction Scanner, mobile photo viewer toolbar & safe-area polish, and instant browser back/forward navigation."
+  },
+  {
+    "date": "2026-12-29",
     "note": "Improved PDF option & keyword detection for kerned split words, eliminated redundant PDF uploads & photo re-probes, released camera OCR WASM memory cleanly, capped background particle CPU load on Retina/4K & mobile screens, and cancelled stale background requests on rapid VIN switches."
   },
   {

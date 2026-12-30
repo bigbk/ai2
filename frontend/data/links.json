@@ -79,7 +79,7 @@
         { "label": "Auto Brochures", "href": "https://www.auto-brochures.com/", "site": "autobrochures", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "MotorTrend (Packages)", "href": "https://www.motortrend.com/cars/", "site": "motortrend", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "SiriusXM Trial Check", "service": "siriusxm", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "Flex Fuel VIN Check", "href": "https://propelfuels.com/vehicles" },
+        { "label": "Flex Fuel VIN Check", "href": "https://propelfuels.com/vehicles", "copyVin": true, "tag": "COPY", "tagClass": "tag-copy" },
         { "label": "Goodyear Tire Size Lookup", "href": "https://www.goodyear.com/en-US/tire-guide/find-tire-size" },
         { "label": "IIHS Crash & Headlight Ratings", "href": "https://www.iihs.org/ratings" },
         { "label": "License Plate Search", "href": "https://www.faxvin.com/license-plate-lookup" },
@@ -96,13 +96,13 @@
         { "label": "Auction Scanner (Mobile PWA)", "href": "./auction-scanner.html", "tag": "APP", "tagClass": "tag-ready" },
         { "label": "Manheim MMR Lookup", "href": "https://mmr.manheim.com", "tag": "LOGIN" },
         { "label": "Manheim Inventory & CR", "action": "manheim_search", "tag": "VIN", "tagClass": "tag-ready" },
-        { "label": "Manheim MD Lot Vision", "href": "https://xt.lotvision.cognosos.net/bcmp" },
+        { "label": "Manheim MD Lot Vision", "href": "https://xt.lotvision.cognosos.net/bcmp", "site": "lotvision_bcmp", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "Manheim PA Post-Sale Results", "href": "https://www.manheim.com/members/marketreport/control/MarketReportMain?auctionID=MAA" },
-        { "label": "Manheim NJ Sale Schedule", "href": "https://www.manheim.com/sales_schedule?id[]=&max_records=25&sort=saledatetime&sort_order=asc&id[]=177" },
-        { "label": "Manheim NJ Lot Vision", "href": "https://xt.lotvision.cognosos.net/nade" },
+        { "label": "Manheim NJ Sale Schedule", "href": "https://www.manheim.com/sales_schedule?max_records=25&sort=saledatetime&sort_order=asc&id[]=177" },
+        { "label": "Manheim NJ Lot Vision", "href": "https://xt.lotvision.cognosos.net/nade", "site": "lotvision_nade", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "Manheim NJ Simulcast", "href": "https://simulcast.manheim.com/simulcast/showBuyerSales.do?auctionFilter=NADE&auctionName=Manheim%20New%20Jersey#/" },
-        { "label": "Manheim PA Sale Schedule", "href": "https://www.manheim.com/sales_schedule?id[]=&max_records=25&sort=saledatetime&sort_order=asc&id[]=165" },
-        { "label": "Manheim PA Lot Vision", "href": "https://xt.lotvision.cognosos.net/maa" },
+        { "label": "Manheim PA Sale Schedule", "href": "https://www.manheim.com/sales_schedule?max_records=25&sort=saledatetime&sort_order=asc&id[]=165" },
+        { "label": "Manheim PA Lot Vision", "href": "https://xt.lotvision.cognosos.net/maa", "site": "lotvision_maa", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "Manheim PA Simulcast", "href": "https://simulcast.manheim.com/simulcast/showBuyerSales.do?auctionFilter=MAA&auctionName=Manheim%20Pennsylvania#/" },
         { "label": "SmartAuction Inspections", "href": "https://www.smartauctioninspections.com/Inspection/DealerInspection/Index" }
       ]
@@ -218,7 +218,7 @@
     { "title": "Velocity Dealer Search", "desc": "Search Velocity dealer listings for this VIN.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "velocity_google" },
     { "title": "Sales Brochures", "desc": "Model-year brochures on AutoBrochures.", "type": "PORTAL", "status": "1-CLICK", "badge": "ok", "site": "autobrochures", "href": "https://www.auto-brochures.com/" },
     { "title": "VIN Decoderz", "desc": "Verify output independently.", "type": "LIST", "status": "BOT CHECK", "badge": "warn", "action": "decoderz" },
-    { "title": "eTrailer Hitch & Towing Fit", "desc": "Direct Year / Make / Model towing hitch fit guide.", "type": "DIRECT URL", "status": "1-CLICK", "badge": "ok", "action": "hitcher", "noVin": true }
+    { "title": "eTrailer Hitch & Towing Fit", "desc": "Direct Year / Make / Model towing hitch fit guide.", "type": "DIRECT URL", "status": "1-CLICK", "badge": "ok", "site": "etrailer", "href": "https://www.etrailer.com/fitguide.htm" }
   ],
   "ownersManuals": [
     { "brand": "Acura", "url": "https://mygarage.honda.com/s/find-acura" },
