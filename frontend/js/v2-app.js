@@ -1,4 +1,4 @@
-import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js?v=92";
+import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js?v=101";
 import {
     claimTimerChime,
     createBackgroundTicker,
@@ -9,7 +9,7 @@ import {
     publishSharedTimerState,
     readSharedTimerState,
     subscribeSharedTimerState,
-} from "./timer.js?v=92";
+} from "./timer.js?v=101";
 import {
     buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
@@ -29,12 +29,15 @@ import {
     fetchWholesaleMarketEstimate,
     formatOemPowertrain,
     getSelectedCarMaxOptions,
+    isPickupTruckVehicle,
     normalizeTrimForSearch,
     renderCarMaxOptions,
+    resolveTruckCabInfo,
+    resolveTruckEngineInfo,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=100";
-import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=92";
-import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=92";
+} from "./vehicle-search.js?v=101";
+import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=101";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=101";
 
 const DEFAULT_LINKS_DATA_URL = "./data/links.json";
 const STRICT_VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -945,8 +948,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                     onRecheck: ({ mileage, force }) =>
                         runAutotempestEstimate({
                             mileage,
-                            trim: vehicleState.trim,
-                            drivetrain: vehicleState.manualDrivetrain,
+                            trim: vObj.trim || vehicleState.trim,
+                            drivetrain: vObj.drivetrain || vehicleState.manualDrivetrain || undefined,
+                            cabType: vObj.cabType || undefined,
+                            cabKeyword: vObj.cabKeyword || "",
+                            engine: vObj.engine || "",
+                            cylinders: vObj.cylinders || vehicleState.cylinders,
+                            fuelType: vObj.fuelType || "",
+                            displacementL: vObj.displacementL || "",
                             force: Boolean(force),
                         }),
                 }),
@@ -1587,8 +1596,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     async function runAutotempestEstimate({
         mileage,
         trim = "",
-        drivetrain = "",
-        cabType = "",
+        drivetrain,
+        cabType,
         cabKeyword = "",
         engineId = "",
         engine = "",
@@ -1608,6 +1617,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.trim = String(trim).trim();
             syncInputsFromState();
         }
+        const isTruck = isPickupTruckVehicle(vehicleState);
+        const fbCab = isTruck ? resolveTruckCabInfo(vehicleState) : null;
+        const fbEng = isTruck ? resolveTruckEngineInfo(vehicleState) : null;
+        const effCabType = cabType !== undefined ? cabType : (fbCab?.code || "");
+        const effCabKeyword = cabKeyword || (effCabType ? (fbCab?.searchKeyword || "") : "");
+        const effEngine = engine || (fbEng?.label || "");
+        const effCylinders = cylinders || fbEng?.cylinders || vehicleState.cylinders;
+        const effFuelType = fuelType || (fbEng?.fuel || "");
+        const effDisplacementL = displacementL || (fbEng?.displacementL || "");
         if (activeModalController) activeModalController.abort();
         const ctrl = new AbortController();
         activeModalController = ctrl;
@@ -1638,12 +1656,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     trim: trim || vehicleState.trim,
                     mileage: vehicleState.mileage,
                     drivetrain: drivetrain || vehicleState.manualDrivetrain || vehicleState.driveType,
-                    cabType,
-                    cabKeyword,
-                    engine,
-                    cylinders: cylinders || vehicleState.cylinders,
-                    fuelType,
-                    displacementL,
+                    cabType: effCabType,
+                    cabKeyword: effCabKeyword,
+                    engine: effEngine,
+                    cylinders: effCylinders,
+                    fuelType: effFuelType,
+                    displacementL: effDisplacementL,
                     options: mergedOpts,
                     force,
                 },
