@@ -260,6 +260,38 @@ export function slugifyAutoTempest(val) {
     return String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+function canonicalizeAutotempestTruckSlug(mkSlug, mdSlug) {
+    if (mkSlug === "ford" && ["f250", "f250sd", "superdutyf250", "f250superduty"].includes(mdSlug)) {
+        return "f250superduty";
+    }
+    if (mkSlug === "ford" && ["f350", "f350sd", "superdutyf350", "f350superduty"].includes(mdSlug)) {
+        return "f350superduty";
+    }
+    if (mkSlug === "ford" && ["f450", "f450sd", "superdutyf450", "f450superduty"].includes(mdSlug)) {
+        return "f450superduty";
+    }
+    if (mkSlug === "chevrolet" && ["silverado2500hd", "silverado2500"].includes(mdSlug)) {
+        return "silverado2500";
+    }
+    if (mkSlug === "chevrolet" && ["silverado3500hd", "silverado3500"].includes(mdSlug)) {
+        return "silverado3500";
+    }
+    if (mkSlug === "gmc" && mdSlug === "sierra") {
+        return "sierra1500";
+    }
+    if (mkSlug === "gmc" && ["sierra2500", "sierra2500hd"].includes(mdSlug)) {
+        return "sierra2500hd";
+    }
+    if (mkSlug === "gmc" && ["sierra3500", "sierra3500hd"].includes(mdSlug)) {
+        return "sierra3500hd";
+    }
+    if ((mkSlug === "ram" || mkSlug === "dodge") && /^(?:ram)?(1500|2500|3500)(?:classic)?$/.test(mdSlug)) {
+        const mRam = mdSlug.match(/^(?:ram)?(1500|2500|3500)/);
+        if (mRam) return mRam[1];
+    }
+    return mdSlug;
+}
+
 const CAR_COMPLAINTS_UPPER_TOKENS = new Set([
     "BMW", "GMC", "VW",
     "CR", "HR", "BR", "FR", "WR", "CX", "MX",
@@ -371,8 +403,9 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
         return "https://www.carvana.com/cars/filters/";
     }
     if (site === "autotempest") {
-        const atMake = slugifyAutoTempest(make);
-        const atModel = slugifyAutoTempest(model);
+        const rawMk = String(make || "").trim().toLowerCase();
+        const atMake = AUTOTEMPEST_MAKE_MAP[rawMk] || slugifyAutoTempest(make);
+        const atModel = canonicalizeAutotempestTruckSlug(atMake, slugifyAutoTempest(model));
         if (!atMake && !atModel && !year) return "https://www.autotempest.com/";
         const qs = new URLSearchParams();
         if (atMake) qs.set("make", atMake);
@@ -1625,6 +1658,7 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
         probeLocalBridge = !isTouchHttpsDevice || forceBridge;
     }
 
+    const hasReqTruck = Boolean(q.cabType || q.cabKeyword || q.fuelType || q.displacementL || q.engine);
     let localPartial = null;
     let bridgeHealthy = false;
     let hasRetailCap = false;
@@ -1668,10 +1702,19 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
                     const bJson = await rResp.json();
                     if (bJson?.ok) {
                         const wrapped = { ...bJson, via: "local_bridge" };
-                        if (Number(wrapped?.estimate?.estimatedRetail) > 0) {
+                        const bridgeAppliedTruck = Boolean(
+                            bJson?.vehicle?.cabType ||
+                                bJson?.vehicle?.cabKeyword ||
+                                bJson?.vehicle?.fuelType ||
+                                bJson?.vehicle?.displacementL ||
+                                bJson?.vehicle?.engine,
+                        );
+                        if (Number(wrapped?.estimate?.estimatedRetail) > 0 && (!hasReqTruck || bridgeAppliedTruck)) {
                             return wrapped;
                         }
-                        localPartial = wrapped;
+                        if (!hasReqTruck || bridgeAppliedTruck) {
+                            localPartial = wrapped;
+                        }
                     }
                 }
             } catch {
@@ -2569,13 +2612,16 @@ export function buildAutotempestCleanDealerUrl({
         .filter(
             (w) =>
                 w &&
-                !["FWD", "AWD", "RWD", "4WD", "2WD", "4X4", "4X2", "4C", "6C", "8C", "4D", "2D", "SUV", "SEDAN"].includes(
-                    w.toUpperCase(),
-                ),
-        );
+                ![
+                    "FWD", "AWD", "RWD", "4WD", "2WD", "4X4", "4X2",
+                    "4C", "6C", "8C", "V6", "V8", "4D", "2D", "SUV", "SEDAN",
+                    "CR", "CC", "MG", "QD", "EX", "RG", "KC",
+                ].includes(w.toUpperCase()),
+        )
+        .filter((w) => !(/tacoma|tundra/i.test(rawMd) && w.toUpperCase() === "DB"));
     const mdBase = mdWords.join(" ").trim();
     const mdLow = mdBase.toLowerCase();
-    let mdSlug = mdLow.replace(/[^a-z0-9]/g, "");
+    let mdSlug = canonicalizeAutotempestTruckSlug(mkSlug, mdLow.replace(/[^a-z0-9]/g, ""));
     let extraTrimPrefix = "";
 
     if (mkSlug === "bmw") {
@@ -3074,7 +3120,10 @@ export async function fetchWholesaleMarketEstimate(query, fetchApiJsonFn, { sign
                 });
                 if (eResp.ok) {
                     const eJson = await eResp.json();
-                    if (eJson?.ok) {
+                    const hasReqTruckWh = Boolean(
+                        payload.cabType || payload.fuelType || payload.displacementL || payload.engine,
+                    );
+                    if (eJson?.ok && (!hasReqTruckWh || eJson?.estimate?.truckSpecsApplied)) {
                         return { ...eJson, bridgeConnected: true, via: "local_bridge" };
                     }
                 }

@@ -22,7 +22,7 @@ import {
     normalizeTrimForSearch,
     renderCarMaxOptions,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=99";
+} from "./vehicle-search.js?v=100";
 import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=92";
 import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=92";
 
