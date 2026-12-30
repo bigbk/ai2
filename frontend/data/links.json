@@ -96,6 +96,7 @@
         { "label": "Auction Scanner (Mobile PWA)", "href": "./auction-scanner.html", "tag": "APP", "tagClass": "tag-ready" },
         { "label": "Manheim MMR Lookup", "href": "https://mmr.manheim.com", "tag": "LOGIN" },
         { "label": "Manheim Inventory & CR", "action": "manheim_search", "tag": "VIN", "tagClass": "tag-ready" },
+        { "label": "Stored Order # CR (Sold)", "service": "stored_cr", "tag": "ORDER #", "tagClass": "tag-popup" },
         { "label": "Manheim MD Lot Vision", "href": "https://xt.lotvision.cognosos.net/bcmp", "site": "lotvision_bcmp", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "Manheim PA Post-Sale Results", "href": "https://www.manheim.com/members/marketreport/control/MarketReportMain?auctionID=MAA" },
         { "label": "Manheim NJ Sale Schedule", "href": "https://www.manheim.com/sales_schedule?max_records=25&sort=saledatetime&sort_order=asc&id[]=177" },

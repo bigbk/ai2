@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-29",
+    "note": "Fixed mobile Scan VIN sticker OCR model loading hang, carried over the active VIN & vehicle fields when switching between the Main Hub and Auction Scanner, and added Stored Order # CR (Sold) lookup to open archived Manheim Condition Reports by stored order number after a sold listing expires."
+  },
+  {
+    "date": "2026-12-29",
     "note": "Added 1-click VIN deep-linking for Manheim MD/NJ/PA Lot Vision sidebar links, instant client-side eTrailer hitch fit launch, cross-tab passcode sync & Chrysler/FCA server preference sharing in Auction Scanner, mobile photo viewer toolbar & safe-area polish, and instant browser back/forward navigation."
   },
   {

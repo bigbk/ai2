@@ -11,12 +11,15 @@ import {
     subscribeSharedTimerState,
 } from "./timer.js";
 import {
+    buildCarryOverAppUrl,
     buildDealerListingFragment,
     buildShelbyFragment,
+    buildStoredCrFragment,
     buildVehicleSearchUrl,
     buildVinwizFragment,
     createSafeModalImage,
     extractDefinitiveTrim,
+    fetchStoredCrLookup,
     formatOemPowertrain,
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
@@ -77,6 +80,7 @@ function formatServiceName(service) {
         infiniti: "Infiniti",
         vinwiz: "VINwiz Classic (1960–1980)",
         shelby: "Shelby Registry",
+        stored_cr: "Stored Manheim Order # CR",
     };
     return names[service] || service.toUpperCase();
 }
@@ -344,6 +348,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.querySelectorAll("[data-search-site]").forEach((anchor) => {
             anchor.setAttribute("href", buildSearchUrl(anchor.getAttribute("data-search-site")));
         });
+        const carryVin = (vinInput?.value || vehicleState.vin || "")
+            .trim()
+            .toUpperCase()
+            .replace(/[^A-Z0-9]/g, "");
+        document.querySelectorAll("[data-carry-app]").forEach((anchor) => {
+            anchor.setAttribute(
+                "href",
+                buildCarryOverAppUrl(anchor.getAttribute("data-carry-app"), vehicleState, carryVin),
+            );
+        });
     }
 
     renderCarMaxOptions(document.getElementById("carmaxOptionsWrap"), updateSearchLinks);
@@ -497,6 +511,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (lnk.href && !lnk.service && !lnk.action) {
                     a.target = "_blank";
                     a.rel = "noopener";
+                    if (lnk.href === "./auction-scanner.html" || lnk.href === "./pdf-viewer.html") {
+                        a.dataset.carryApp = lnk.href;
+                    }
                 }
                 if (lnk.site) a.dataset.searchSite = lnk.site;
                 if (lnk.action) a.dataset.action = lnk.action;
@@ -779,6 +796,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (service === "vinwiz") {
             serviceModalTitle.textContent = `Classic VIN Decoder (1960–1980) — ${data.vin || ""}`;
             serviceModalBody.appendChild(buildVinwizFragment(data, createSpecList));
+            return;
+        }
+
+        if (service === "stored_cr") {
+            serviceModalTitle.textContent = `Stored Manheim Order # CR — ${data.vin || ""}`;
+            serviceModalBody.appendChild(buildStoredCrFragment(data, createSpecList));
             return;
         }
 
@@ -1074,10 +1097,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.make = vehicle.Make || "";
             vehicleState.model = vehicle.Model || "";
             vehicleState.cylinders = cylRaw;
-            vehicleState.trim = "";
-            vehicleState.rawTrim = "";
-            vehicleState.trimDefinitive = false;
-            userEditedTrim = false;
+            vehicleState.rawTrim = vehicle.Trim || "";
+            if (!vehicleState.trimDefinitive && !userEditedTrim) {
+                vehicleState.trim = "";
+            }
             syncInputsFromState();
             crossVerifyTrimWithJdPower(vin, vehicle);
 
@@ -1498,16 +1521,24 @@ document.addEventListener("DOMContentLoaded", async () => {
                 ? (refresh
                     ? "Refreshing live dealership listings (Auto.dev + Visor.VIN + CarMax)..."
                     : "Checking dealership listings (cached 72h / Auto.dev + Visor.VIN + CarMax)...")
-                : "Checking factory records (usually takes 1–3 seconds)...";
+                : service === "stored_cr"
+                  ? "Checking Auction Browser stored Manheim Condition/Work Order CR registry..."
+                  : "Checking factory records (usually takes 1–3 seconds)...";
         openServiceModal(`Looking up ${serviceLabel} Details...`, loading);
 
         try {
-            const qs = service === "dealer_listing" && refresh ? "?refresh=1" : "";
-            const data = await fetchApiJson(
-                `/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}${qs}`,
-                75000,
-                { signal: ctrl.signal },
-            );
+            let data;
+            if (service === "stored_cr") {
+                data = await fetchStoredCrLookup(vin, fetchApiJson, { signal: ctrl.signal });
+                reportClientMetric("service", "stored_cr", data?.found ? "Stored Order # CR (Found)" : "Stored Order # CR (Miss)", vin);
+            } else {
+                const qs = service === "dealer_listing" && refresh ? "?refresh=1" : "";
+                data = await fetchApiJson(
+                    `/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}${qs}`,
+                    75000,
+                    { signal: ctrl.signal },
+                );
+            }
             if (reqId !== modalRequestId || ctrl.signal.aborted) return;
             const currentInputVin = (vinInput?.value || "").trim().toUpperCase();
             if (data && data.trim && (!currentInputVin || currentInputVin === vin)) {
@@ -1722,6 +1753,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             reportClientMetric("search_site", site, siteLabel);
             window.open(buildSearchUrl(site), "_blank", "noopener");
             appendLog("ok", `Opened 1-click search -> ${site}`);
+            return;
+        }
+        const carryAppTarget = e.target.closest("[data-carry-app]");
+        if (carryAppTarget) {
+            syncStateFromInputs();
+            const carryVin = (vinInput?.value || vehicleState.vin || "")
+                .trim()
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, "");
+            carryAppTarget.setAttribute(
+                "href",
+                buildCarryOverAppUrl(carryAppTarget.getAttribute("data-carry-app"), vehicleState, carryVin),
+            );
             return;
         }
         const extLink = e.target.closest("a[href^='http']");
@@ -2262,14 +2306,46 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     refreshAuthStatus();
 
-    // Auto-populate and decode ?vin=<17-char-VIN> when deep-linked from CarMax OBW HUD or Analytics Studio
-    const initUrlVin = (new URLSearchParams(window.location.search).get("vin") || "")
+    // Auto-populate and decode ?vin= (plus carried-over ?year=&make=&model=&trim=&cyl=) when deep-linked
+    const initSearchParams = new URLSearchParams(window.location.search);
+    const initUrlVin = (initSearchParams.get("vin") || "")
         .trim()
         .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "");
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 17);
+    const initYear = (initSearchParams.get("year") || "").trim();
+    const initMake = (initSearchParams.get("make") || "").trim().toUpperCase();
+    const initModel = (initSearchParams.get("model") || "").trim();
+    const initTrim = (initSearchParams.get("trim") || "").trim();
+    const initCyl = (initSearchParams.get("cyl") || "").trim();
     if (/^[A-HJ-NPR-Z0-9]{17}$/.test(initUrlVin) && vinInput) {
         vinInput.value = initUrlVin;
         handleVinInput();
+        if (initYear || initMake || initModel || initTrim || initCyl) {
+            if (initYear) vehicleState.year = initYear;
+            if (initMake) vehicleState.make = initMake;
+            if (initModel) vehicleState.model = initModel;
+            if (initCyl) vehicleState.cylinders = initCyl;
+            if (initTrim) {
+                vehicleState.trim = initTrim;
+                userEditedTrim = true;
+            }
+            syncInputsFromState();
+        }
+    } else if (initUrlVin || initYear || initMake || initModel || initTrim || initCyl) {
+        if (vinInput && initUrlVin) {
+            vinInput.value = initUrlVin;
+            handleVinInput();
+        }
+        if (initYear) vehicleState.year = initYear;
+        if (initMake) vehicleState.make = initMake;
+        if (initModel) vehicleState.model = initModel;
+        if (initCyl) vehicleState.cylinders = initCyl;
+        if (initTrim) {
+            vehicleState.trim = initTrim;
+            userEditedTrim = true;
+        }
+        syncInputsFromState();
     }
 
     // Kick off non-blocking registry fetch after all DOM event listeners are ready

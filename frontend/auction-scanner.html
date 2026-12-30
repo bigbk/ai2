@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: http: data: blob:; connect-src 'self' https: http://localhost:8000 http://127.0.0.1:8000 http://127.0.0.1:8787 blob: data:; media-src 'self' blob: mediastream:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: http: data: blob:; connect-src 'self' https: http://localhost:8000 http://127.0.0.1:8000 http://127.0.0.1:8787 blob: data:; media-src 'self' blob: mediastream:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="theme-color" content="#070E18">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,7 +34,7 @@
       <div class="hud-as-top-actions">
         <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnAuthLock" title="Session access lock">Unlock</button>
         <button type="button" class="hud-btn hud-btn-primary hud-btn-xs is-hidden" id="btnInstallApp" title="Install Auction Scanner as its own mobile app">Install App</button>
-        <a class="hud-btn hud-btn-xs" href="./index.html" title="Open full VIN Links workspace">Full App</a>
+        <a class="hud-btn hud-btn-xs" href="./index.html" data-carry-app="./index.html" title="Open full VIN Links workspace">Full App</a>
       </div>
     </div>
 
@@ -106,7 +106,7 @@
           <span>MMR Data (Manheim)</span>
           <span class="hud-link-tag">LOGIN</span>
         </a>
-        <a class="hud-btn hud-as-action-btn" href="./pdf-viewer.html" target="_blank" rel="noopener">
+        <a class="hud-btn hud-as-action-btn" href="./pdf-viewer.html" data-carry-app="./pdf-viewer.html" target="_blank" rel="noopener">
           <span>PDF Viewer &amp; Option Scanner</span>
           <span class="hud-link-tag tag-popup">PDF</span>
         </a>
@@ -167,6 +167,10 @@
         <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" data-manheim-mode="ove">
           <span>OVE CR / Details</span>
           <span class="hud-link-tag tag-ready">CR</span>
+        </button>
+        <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" id="btnStoredOrderCr" data-service="stored_cr" title="Query Auction Browser stored CR link by Manheim Work/Condition Order # (works after sold cars leave active search)">
+          <span>Stored Order # CR (Sold)</span>
+          <span class="hud-link-tag tag-popup">ORDER #</span>
         </button>
       </div>
     </section>

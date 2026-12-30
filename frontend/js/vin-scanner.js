@@ -792,21 +792,40 @@ export function initVinScanner({ onVinDetected, onLog }) {
         if (ppocrPromise) return ppocrPromise;
 
         ppocrPromise = (async () => {
-            if (!window.ort) {
-                setStatus("Loading neural OCR runtime...");
-                await loadScriptOnce(ORT_CDN_URL);
-            }
-            window.ort.env.wasm.wasmPaths = ORT_WASM_BASE;
-            window.ort.env.wasm.numThreads = 1;
+            let loadTimer = null;
+            const timeoutPromise = new Promise((_, reject) => {
+                loadTimer = setTimeout(() => reject(new Error("OCR model download timed out")), 25000);
+            });
+            try {
+                return await Promise.race([
+                    (async () => {
+                        if (!window.ort) {
+                            setStatus("Loading neural OCR runtime...");
+                            await loadScriptOnce(ORT_CDN_URL);
+                        }
+                        window.ort.env.wasm.wasmPaths = ORT_WASM_BASE;
+                        window.ort.env.wasm.numThreads = 1;
 
-            setStatus("Loading sticker OCR models (cached after first load)...");
-            const [detSess, recSess, dicTxt] = await Promise.all([
-                window.ort.InferenceSession.create(PPOCR_DET_URL),
-                window.ort.InferenceSession.create(PPOCR_REC_URL),
-                fetch(PPOCR_KEYS_URL).then((r) => r.text()),
-            ]);
-            ppocrState = { detSess, recSess, keys: dicTxt.split(/\r\n|\r|\n/) };
-            return ppocrState;
+                        setStatus("Loading sticker OCR models (cached after first load)...");
+                        const [detSess, recSess, dicTxt] = await Promise.all([
+                            window.ort.InferenceSession.create(PPOCR_DET_URL),
+                            window.ort.InferenceSession.create(PPOCR_REC_URL),
+                            fetch(PPOCR_KEYS_URL).then((r) => {
+                                if (!r.ok) throw new Error(`Dictionary HTTP ${r.status}`);
+                                return r.text();
+                            }),
+                        ]);
+                        ppocrState = { detSess, recSess, keys: dicTxt.split(/\r\n|\r|\n/) };
+                        if (modal.classList.contains("is-open") && !pendingCandidateVin) {
+                            setStatus("Scanning QR, Barcodes & Sticker Text (OCR ready)...");
+                        }
+                        return ppocrState;
+                    })(),
+                    timeoutPromise,
+                ]);
+            } finally {
+                if (loadTimer) clearTimeout(loadTimer);
+            }
         })();
 
         try {
@@ -936,9 +955,17 @@ export function initVinScanner({ onVinDetected, onLog }) {
             }
             await processCanvasForOcr(ocrCanvas, { thorough, sourceName: "camera PP-OCR", session });
         } catch (err) {
-            if (thorough && session === scanSession && modal.classList.contains("is-open")) {
-                setStatus(`OCR error: ${err.message}`, true);
-                onLog?.("err", `VIN OCR error: ${err.message}`);
+            if (session === scanSession && modal.classList.contains("is-open")) {
+                if (thorough) {
+                    setStatus(`OCR error: ${err.message}`, true);
+                    onLog?.("err", `VIN OCR error: ${err.message}`);
+                } else {
+                    // Pause auto-OCR retries on background load failure so status never gets stuck on "Loading sticker OCR models..."
+                    autoOcrEnabled = false;
+                    syncAutoOcrButton();
+                    setStatus("Scanning QR & Barcodes (Auto Text paused — tap Read VIN Text to retry).");
+                    onLog?.("warn", `Auto sticker OCR paused: ${err.message}`);
+                }
             }
         } finally {
             ocrBusy = false;

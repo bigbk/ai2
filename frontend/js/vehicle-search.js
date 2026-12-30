@@ -334,6 +334,36 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
 }
 
 /**
+ * Build an internal navigation URL (e.g. ./auction-scanner.html, ./index.html, ./pdf-viewer.html)
+ * carrying over the currently active VIN and decoded/entered vehicle search fields.
+ */
+export function buildCarryOverAppUrl(basePath, vehicleState = {}, activeVin = "") {
+    const cleanBase = String(basePath || "").split("?")[0] || "./auction-scanner.html";
+    const cleanVin = String(activeVin || vehicleState?.vin || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+    const params = new URLSearchParams();
+    if (cleanVin) {
+        params.set("vin", cleanVin);
+    }
+    if (!cleanBase.endsWith("pdf-viewer.html")) {
+        const year = String(vehicleState?.year || "").trim();
+        const make = String(vehicleState?.make || "").trim();
+        const model = String(vehicleState?.model || "").trim();
+        const trim = String(vehicleState?.trim || "").trim();
+        const cyl = String(vehicleState?.cylinders || "").trim();
+        if (year) params.set("year", year);
+        if (make) params.set("make", make);
+        if (model) params.set("model", model);
+        if (trim) params.set("trim", trim);
+        if (cyl) params.set("cyl", cyl);
+    }
+    const qs = params.toString();
+    return qs ? `${cleanBase}?${qs}` : cleanBase;
+}
+
+/**
  * Format OEM engine/turbo/drivetrain/transmission specs cleanly without duplicate "L" suffixes
  * or orphan "L" units when engine displacement is absent.
  */
@@ -805,5 +835,385 @@ export function buildVinwizFragment(data, createSpecList) {
     actions.appendChild(aBackup);
 
     frag.appendChild(actions);
+    return frag;
+}
+
+const ALLOWED_MANHEIM_CR_HOSTS = ["manheim.com", "ove.com"];
+
+export function sanitizeManheimCrUrl(rawUrl) {
+    const candidate = typeof rawUrl === "string" ? rawUrl.trim() : "";
+    if (!candidate || candidate.length > 1024) return "";
+    try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol !== "https:") return "";
+        const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+        const allowed = ALLOWED_MANHEIM_CR_HOSTS.some((sfx) => host === sfx || host.endsWith(`.${sfx}`));
+        return allowed ? parsed.href : "";
+    } catch {
+        return "";
+    }
+}
+
+function parseCrQueryFields(crUrl) {
+    const out = {
+        conditionOrderId: "",
+        workOrderNumber: "",
+        disclosureId: "",
+        locationCode: "",
+        listingId: "",
+        channel: "",
+    };
+    if (!crUrl) return out;
+    try {
+        const qs = new URL(crUrl).searchParams;
+        out.conditionOrderId = (qs.get("conditionOrderId") || "").trim();
+        out.workOrderNumber = (qs.get("workOrderNumber") || "").trim();
+        out.disclosureId = (qs.get("disclosureid") || qs.get("disclosureId") || "").trim();
+        out.locationCode = (qs.get("locationCode") || "").trim().toUpperCase();
+        out.listingId = (qs.get("listingId") || "").trim();
+        out.channel = (qs.get("channel") || "").trim().toUpperCase();
+    } catch {
+        // Ignore malformed URLs
+    }
+    return out;
+}
+
+/**
+ * Merge stored Manheim Condition/Work Order CR data from LinksAI backend (`/api/v1/stored_cr/{vin}`)
+ * and optional localhost Auction Browser bridge (`http://127.0.0.1:8787/api/v1/market/vin/{vin}`).
+ */
+export function mergeStoredCrPayloads(vin, serverData = null, bridgeData = null) {
+    const cleanVin = String(vin || serverData?.vin || bridgeData?.vin || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+
+    const srv = serverData && typeof serverData === "object" ? serverData : {};
+    const br = bridgeData && typeof bridgeData === "object" && !bridgeData._http_status ? bridgeData : null;
+    const brCr = br?.conditionReport && typeof br.conditionReport === "object" ? br.conditionReport : {};
+    const brApps = Array.isArray(br?.appearances) ? br.appearances : [];
+    const brAppWithCr = brApps.find((a) => a && sanitizeManheimCrUrl(a.crUrl || a.cr_url)) || brApps[0] || {};
+
+    const srvCrUrl = sanitizeManheimCrUrl(srv.cr_url || srv.crUrl);
+    const brInsightUrl = sanitizeManheimCrUrl(
+        brCr.insightCrUrl || brCr.crUrl || brAppWithCr.crUrl || brAppWithCr.cr_url || br?.crUrl || br?.cr_url,
+    );
+    const srvSimUrl = sanitizeManheimCrUrl(srv.cr_simulcast_url || srv.crSimulcastUrl);
+    const brSimUrl = sanitizeManheimCrUrl(brCr.crSimulcastUrl || brAppWithCr.crSimulcastUrl);
+
+    const srvQ = parseCrQueryFields(srvCrUrl);
+    const brQ = parseCrQueryFields(brInsightUrl);
+
+    const workOrderNumber = String(
+        srv.work_order_number || srv.workOrderNumber || brCr.workOrderNumber || srvQ.workOrderNumber || brQ.workOrderNumber || "",
+    ).trim();
+    const conditionOrderId = String(
+        srv.condition_order_id ||
+            srv.conditionOrderId ||
+            brCr.conditionOrderId ||
+            srvQ.conditionOrderId ||
+            brQ.conditionOrderId ||
+            "",
+    ).trim();
+    const disclosureId = String(
+        srv.disclosure_id || srv.disclosureId || brCr.disclosureId || srvQ.disclosureId || brQ.disclosureId || "",
+    ).trim();
+    const locationCode = String(
+        srv.location_code || srv.locationCode || brCr.locationCode || srvQ.locationCode || brQ.locationCode || "",
+    )
+        .trim()
+        .toUpperCase();
+    const auctionCode = String(
+        srv.auction_code ||
+            srv.auctionCode ||
+            brAppWithCr.auctionCode ||
+            brAppWithCr.auction_code ||
+            locationCode ||
+            "",
+    )
+        .trim()
+        .toUpperCase();
+    const listingId = String(
+        srv.listing_id || srv.listingId || brCr.listingId || srvQ.listingId || brQ.listingId || "",
+    ).trim();
+    const channel = String(srv.channel || brCr.channel || srvQ.channel || brQ.channel || "")
+        .trim()
+        .toUpperCase();
+
+    let crUrl = "";
+    if (srvCrUrl && srvCrUrl.includes("workOrderNumber=")) {
+        crUrl = srvCrUrl;
+    } else if (brInsightUrl && brInsightUrl.includes("workOrderNumber=")) {
+        crUrl = brInsightUrl;
+    } else if (conditionOrderId && workOrderNumber) {
+        const qs = new URLSearchParams({ conditionOrderId, workOrderNumber });
+        if (locationCode || auctionCode) qs.set("locationCode", locationCode || auctionCode);
+        if (listingId) qs.set("listingId", listingId);
+        if (channel) qs.set("channel", channel);
+        crUrl = `https://insightcr.manheim.com/cr-display?${qs.toString()}`;
+    } else if (srvCrUrl) {
+        crUrl = srvCrUrl;
+    } else if (brInsightUrl) {
+        crUrl = brInsightUrl;
+    } else if (conditionOrderId) {
+        const qs = new URLSearchParams({ conditionOrderId });
+        if (locationCode || auctionCode) qs.set("locationCode", locationCode || auctionCode);
+        if (listingId) qs.set("listingId", listingId);
+        if (channel) qs.set("channel", channel);
+        crUrl = `https://insightcr.manheim.com/cr-display?${qs.toString()}`;
+    } else if (disclosureId) {
+        const qs = new URLSearchParams({ disclosureid: disclosureId });
+        if (listingId) qs.set("listingId", listingId);
+        if (channel) qs.set("channel", channel);
+        crUrl = `https://inspectionreport.manheim.com/?${qs.toString()}`;
+    }
+
+    const crSimulcastUrl = srvSimUrl || brSimUrl || "";
+    const rawScore = srv.cr_score || brCr.crScore || brAppWithCr.crScore || brAppWithCr.cr_score || "";
+    let crScore = "";
+    if (rawScore !== null && rawScore !== undefined && String(rawScore).trim() !== "") {
+        const numScore = Number(rawScore);
+        crScore = Number.isFinite(numScore) && numScore > 0 && numScore <= 5.5 ? numScore.toFixed(1) : String(rawScore).trim();
+    }
+
+    const rawHammer =
+        srv.hammer_price ?? brAppWithCr.hammerPrice ?? brAppWithCr.hammer_price ?? null;
+    const numHammer = rawHammer !== null && rawHammer !== "" ? Number(rawHammer) : NaN;
+    const hammerPrice = Number.isFinite(numHammer) && numHammer > 0 ? Math.round(numHammer) : null;
+
+    const found = Boolean(crUrl);
+    const hasServerHit = Boolean(srv.found || srvCrUrl);
+    const hasBridgeHit = Boolean(brInsightUrl || brCr.conditionOrderId || brCr.workOrderNumber);
+    const source =
+        hasServerHit && hasBridgeHit
+            ? "local_bridge+sync"
+            : hasBridgeHit
+              ? "local_bridge"
+              : "auction_browser_sync";
+
+    return {
+        vin: cleanVin,
+        found,
+        source,
+        work_order_number: workOrderNumber,
+        condition_order_id: conditionOrderId,
+        disclosure_id: disclosureId,
+        cr_url: crUrl,
+        cr_simulcast_url: crSimulcastUrl,
+        cr_score: crScore,
+        vehicle: String(srv.vehicle || brAppWithCr.vehicle || br?.vehicle || "").trim(),
+        auction_code: auctionCode,
+        location_code: locationCode,
+        sale_date: String(srv.sale_date || brAppWithCr.saleDate || brAppWithCr.sale_date || "").trim(),
+        lane: String(srv.lane || brAppWithCr.lane || "").trim(),
+        run_number: String(srv.run_number || brAppWithCr.runNumber || brAppWithCr.run_number || "").trim(),
+        status: String(srv.status || brAppWithCr.status || "").trim().toUpperCase(),
+        hammer_price: hammerPrice,
+        listing_id: listingId,
+        channel,
+        updated_at: String(srv.updated_at || "").trim(),
+        total_stored_crs: Number(srv.total_stored_crs) || 0,
+    };
+}
+
+/**
+ * Query LinksAI backend `/api/v1/stored_cr/{vin}` and (on desktop workstations) localhost
+ * `127.0.0.1:8787/api/v1/market/vin/{vin}` in parallel, returning merged stored CR metadata.
+ */
+export async function fetchStoredCrLookup(vin, fetchApiJsonFn, { signal } = {}) {
+    const cleanVin = String(vin || "").trim().toUpperCase();
+    let probeLocalBridge = false;
+    if (typeof window !== "undefined") {
+        const isTouchHttpsDevice =
+            window.location?.protocol === "https:" &&
+            (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+                (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+                Boolean(window.matchMedia?.("(pointer: coarse)")?.matches));
+        let forceBridge = false;
+        try {
+            forceBridge = localStorage.getItem("linksai_enable_local_bridge") === "1";
+        } catch {
+            forceBridge = false;
+        }
+        probeLocalBridge = !isTouchHttpsDevice || forceBridge;
+    }
+
+    const bridgePromise = probeLocalBridge
+        ? (async () => {
+              const bCtrl = new AbortController();
+              const onAbort = () => bCtrl.abort();
+              signal?.addEventListener?.("abort", onAbort, { once: true });
+              const timer = setTimeout(() => bCtrl.abort(), 900);
+              try {
+                  const resp = await fetch(
+                      `http://127.0.0.1:8787/api/v1/market/vin/${encodeURIComponent(cleanVin)}`,
+                      { signal: bCtrl.signal, mode: "cors" },
+                  );
+                  if (!resp.ok) return null;
+                  return await resp.json();
+              } catch {
+                  return null;
+              } finally {
+                  clearTimeout(timer);
+                  signal?.removeEventListener?.("abort", onAbort);
+              }
+          })()
+        : Promise.resolve(null);
+
+    let serverData = null;
+    let serverErr = null;
+    const [srvRes, bridgeData] = await Promise.all([
+        fetchApiJsonFn(`/api/v1/stored_cr/${encodeURIComponent(cleanVin)}`, 20000, { signal }).catch((err) => {
+            serverErr = err;
+            return null;
+        }),
+        bridgePromise,
+    ]);
+    serverData = srvRes;
+    const merged = mergeStoredCrPayloads(cleanVin, serverData, bridgeData);
+    if (serverErr && !merged.found) {
+        throw serverErr;
+    }
+    return merged;
+}
+
+/**
+ * Render the Stored Manheim Order # Condition Report modal fragment for sold/unlisted vehicles.
+ */
+export function buildStoredCrFragment(data, createSpecList) {
+    const frag = document.createDocumentFragment();
+    const crUrl = sanitizeManheimCrUrl(data?.cr_url);
+    const simUrl = sanitizeManheimCrUrl(data?.cr_simulcast_url);
+    const found = Boolean(data?.found && crUrl);
+    const workOrder = String(data?.work_order_number || "").trim();
+    const condOrder = String(data?.condition_order_id || "").trim();
+    const discId = String(data?.disclosure_id || "").trim();
+    const cleanVin = String(data?.vin || "").trim().toUpperCase();
+
+    const badge = document.createElement("span");
+    if (found) {
+        badge.className = "hud-badge hud-badge-ok";
+        badge.textContent = workOrder
+            ? `STORED CR FOUND // ORDER #${workOrder}`
+            : condOrder
+              ? "STORED CR FOUND // CONDITION ORDER"
+              : "STORED CR FOUND // MANHEIM ARCHIVE";
+    } else {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "NOT IN STORED CR REGISTRY";
+    }
+    frag.appendChild(badge);
+
+    if (found) {
+        const topActions = document.createElement("div");
+        topActions.style.display = "flex";
+        topActions.style.flexWrap = "wrap";
+        topActions.style.gap = "8px";
+        topActions.style.margin = "8px 0";
+
+        const aOpen = document.createElement("a");
+        aOpen.href = crUrl;
+        aOpen.target = "_blank";
+        aOpen.rel = "noopener";
+        aOpen.className = "hud-btn hud-btn-primary";
+        aOpen.textContent = workOrder
+            ? `Open Stored Manheim CR (Order #${workOrder}) ↗`
+            : "Open Stored Manheim CR ↗";
+        topActions.appendChild(aOpen);
+
+        if (workOrder) {
+            const btnCopyOrder = document.createElement("button");
+            btnCopyOrder.type = "button";
+            btnCopyOrder.className = "hud-btn hud-btn-secondary hud-btn-xs";
+            btnCopyOrder.textContent = `Copy Order #${workOrder}`;
+            btnCopyOrder.addEventListener("click", () => {
+                navigator.clipboard?.writeText(workOrder).catch(() => {});
+                btnCopyOrder.textContent = `Copied #${workOrder}`;
+            });
+            topActions.appendChild(btnCopyOrder);
+        }
+
+        if (simUrl && simUrl !== crUrl) {
+            const aSim = document.createElement("a");
+            aSim.href = simUrl;
+            aSim.target = "_blank";
+            aSim.rel = "noopener";
+            aSim.className = "hud-btn hud-btn-secondary hud-btn-xs";
+            aSim.textContent = "Simulcast Details ↗";
+            topActions.appendChild(aSim);
+        }
+        frag.appendChild(topActions);
+
+        const rows = [];
+        if (cleanVin) rows.push(["VIN", cleanVin]);
+        if (workOrder) rows.push(["Manheim Work Order #", workOrder, true]);
+        if (condOrder) rows.push(["Condition Order ID", condOrder, !workOrder]);
+        if (discId && !condOrder) rows.push(["Disclosure ID", discId, !workOrder]);
+        if (data?.cr_score) rows.push(["CR Grade", String(data.cr_score), true]);
+        if (data?.vehicle) rows.push(["Vehicle", String(data.vehicle)]);
+        const saleMeta = [data?.auction_code || data?.location_code || "", data?.sale_date || ""]
+            .filter(Boolean)
+            .join(" • ");
+        if (saleMeta) rows.push(["Auction / Sale Date", saleMeta]);
+        const laneRun = [
+            data?.lane ? `Lane ${data.lane}` : "",
+            data?.run_number ? `Run ${data.run_number}` : "",
+        ]
+            .filter(Boolean)
+            .join(" • ");
+        if (laneRun) rows.push(["Lane / Run", laneRun]);
+        if (data?.status || data?.hammer_price) {
+            const hpStr =
+                typeof data?.hammer_price === "number" && data.hammer_price > 0
+                    ? `$${data.hammer_price.toLocaleString()}`
+                    : "";
+            rows.push(["Last Recorded Status", [data?.status || "", hpStr].filter(Boolean).join(" // ")]);
+        }
+        const srcLabel =
+            data?.source === "local_bridge+sync"
+                ? "Auction Browser (Live Bridge + Synced Registry)"
+                : data?.source === "local_bridge"
+                  ? "Auction Browser (Local Bridge)"
+                  : "Auction Browser (Synced Server Registry)";
+        rows.push(["Source", srcLabel]);
+        if (rows.length) {
+            frag.appendChild(createSpecList(rows));
+        }
+
+        const note = document.createElement("div");
+        note.className = "hud-cell-sub";
+        note.style.marginTop = "6px";
+        note.textContent =
+            "Opens insightcr.manheim.com / inspectionreport.manheim.com directly by stored order ID (Manheim login required), bypassing expired post-sale VDP links.";
+        frag.appendChild(note);
+    } else {
+        const msg = document.createElement("div");
+        msg.className = "text-muted-hud";
+        msg.style.marginTop = "6px";
+        const countPart =
+            Number(data?.total_stored_crs) > 0
+                ? ` (${Number(data.total_stored_crs).toLocaleString()} stored Manheim CR orders checked)`
+                : "";
+        msg.textContent = `No stored Manheim Condition/Work Order CR link was found in the Auction Browser registry for ${cleanVin || "this VIN"}${countPart}.`;
+        frag.appendChild(msg);
+
+        const actions = document.createElement("div");
+        actions.style.display = "flex";
+        actions.style.flexWrap = "wrap";
+        actions.style.gap = "8px";
+        actions.style.marginTop = "8px";
+
+        const aSearch = document.createElement("a");
+        aSearch.href = cleanVin
+            ? `https://search.manheim.com/results?deeplink=%2F%3Ffilters%3DKeyword~%22${encodeURIComponent(cleanVin)}%22`
+            : "https://search.manheim.com/results";
+        aSearch.target = "_blank";
+        aSearch.rel = "noopener";
+        aSearch.className = "hud-btn hud-btn-secondary hud-btn-xs";
+        aSearch.textContent = "Try Manheim Keyword Search ↗";
+        actions.appendChild(aSearch);
+        frag.appendChild(actions);
+    }
+
     return frag;
 }

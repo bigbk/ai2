@@ -1,12 +1,15 @@
 import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js";
 import { attachSharedTabTimer, createTimerChime } from "./timer.js";
 import {
+    buildCarryOverAppUrl,
     buildDealerListingFragment,
     buildShelbyFragment,
+    buildStoredCrFragment,
     buildVehicleSearchUrl,
     buildVinwizFragment,
     createSafeModalImage,
     extractDefinitiveTrim,
+    fetchStoredCrLookup,
     formatOemPowertrain,
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
@@ -64,6 +67,7 @@ const SERVICE_LABELS = {
     dealer_listing: "Dealer Listing",
     vinwiz: "VINwiz Classic (1960–1980)",
     shelby: "Shelby Registry",
+    stored_cr: "Stored Manheim Order # CR",
 };
 
 export function buildManheimDirectUrl(mode, vin) {
@@ -358,6 +362,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.querySelectorAll("[data-search-site]").forEach((anchor) => {
             const site = anchor.getAttribute("data-search-site");
             anchor.setAttribute("href", buildVehicleSearchUrl(site, vehicleState, activeVin, opts));
+        });
+        const carryVin = (vinInput?.value || vehicleState.vin || "")
+            .trim()
+            .toUpperCase()
+            .replace(/[^A-Z0-9]/g, "");
+        document.querySelectorAll("[data-carry-app]").forEach((anchor) => {
+            anchor.setAttribute(
+                "href",
+                buildCarryOverAppUrl(anchor.getAttribute("data-carry-app"), vehicleState, carryVin),
+            );
         });
     }
 
@@ -703,6 +717,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             openServiceModal(
                 `Classic VIN Decoder (1960–1980) — ${data.vin || ""}`,
                 buildVinwizFragment(data, createSpecList),
+            );
+            return;
+        }
+        if (service === "stored_cr") {
+            openServiceModal(
+                `Stored Manheim Order # CR — ${data.vin || ""}`,
+                buildStoredCrFragment(data, createSpecList),
             );
             return;
         }
@@ -1329,20 +1350,39 @@ document.addEventListener("DOMContentLoaded", async () => {
         const reqId = ++modalRequestId;
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
-        loading.textContent = refresh
-            ? "Refreshing live dealer listings..."
-            : "Fetching official vehicle details...";
+        loading.textContent =
+            serviceId === "stored_cr"
+                ? "Checking Auction Browser stored Manheim Condition/Work Order CR registry..."
+                : refresh
+                  ? "Refreshing live dealer listings..."
+                  : "Fetching official vehicle details...";
         openServiceModal(`Looking up ${SERVICE_LABELS[serviceId] || serviceId}...`, loading);
         try {
-            const suffix = serviceId === "dealer_listing" && refresh ? "?refresh=1" : "";
-            const data = await fetchApiJson(
-                `/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}${suffix}`,
-                75000,
-                { signal: ctrl.signal },
-            );
+            let data;
+            if (serviceId === "stored_cr") {
+                data = await fetchStoredCrLookup(vin, fetchApiJson, { signal: ctrl.signal });
+                trackTelemetryEvent({
+                    event_type: "service",
+                    target: "stored_cr",
+                    label: data?.found ? "Stored Order # CR (Found)" : "Stored Order # CR (Miss)",
+                    vin,
+                    year: vehicleState.year,
+                    make: vehicleState.make,
+                    model: vehicleState.model,
+                });
+            } else {
+                const suffix = serviceId === "dealer_listing" && refresh ? "?refresh=1" : "";
+                data = await fetchApiJson(
+                    `/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}${suffix}`,
+                    75000,
+                    { signal: ctrl.signal },
+                );
+            }
             if (reqId !== modalRequestId || ctrl.signal.aborted) return;
             verifiedServiceCache.set(cacheKey, data);
-            applyOemServiceTrim(serviceId, vin, data);
+            if (serviceId !== "stored_cr") {
+                applyOemServiceTrim(serviceId, vin, data);
+            }
             renderServiceDetails(serviceId, data);
         } catch (err) {
             if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
@@ -1481,6 +1521,20 @@ document.addEventListener("DOMContentLoaded", async () => {
             const site = siteEl.getAttribute("data-search-site");
             const url = buildVehicleSearchUrl(site, vehicleState, getActiveVin(), getSelectedCarMaxOptions(document));
             window.open(url, "_blank", "noopener");
+            return;
+        }
+
+        const carryAppEl = e.target.closest("[data-carry-app]");
+        if (carryAppEl) {
+            syncStateFromInputs();
+            const carryVin = (vinInput?.value || vehicleState.vin || "")
+                .trim()
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, "");
+            carryAppEl.setAttribute(
+                "href",
+                buildCarryOverAppUrl(carryAppEl.getAttribute("data-carry-app"), vehicleState, carryVin),
+            );
             return;
         }
 
@@ -1723,10 +1777,31 @@ document.addEventListener("DOMContentLoaded", async () => {
         navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }).catch(() => {});
     }
 
-    // Auto-load ?vin= if passed in query string
-    const initVin = new URLSearchParams(window.location.search).get("vin");
+    // Auto-load ?vin= (plus carried-over ?year=&make=&model=&trim=&cyl=) if passed in query string
+    const initSearchParams = new URLSearchParams(window.location.search);
+    const initVin = (initSearchParams.get("vin") || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 17);
+    const initYear = (initSearchParams.get("year") || "").trim();
+    const initMake = (initSearchParams.get("make") || "").trim().toUpperCase();
+    const initModel = (initSearchParams.get("model") || "").trim();
+    const initTrim = (initSearchParams.get("trim") || "").trim();
+    const initCyl = (initSearchParams.get("cyl") || "").trim();
     if (initVin) {
         decodeAndVerifyVin(initVin);
+    }
+    if (initYear || initMake || initModel || initTrim || initCyl) {
+        if (initYear) vehicleState.year = initYear;
+        if (initMake) vehicleState.make = initMake;
+        if (initModel) vehicleState.model = initModel;
+        if (initCyl) vehicleState.cylinders = initCyl;
+        if (initTrim) {
+            vehicleState.trim = initTrim;
+            userEditedTrim = true;
+        }
+        syncInputsFromState();
     }
 
     window.addEventListener("pagehide", (e) => {
