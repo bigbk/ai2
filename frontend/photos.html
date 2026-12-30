@@ -10,7 +10,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Vehicle Images (Retail) — VIN Links v:ai2.0</title>
+    <title>CarMax Retail Photos — VIN Links</title>
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
@@ -25,13 +25,13 @@
 
     <!-- Compact Telemetry Header -->
     <header class="hud-header-shell">
-        <div class="hud-banner" role="banner" aria-label="VIN Links v:ai2.0 Retail Photo Viewer">
+        <div class="hud-banner" role="banner" aria-label="VIN Links CarMax Retail Photo Viewer">
             <div class="hud-banner-overlay">
                 <span class="hud-system-pill">
                     <span class="hud-pulse-dot"></span>
-                    PHOTOS // RETAIL
+                    CARMAX PHOTOS // RETAIL
                 </span>
-                <a href="./index.html" class="hud-btn hud-btn-primary hud-btn-xs">Back to Hub</a>
+                <a href="./index.html" class="hud-btn hud-btn-primary hud-btn-xs">&#8592; Main Page</a>
             </div>
         </div>
 
@@ -40,8 +40,8 @@
                 <input name="VIN" id="VINbar" class="hud-input hud-input-vin" type="text" maxlength="8" placeholder="8-digit Stock #" aria-label="Stock Number">
                 <button class="hud-btn hud-btn-primary" id="btn_submit" type="button" aria-label="Search">Load Photos</button>
             </div>
-            <div class="text-muted-hud font-mono" style="font-size: 11.5px;">UV (1–40) + Regular (10–50) • Click any photo to zoom</div>
-            <a href="./photos-wholesale.html" class="hud-btn hud-btn-secondary hud-btn-xs">Switch to Photos W</a>
+            <div class="text-muted-hud font-mono" style="font-size: 11.5px;">360&deg; / UV Spin (1&ndash;40) + Gallery Photos (10&ndash;50) &bull; Tap or click photo to zoom</div>
+            <a href="./photos-wholesale.html" class="hud-btn hud-btn-secondary hud-btn-xs">Wholesale Photos &#8594;</a>
         </div>
     </header>
 
@@ -52,17 +52,17 @@
             <div class="col-md-6">
                 <div class="hud-panel h-100">
                     <div class="hud-panel-header">
-                        <h2 class="hud-panel-title">UV Image Stream</h2>
+                        <h2 class="hud-panel-title">360&deg; / UV Spin Photos</h2>
                         <span class="hud-badge hud-badge-info">1–40</span>
                     </div>
                     <div class="p-3">
                         <div class="hud-photo-frame">
-                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" id="dispframeUV" alt="UV Image" class="dispframe-img" data-zoom-type="uv">
+                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" id="dispframeUV" alt="360 / UV Spin Image" class="dispframe-img" data-zoom-type="uv">
                         </div>
                         <nav aria-label="UV Navigation">
                             <ul class="pagination hud-photo-nav mb-0">
-                                <li class="page-item"><a class="page-link" href="#" data-nav="prev" data-type="uv">Prev UV</a></li>
-                                <li class="page-item"><a class="page-link" href="#" data-nav="next" data-type="uv">Next UV</a></li>
+                                <li class="page-item"><a class="page-link" href="#" data-nav="prev" data-type="uv">Prev</a></li>
+                                <li class="page-item"><a class="page-link" href="#" data-nav="next" data-type="uv">Next</a></li>
                             </ul>
                         </nav>
                     </div>
@@ -72,17 +72,17 @@
             <div class="col-md-6">
                 <div class="hud-panel h-100">
                     <div class="hud-panel-header">
-                        <h2 class="hud-panel-title">Regular Image Stream</h2>
+                        <h2 class="hud-panel-title">Standard Gallery Photos</h2>
                         <span class="hud-badge hud-badge-ok">10–50</span>
                     </div>
                     <div class="p-3">
                         <div class="hud-photo-frame">
-                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" id="dispframeRegular" alt="Regular Image" class="dispframe-img" data-zoom-type="regular">
+                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" id="dispframeRegular" alt="Gallery Image" class="dispframe-img" data-zoom-type="regular">
                         </div>
-                        <nav aria-label="Regular Navigation">
+                        <nav aria-label="Gallery Navigation">
                             <ul class="pagination hud-photo-nav mb-0">
-                                <li class="page-item"><a class="page-link" href="#" data-nav="prev" data-type="regular">Prev Photo</a></li>
-                                <li class="page-item"><a class="page-link" href="#" data-nav="next" data-type="regular">Next Photo</a></li>
+                                <li class="page-item"><a class="page-link" href="#" data-nav="prev" data-type="regular">Prev</a></li>
+                                <li class="page-item"><a class="page-link" href="#" data-nav="next" data-type="regular">Next</a></li>
                             </ul>
                         </nav>
                     </div>
@@ -94,7 +94,7 @@
             <div class="col-12">
                 <div class="hud-panel">
                     <div class="hud-panel-header">
-                        <h2 class="hud-panel-title">UV Thumbnails</h2>
+                        <h2 class="hud-panel-title">360&deg; / UV Thumbnails</h2>
                     </div>
                     <div class="p-3">
                         <div id="uvThumbnails" class="row justify-content-center"></div>
@@ -105,7 +105,7 @@
             <div class="col-12">
                 <div class="hud-panel">
                     <div class="hud-panel-header">
-                        <h2 class="hud-panel-title">Regular Thumbnails</h2>
+                        <h2 class="hud-panel-title">Gallery Thumbnails</h2>
                     </div>
                     <div class="p-3">
                         <div id="regularThumbnails" class="row justify-content-center"></div>
@@ -120,7 +120,7 @@
         <div class="modal-dialog modal-xl modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title hud-panel-title" id="zoomModalLabel">Zoomed Vehicle Image (Click image to toggle 1.5x)</h5>
+                    <h5 class="modal-title hud-panel-title" id="zoomModalLabel">Full-Size Photo (Tap or click photo to toggle 1.5x zoom)</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body text-center d-flex justify-content-center align-items-center p-3">

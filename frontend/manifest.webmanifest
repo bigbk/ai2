@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "VIN Links v:ai2.0",
+  "name": "VIN Links",
   "short_name": "VIN Links",
-  "description": "Automotive VIN research, window stickers, equipment decoders, and NHTSA recall lookups.",
+  "description": "OEM window stickers, VIN decoders, NHTSA recalls, and wholesale market research.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

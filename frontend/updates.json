@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-30",
+    "note": "Standardized labels, status messages, and automotive industry acronyms (OEM, Monroney, Manheim MMR, VDP, CR, OVE, CFX, AC AutoCheck, OCR, Adaptive Cruise, and 360°/UV CarMax photo labels) across all pages and pop-up modals."
+  },
+  {
+    "date": "2026-12-30",
     "note": "Added pinned '← Main Page' navigation in Auction Scanner (and PDF Viewer) plus in-app navigation for installed mobile PWAs so you can switch cleanly between Auction Scanner and the Main Page without getting stuck without a browser back bar."
   },
   {

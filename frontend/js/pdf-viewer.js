@@ -268,7 +268,7 @@ function buildBackendUrl(withWrapperFlag = false, { includeToken = false } = {})
 function syncPdfBackLink(currentVin = activeVin) {
     if (!btnPdfBack) return;
     const base = fromScanner ? "./auction-scanner.html" : "./index.html";
-    btnPdfBack.textContent = fromScanner ? "\u2190 Scanner" : "\u2190 Main";
+    btnPdfBack.textContent = fromScanner ? "\u2190 Auction Scanner" : "\u2190 Main Page";
     btnPdfBack.title = fromScanner ? "Back to Auction Scanner" : "Back to Main Page";
     const qs = new URLSearchParams();
     if (currentVin) qs.set("vin", currentVin);
@@ -470,7 +470,7 @@ function initHeader() {
 
     const veh = [year, make, model].filter(Boolean).join(" ");
     elTitle.textContent = veh ? `${docTitle} — ${veh}` : docTitle;
-    setDocumentTitle(vin ? `${docTitle} (${vin}) // LINKS_AI` : `${docTitle} // LINKS_AI`);
+    setDocumentTitle(vin ? `${docTitle} (${vin}) // VIN Links` : `${docTitle} // VIN Links`);
     elVinBadge.textContent = vin ? `VIN: ${vin}` : "PDF DOCUMENT";
     updateMmrLink(vin);
 
@@ -519,15 +519,21 @@ function showError(title, detail, { blockedDirectUrl = false, hideRawLink = fals
     elErrorRawLink.classList.toggle("is-hidden", hideRawLink || (directUrl === "#" && !allowAuthFallback));
 
     if (blockedDirectUrl && sourceState.mode === "url" && sourceState.url) {
-        elErrorRawLink.textContent = "1. Open / Save PDF ↗";
+        elErrorRawLink.textContent = "1. Open / Save PDF in Browser ↗";
         elErrorRawLink.classList.add("hud-btn-primary");
         btnRetryPdf?.classList.remove("hud-btn-primary");
-        elErrorLocalPdf?.classList.remove("is-hidden");
+        if (elErrorLocalPdf) {
+            elErrorLocalPdf.textContent = "2. Load Saved PDF";
+            elErrorLocalPdf.classList.remove("is-hidden");
+        }
     } else {
         elErrorRawLink.textContent = "Open Direct URL";
         elErrorRawLink.classList.remove("hud-btn-primary");
         btnRetryPdf?.classList.add("hud-btn-primary");
-        elErrorLocalPdf?.classList.add("is-hidden");
+        if (elErrorLocalPdf) {
+            elErrorLocalPdf.textContent = "Open Saved PDF";
+            elErrorLocalPdf.classList.add("is-hidden");
+        }
     }
 }
 
@@ -1189,7 +1195,8 @@ function renderOptionDrawer() {
         titleEl.textContent = `${preset.label} (Solo — click chip again for All)`;
         const badge = document.createElement("span");
         badge.className = `hud-badge ${lines.length ? "hud-badge-ok" : "hud-badge-muted"}`;
-        badge.textContent = `${presetScanState.countsById[preset.id] || 0} HIT(S)`;
+        const soloCount = presetScanState.countsById[preset.id] || 0;
+        badge.textContent = `${soloCount} ${soloCount === 1 ? "MATCH" : "MATCHES"}`;
         head.append(titleEl, badge);
         card.appendChild(head);
 
@@ -1235,7 +1242,8 @@ function renderOptionDrawer() {
             name.textContent = preset.label;
             const badge = document.createElement("span");
             badge.className = "hud-badge hud-badge-ok";
-            badge.textContent = `${presetScanState.countsById[preset.id]} HIT(S)`;
+            const pCount = presetScanState.countsById[preset.id] || 0;
+            badge.textContent = `${pCount} ${pCount === 1 ? "MATCH" : "MATCHES"}`;
             head.append(name, badge);
             card.appendChild(head);
 
@@ -1307,7 +1315,7 @@ function syncViewerOcrButton() {
     btnRunViewerOcr.classList.toggle("hud-btn-secondary", sparseText);
     btnRunViewerOcr.title = sparseText
         ? "Low or no searchable text detected — click to run OCR and auto-highlight vehicle options"
-        : "Run server-side OCR on the currently open PDF to enable text selection & option highlighting";
+        : "Make scanned or image-only PDFs searchable (OCR)";
 }
 
 async function runOcrOnCurrentPdf() {
@@ -1319,7 +1327,7 @@ async function runOcrOnCurrentPdf() {
 
     const prevTitle = elTitle.textContent;
     const prevBytes = currentPdfBytes;
-    showLoading("Running Tesseract OCR on current PDF (up to ~15s)...");
+    showLoading("Running OCR to make text searchable (up to ~15s)...");
     btnDownload.disabled = true;
     btnPrint.disabled = true;
 
@@ -1533,8 +1541,8 @@ async function fetchAndRenderPdf() {
     currentPdfOcrApplied = runningOcr;
     showLoading(
         runningOcr
-            ? "Fetching PDF & running OCR (up to ~15s on first lookup)..."
-            : "Fetching PDF document...",
+            ? "Loading PDF & running OCR (up to ~15s on first lookup)..."
+            : "Loading window sticker / PDF...",
     );
     btnDownload.disabled = true;
     btnPrint.disabled = true;
@@ -1589,7 +1597,7 @@ async function fetchAndRenderPdf() {
             if (sourceState.mode === "url" && resp.status === 403 && safeDirectUrl) {
                 sourceState.userTriggered = false;
                 const guidance =
-                    "This site blocks server-side fetching (HTTP 403). Click '1. Open / Save PDF' to view/save it in your browser, then click '2. Open Saved PDF' (or drag & drop the file here) to auto-highlight options.";
+                    "This site blocks server-side fetching (HTTP 403). Click '1. Open / Save PDF in Browser' to view or save it, then click '2. Load Saved PDF' (or drag & drop the file here) to auto-highlight options.";
                 showError("Open Directly in Browser", guidance, { blockedDirectUrl: true });
                 return;
             }

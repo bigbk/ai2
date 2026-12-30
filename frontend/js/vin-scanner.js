@@ -506,7 +506,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         if (!btnAutoOcr) return;
         btnAutoOcr.classList.toggle("is-active", autoOcrEnabled);
         btnAutoOcr.setAttribute("aria-pressed", String(autoOcrEnabled));
-        btnAutoOcr.textContent = autoOcrEnabled ? "Auto Text: ON" : "Auto Text: OFF";
+        btnAutoOcr.textContent = autoOcrEnabled ? "Auto OCR: ON" : "Auto OCR: OFF";
     }
 
     function syncOrientLockButton() {
@@ -515,13 +515,13 @@ export function initVinScanner({ onVinDetected, onLog }) {
         btnOrientLock.classList.toggle("is-active", active);
         btnOrientLock.setAttribute("aria-pressed", String(active));
         if (orientLockState === "unsupported") {
-            btnOrientLock.textContent = "Orient Lock: OS";
-            btnOrientLock.title = "Browser/iOS restricts JS screen lock — use Guide: Vert for vertical barcodes or Control Center lock";
+            btnOrientLock.textContent = "Lock Screen: OS";
+            btnOrientLock.title = "Browser/iOS restricts JS screen lock — use Guide: Vertical for sideways barcodes or phone rotation lock";
         } else if (orientLockEnabled) {
-            btnOrientLock.textContent = orientLockState === "locked" ? "Orient Lock: LOCKED" : "Orient Lock: ON";
-            btnOrientLock.title = "Orientation locked while scanner is open — tap to unlock";
+            btnOrientLock.textContent = orientLockState === "locked" ? "Lock Screen: LOCKED" : "Lock Screen: ON";
+            btnOrientLock.title = "Screen orientation locked while scanner is open — tap to unlock";
         } else {
-            btnOrientLock.textContent = "Orient Lock: OFF";
+            btnOrientLock.textContent = "Lock Screen: OFF";
             btnOrientLock.title = "Tap to lock orientation while scanning";
         }
     }
@@ -530,7 +530,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         stageEl?.classList.toggle("is-vertical", verticalGuide);
         reticleEl?.classList.toggle("is-vertical", verticalGuide);
         if (btnReticle) {
-            btnReticle.textContent = verticalGuide ? "Guide: Vert" : "Guide: Horz";
+            btnReticle.textContent = verticalGuide ? "Guide: Vertical" : "Guide: Horizontal";
             btnReticle.classList.toggle("is-active", verticalGuide);
             btnReticle.setAttribute("aria-pressed", String(verticalGuide));
         }
@@ -701,7 +701,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         if (!wasmDetector) {
             try {
                 if (!window.BarcodeDetectionAPI?.BarcodeDetector) {
-                    setStatus("Loading QR & Barcode WASM engine...");
+                    setStatus("Starting barcode & QR scanner...");
                     await loadScriptOnce(BARCODE_WASM_CDN_URL);
                 }
                 const Api = window.BarcodeDetectionAPI;
@@ -753,7 +753,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         if (wasmDetector) {
             const codes = await wasmDetector.detect(srcCanvas);
             for (const c of codes) {
-                if (handleRawPayload(c.rawValue, `WASM ${c.format || "barcode"}`)) return true;
+                if (handleRawPayload(c.rawValue, "Barcode")) return true;
             }
         }
         if (window.jsQR && ctx) {
@@ -761,12 +761,13 @@ export function initVinScanner({ onVinDetected, onLog }) {
             const qr = window.jsQR(imgData.data, srcCanvas.width, srcCanvas.height, {
                 inversionAttempts: "attemptBoth",
             });
-            if (qr?.data && handleRawPayload(qr.data, "qr_code")) return true;
+            if (qr?.data && handleRawPayload(qr.data, "QR Code")) return true;
         }
         if (nativeDetector && engines.includes("native")) {
             const codes = await nativeDetector.detect(srcCanvas);
             for (const c of codes) {
-                if (handleRawPayload(c.rawValue, `Native ${c.format || "barcode"}`)) return true;
+                const isQr = /qr/i.test(c.format || "");
+                if (handleRawPayload(c.rawValue, isQr ? "QR Code" : "Barcode")) return true;
             }
         }
         return false;
@@ -800,13 +801,13 @@ export function initVinScanner({ onVinDetected, onLog }) {
                 return await Promise.race([
                     (async () => {
                         if (!window.ort) {
-                            setStatus("Loading neural OCR runtime...");
+                            setStatus("Starting VIN text reader (OCR)...");
                             await loadScriptOnce(ORT_CDN_URL);
                         }
                         window.ort.env.wasm.wasmPaths = ORT_WASM_BASE;
                         window.ort.env.wasm.numThreads = 1;
 
-                        setStatus("Loading sticker OCR models (cached after first load)...");
+                        setStatus("Loading VIN OCR models (cached after first use)...");
                         const [detSess, recSess, dicTxt] = await Promise.all([
                             window.ort.InferenceSession.create(PPOCR_DET_URL),
                             window.ort.InferenceSession.create(PPOCR_REC_URL),
@@ -817,7 +818,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
                         ]);
                         ppocrState = { detSess, recSess, keys: dicTxt.split(/\r\n|\r|\n/) };
                         if (modal.classList.contains("is-open") && !pendingCandidateVin) {
-                            setStatus("Scanning QR, Barcodes & Sticker Text (OCR ready)...");
+                            setStatus("Scanning Barcodes, QR & VIN Text (OCR ready)...");
                         }
                         return ppocrState;
                     })(),
@@ -953,18 +954,18 @@ export function initVinScanner({ onVinDetected, onLog }) {
             if (!captureReticleCanvas(ocrCanvas, ocrCtx, { targetWidth: 1280, minUpscale: 1.5, paddingV: 0.72 })) {
                 return;
             }
-            await processCanvasForOcr(ocrCanvas, { thorough, sourceName: "camera PP-OCR", session });
+            await processCanvasForOcr(ocrCanvas, { thorough, sourceName: "Camera OCR", session });
         } catch (err) {
             if (session === scanSession && modal.classList.contains("is-open")) {
                 if (thorough) {
                     setStatus(`OCR error: ${err.message}`, true);
                     onLog?.("err", `VIN OCR error: ${err.message}`);
                 } else {
-                    // Pause auto-OCR retries on background load failure so status never gets stuck on "Loading sticker OCR models..."
+                    // Pause auto-OCR retries on background load failure so status never gets stuck on loading
                     autoOcrEnabled = false;
                     syncAutoOcrButton();
-                    setStatus("Scanning QR & Barcodes (Auto Text paused — tap Read VIN Text to retry).");
-                    onLog?.("warn", `Auto sticker OCR paused: ${err.message}`);
+                    setStatus("Scanning Barcodes & QR (Auto OCR paused — tap Read VIN Text to retry).");
+                    onLog?.("warn", `Auto VIN OCR paused: ${err.message}`);
                 }
             }
         } finally {
@@ -1037,7 +1038,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
 
             // Next run full PP-OCRv4 (natural + screen de-moired pass)
             if (session !== scanSession || !modal.classList.contains("is-open")) return;
-            await processCanvasForOcr(photoCanvas, { thorough: true, sourceName: "photo PP-OCR", session });
+            await processCanvasForOcr(photoCanvas, { thorough: true, sourceName: "Photo OCR", session });
         } catch (err) {
             if (session !== scanSession) return;
             setStatus(`Photo scan failed: ${err.message}`, true);
@@ -1088,7 +1089,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         if (btnTorch) {
             btnTorch.classList.add("is-hidden");
             btnTorch.setAttribute("aria-pressed", "false");
-            btnTorch.textContent = "Light";
+            btnTorch.textContent = "Flash";
         }
         if (btnZoom) {
             btnZoom.textContent = "Zoom: 1x";
@@ -1121,7 +1122,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
         lockScannerOrientation({ allowFullscreenFallback: true });
 
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-            setStatus("Live camera unavailable here — tap Pick Photo to scan a screenshot or photo.", true);
+            setStatus("Live camera unavailable here — tap Upload Photo to scan a screenshot or photo.", true);
             return;
         }
 
@@ -1167,7 +1168,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
             if (session !== scanSession || !running || !modal.classList.contains("is-open")) {
                 return;
             }
-            setStatus("Scanning QR, Barcodes & Auto Sticker OCR (or pick/paste a photo)...");
+            setStatus("Point at VIN barcode, QR code, or printed VIN text (or tap Upload Photo)...");
             onLog?.("info", `VIN scanner active (${engines.join("+") || "ocr"}).`);
 
             const barcodeLoop = async () => {
@@ -1185,7 +1186,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
             if (autoOcrEnabled) scheduleAutoOcr();
         } catch (err) {
             if (session !== scanSession) return;
-            setStatus(`Camera unavailable (${err.message}) — tap Pick Photo instead.`, true);
+            setStatus(`Camera unavailable (${err.message}) — tap Upload Photo instead.`, true);
             onLog?.("err", `Camera error: ${err.message}`);
         }
     }
@@ -1243,7 +1244,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
             torchOn = !torchOn;
             await videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
             btnTorch.setAttribute("aria-pressed", String(torchOn));
-            btnTorch.textContent = torchOn ? "Light: ON" : "Light";
+            btnTorch.textContent = torchOn ? "Flash: ON" : "Flash";
         } catch {
             torchOn = false;
         }
@@ -1282,7 +1283,7 @@ export function initVinScanner({ onVinDetected, onLog }) {
     btnReadOcr?.addEventListener("click", () => runLiveOcrCycle({ thorough: true }));
     btnUseCandidate?.addEventListener("click", () => {
         if (pendingCandidateVin) {
-            acceptVin(pendingCandidateVin, "PP-OCR (confirmed)");
+            acceptVin(pendingCandidateVin, "Confirmed OCR");
         }
     });
 }

@@ -90,7 +90,7 @@ export const OPTION_PRESETS = Object.freeze([
     // --- Safety & Driver Assist (4) ---
     {
         id: "automated_cruise",
-        label: "Automated Cruise",
+        label: "Adaptive Cruise",
         category: "safety",
         priority: 2,
         patterns: [

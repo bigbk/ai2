@@ -162,7 +162,7 @@ export async function fetchApiJson(path, timeoutMs = 75000, options = {}) {
     } catch (err) {
         if (err?.name === "AbortError") {
             if (externalSignal?.aborted && !timedOut) throw err;
-            throw new Error("The factory lookup took too long to respond. Please try again.");
+            throw new Error("The lookup timed out waiting for the upstream source. Please try again.");
         }
         throw err;
     } finally {

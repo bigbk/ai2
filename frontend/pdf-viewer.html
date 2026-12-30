@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: http: data: blob:; connect-src 'self' https: http://localhost:8000 http://127.0.0.1:8000 http://127.0.0.1:8787 blob: data:; media-src 'self' blob: mediastream:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <title>LINKS_AI // PDF Document Viewer</title>
+  <title>VIN Links // PDF &amp; Option Viewer</title>
   <meta name="theme-color" content="#070E18">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
@@ -17,8 +17,8 @@
 <body class="hud-pdf-body">
   <header class="hud-pdf-toolbar">
     <div class="hud-pdf-brand-group">
-      <a class="hud-btn hud-btn-secondary hud-btn-xs" id="btnPdfBack" href="./index.html" title="Back to Main Page">&#8592; Main</a>
-      <span class="hud-pdf-brand">LINKS_AI // PDF</span>
+      <a class="hud-btn hud-btn-secondary hud-btn-xs" id="btnPdfBack" href="./index.html" title="Back to Main Page">&#8592; Main Page</a>
+      <span class="hud-pdf-brand">PDF VIEWER</span>
       <span class="hud-pdf-doc-title" id="pdfDocTitle">Loading Document...</span>
       <span class="hud-badge hud-badge-info" id="pdfVinBadge">VIN: —</span>
       <a class="hud-btn hud-btn-xs hud-btn-secondary is-hidden" id="btnMmrLink" href="#" target="_blank" rel="noopener" title="Open Manheim MMR lookup for this VIN">MMR &#8599;</a>
@@ -54,10 +54,10 @@
 
       <div class="hud-pdf-btn-group">
         <button type="button" class="hud-btn hud-btn-xs hud-btn-primary" id="btnToggleInspector" aria-expanded="false">Search / Options</button>
-        <button type="button" class="hud-btn hud-btn-xs" id="btnRunViewerOcr" disabled title="Run server-side OCR on the currently open PDF to enable text search &amp; option highlighting">Run OCR</button>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnRunViewerOcr" disabled title="Make scanned or image-only PDFs searchable (OCR)">Run OCR</button>
         <button type="button" class="hud-btn hud-btn-xs" id="btnDownloadPdf" disabled>Download</button>
         <button type="button" class="hud-btn hud-btn-xs" id="btnPrintPdf" disabled>Print</button>
-        <a class="hud-btn hud-btn-xs" id="btnRawPdf" href="#" target="_blank" rel="noopener">Raw PDF</a>
+        <a class="hud-btn hud-btn-xs" id="btnRawPdf" href="#" target="_blank" rel="noopener">Original PDF</a>
       </div>
     </div>
   </header>
@@ -76,7 +76,7 @@
         placeholder="Paste PDF URL or bimmer.work/vin/... link"
         aria-label="Direct HTTPS PDF URL or bimmer.work link"
       >
-      <label class="hud-pdf-ocr-toggle" title="Run server-side Tesseract OCR on image-only PDFs">
+      <label class="hud-pdf-ocr-toggle" title="Make scanned or image-only PDFs searchable (OCR)">
         <input type="checkbox" id="chkUrlOcr">
         <span>Run OCR</span>
       </label>
@@ -91,7 +91,7 @@
       </div>
       <div class="hud-pdf-status-card" id="pdfLoadingState">
         <div class="hud-pdf-spinner"></div>
-        <div class="hud-pdf-status-title" id="pdfLoadingMsg">Fetching document from factory source...</div>
+        <div class="hud-pdf-status-title" id="pdfLoadingMsg">Loading window sticker / PDF...</div>
         <div class="hud-cell-sub">Text extraction runs automatically once loaded.</div>
       </div>
 
@@ -101,7 +101,7 @@
         <div class="hud-pdf-error-actions">
           <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnRetryPdf">Retry</button>
           <a class="hud-btn hud-btn-xs" id="btnErrorRawLink" href="#" target="_blank" rel="noopener">Open Direct URL</a>
-          <label class="hud-btn hud-btn-xs hud-btn-secondary is-hidden" id="btnErrorLocalPdf" for="inputLocalPdf">2. Open Saved PDF</label>
+          <label class="hud-btn hud-btn-xs hud-btn-secondary is-hidden" id="btnErrorLocalPdf" for="inputLocalPdf">Open Saved PDF</label>
         </div>
       </div>
 
@@ -120,16 +120,16 @@
       </div>
 
       <div class="hud-pdf-inspector-section">
-        <label class="hud-cell-sub" for="pdfOptionInput">Check keywords or options (comma-separated):</label>
+        <label class="hud-cell-sub" for="pdfOptionInput">Find keywords or RPO / option codes (comma-separated):</label>
         <div class="hud-pdf-query-row">
           <input
             type="text"
             class="hud-input"
             id="pdfOptionInput"
-            placeholder="e.g. sunroof, tow, leather, brembo, blind spot"
+            placeholder="e.g. sunroof, tow, Z71, leather, brembo, blind spot"
             aria-label="Option keywords to check"
           >
-          <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnRunOptionCheck">Check</button>
+          <button type="button" class="hud-btn hud-btn-primary hud-btn-xs" id="btnRunOptionCheck">Find</button>
         </div>
 
         <div class="hud-pdf-preset-bar">
@@ -148,7 +148,7 @@
         <div class="hud-pdf-raw-header">
           <span class="hud-cell-sub" id="pdfTextStats">Extracted text: pending...</span>
         </div>
-        <textarea class="hud-textarea hud-pdf-raw-text" id="pdfExtractedText" readonly placeholder="Extracted PDF text will appear here for inspection and Phase 2 analysis..."></textarea>
+        <textarea class="hud-textarea hud-pdf-raw-text" id="pdfExtractedText" readonly placeholder="Extracted searchable text from the PDF will appear here..."></textarea>
       </div>
     </aside>
   </main>

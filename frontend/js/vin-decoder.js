@@ -144,30 +144,30 @@ export function classifyNhtsaFailure(status, bodyText = "", contentType = "") {
 
     if (looksLikeMaintenance) {
         return new NhtsaDecodeError(
-            "NHTSA vPIC API is currently undergoing maintenance. Vehicle specs will resume once NHTSA is back online.",
+            "NHTSA is currently undergoing scheduled maintenance. Vehicle specs will resume once NHTSA is back online.",
             { code: "maintenance", httpStatus: status || 503 }
         );
     }
     if (status === 504) {
         return new NhtsaDecodeError(
-            "NHTSA vPIC timed out while decoding this VIN. Please retry.",
+            "NHTSA timed out while decoding this VIN. Please retry.",
             { code: "timeout", httpStatus: 504 }
         );
     }
     if (status === 503) {
         return new NhtsaDecodeError(
-            "NHTSA vPIC service is temporarily unavailable (HTTP 503). Please retry shortly.",
+            "NHTSA service is temporarily unavailable (HTTP 503). Please retry shortly.",
             { code: "upstream_error", httpStatus: 503 }
         );
     }
     if (typeof status === "number" && status > 0) {
         return new NhtsaDecodeError(
-            `NHTSA API error (HTTP ${status}).`,
+            `NHTSA decode error (HTTP ${status}).`,
             { code: "upstream_error", httpStatus: status }
         );
     }
     return new NhtsaDecodeError(
-        "Could not reach NHTSA vPIC servers. Check your internet connection or VPN/firewall.",
+        "Could not reach NHTSA servers. Check your internet connection or VPN/firewall.",
         { code: "network", httpStatus: null }
     );
 }

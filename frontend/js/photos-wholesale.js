@@ -296,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
             currentStockNumber = "";
             loadGeneration += 1;
-            setInstruction("Invalid URL. Paste a CarMax image or /car/{8-digit-stock} URL.", true);
+            setInstruction("Paste a valid CarMax photo URL or carmax.com/car/12345678 VDP link.", true);
             updateThumbnails();
         }
     }

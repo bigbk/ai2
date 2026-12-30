@@ -25,7 +25,14 @@ const LAST_LANE_SESSION_KEY = "linksai_manheim_last_lane";
 const SALE_IDS_STORAGE_KEY = "linksai_manheim_sale_ids_v1";
 const MAX_RECENT_VINS = 5;
 
-const EXCLUDED_INVENTORY_LABELS = new Set(["photos", "photos w", "pdf viewer"]);
+const EXCLUDED_INVENTORY_LABELS = new Set([
+    "photos",
+    "photos w",
+    "pdf viewer",
+    "carmax retail photos",
+    "carmax wholesale photos",
+    "pdf & option viewer",
+]);
 
 const DEFAULT_AUCTION_SITES = [
     { id: "nade", simCode: "NADE", label: "Manheim New Jersey (NADE)", url: "https://xt.lotvision.cognosos.net/nade", manheimId: "00000000-0000-0016-0000-000000000177" },
@@ -64,10 +71,10 @@ const SERVICE_LABELS = {
     nissan: "Nissan",
     infiniti: "Infiniti",
     siriusxm: "SiriusXM",
-    dealer_listing: "Dealer Listing",
-    vinwiz: "VINwiz Classic (1960–1980)",
+    dealer_listing: "Active Dealer Listing",
+    vinwiz: "Classic VIN Decoder (1960–1980)",
     shelby: "Shelby Registry",
-    stored_cr: "Stored Manheim Order # CR",
+    stored_cr: "Archived Manheim CR",
 };
 
 export function buildManheimDirectUrl(mode, vin) {
@@ -243,7 +250,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const authStatusMsg = document.getElementById("authStatusMsg");
 
     const chime = createTimerChime();
-    let baseTitle = "LINKS_AI // Auction Scanner";
+    let baseTitle = "VIN Links // Auction Scanner";
     const sharedTimer = attachSharedTabTimer({ getBaseTitle: () => baseTitle });
 
     let authRequired = false;
@@ -639,7 +646,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (run && !saleId) {
-            showToast("Tip: add today's Simulcast Sale ID for exact single-Run CR. Opening OneSearch lane list...", 4200);
+            showToast("No Simulcast Sale ID set — opening Manheim OneSearch lane list instead.", 4200);
         }
         openOneSearchLane();
     });
@@ -738,14 +745,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (service === "stored_cr") {
             openServiceModal(
-                `Stored Manheim Order # CR — ${data.vin || ""}`,
+                `Archived Manheim CR — ${data.vin || ""}`,
                 buildStoredCrFragment(data, createSpecList),
             );
             return;
         }
         if (service === "dealer_listing") {
             openServiceModal(
-                `Dealer Listing Check — ${data.vin || ""}`,
+                `Active Dealer Listing Check — ${data.vin || ""}`,
                 buildDealerListingFragment(data, createSpecList, {
                     onRefresh: () => handleServiceClick("dealer_listing", { refresh: true }),
                 }),
@@ -791,6 +798,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         btnAuthLock.classList.remove("is-hidden");
         const unlocked = isAuthenticated && Boolean(getAuthToken());
         btnAuthLock.textContent = unlocked ? "Lock" : "Unlock";
+        btnAuthLock.title = unlocked
+            ? "Session unlocked — click to lock"
+            : "Access passcode required — click to unlock";
         btnAuthLock.classList.toggle("hud-btn-primary", !unlocked);
     }
 
@@ -886,7 +896,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (verifiedLinksGrid) {
             const loading = document.createElement("div");
             loading.className = "text-muted-hud";
-            loading.textContent = `Verifying ${vehicleState.make || "OEM"} stickers & trim availability...`;
+            loading.textContent = `Checking ${vehicleState.make || "OEM"} window stickers, cached PDFs & trim...`;
             verifiedLinksGrid.replaceChildren(loading);
         }
 
@@ -956,23 +966,23 @@ document.addEventListener("DOMContentLoaded", async () => {
                         tagSpan.textContent = "CACHED PDF";
                     } else {
                         tagSpan.className = `hud-link-tag ${item.type === "PDF" ? "tag-popup" : "tag-ready"}`;
-                        tagSpan.textContent = item.type === "PDF" ? "VERIFIED PDF" : "VERIFIED";
+                        tagSpan.textContent = item.type === "PDF" ? "OEM PDF" : "OEM TRIM";
                     }
                     btn.append(labelSpan, tagSpan);
                     verifiedLinksGrid.appendChild(btn);
                 });
             } else {
-                setProbeBadge("NO OEM PDF", "hud-badge-muted");
+                setProbeBadge("NO DIRECT OEM", "hud-badge-muted");
                 const empty = document.createElement("div");
                 empty.className = "text-muted-hud";
                 empty.textContent = vehicleState.make
-                    ? `No direct ${vehicleState.make} OEM sticker/trim available for this VIN — use J.D. Power, MMR, or Manheim CR below.`
-                    : "No direct OEM sticker verified for this VIN — use universal links below.";
+                    ? `No direct ${vehicleState.make} OEM window sticker or trim feed for this VIN — use J.D. Power, Manheim MMR, or CR links below.`
+                    : "No direct OEM window sticker verified for this VIN — use universal links below.";
                 verifiedLinksGrid.appendChild(empty);
             }
 
             if (unavail.length > 0 && unavailableNote) {
-                unavailableNote.textContent = `Checked & unavailable: ${unavail.map((u) => u.title).join(", ")}`;
+                unavailableNote.textContent = `Not available for this VIN: ${unavail.map((u) => u.title).join(", ")}`;
                 unavailableNote.classList.remove("is-hidden");
             }
         } catch (err) {
@@ -1030,14 +1040,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
             syncInputsFromState();
             showNhtsaSummary("", false);
-            baseTitle = "LINKS_AI // Auction Scanner";
+            baseTitle = "VIN Links // Auction Scanner";
             sharedTimer.refreshTitle();
             if (clean.length >= 3) {
-                setActivePill("warn", wmiMake ? `${wmiMake} DETECTED // ${clean.length}/17` : `VIN ${clean.length}/17`);
+                setActivePill("ok", wmiMake ? `${wmiMake} DETECTED (${clean.length}/17)` : `ENTERING VIN (${clean.length}/17)`);
+            } else if (clean.length > 0) {
+                setActivePill("warn", `ENTERING VIN (${clean.length}/17)`);
             } else {
-                setActivePill("warn", "STANDBY // SCAN OR ENTER VIN");
+                setActivePill("ok", "READY // SCAN OR ENTER VIN");
             }
-            resetVerifiedPanel("Scan or enter a 17-character VIN to automatically check which OEM window stickers and trim lookups are available.");
+            resetVerifiedPanel("Scan or enter a 17-character VIN to auto-check OEM window stickers, cached PDFs, and verified trim.");
             return;
         }
 
@@ -1069,8 +1081,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         syncInputsFromState();
         resetVerifiedPanel(`Decoding ${clean} — checking available OEM stickers and cached PDFs...`);
 
-        setActivePill("warn", `DECODING ${clean}...`);
-        showNhtsaSummary(`Decoding ${clean} via NHTSA vPIC...`);
+        setActivePill("warn", `DECODING // ${clean}`);
+        showNhtsaSummary(`Decoding ${clean} via NHTSA...`);
         baseTitle = `${clean} // Auction Scanner`;
         sharedTimer.refreshTitle();
 
@@ -1132,14 +1144,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             const errCode = err?.code || (err?.isMaintenance ? "maintenance" : "error");
             if (errCode === "maintenance") {
                 showNhtsaSummary(
-                    `NHTSA vPIC is undergoing maintenance — stickers & links still work; fill Year/Make/Model below if needed.`
+                    `NHTSA is undergoing scheduled maintenance — OEM window stickers and VIN links remain active. Enter Year/Make/Model below if needed.`
                 );
-                setActivePill("warn", `NHTSA MAINT // ${vehicleState.make || clean}`);
+                setActivePill("warn", `NHTSA MAINTENANCE // ${vehicleState.make || clean}`);
             } else if (errCode === "offline") {
                 showNhtsaSummary(`Device offline — check connection or fill Year/Make/Model below.`);
                 setActivePill("err", `OFFLINE // ${clean}`);
             } else if (errCode === "timeout") {
-                showNhtsaSummary(`NHTSA decode timed out for ${clean} — retry or fill Year/Make/Model below.`);
+                showNhtsaSummary(`NHTSA timed out for ${clean} — retry or fill Year/Make/Model below.`);
                 setActivePill("warn", `NHTSA TIMEOUT // ${vehicleState.make || clean}`);
             } else {
                 showNhtsaSummary(`NHTSA decode error for ${clean} (${err?.message || "unavailable"}) — fill Year/Make/Model below if needed.`);
@@ -1200,10 +1212,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         Object.assign(vehicleState, { vin: "", year: "", make: "", model: "", trim: "", rawTrim: "", cylinders: "" });
         syncInputsFromState();
         showNhtsaSummary("", false);
-        baseTitle = "LINKS_AI // Auction Scanner";
+        baseTitle = "VIN Links // Auction Scanner";
         sharedTimer.refreshTitle();
-        setActivePill("warn", "STANDBY // SCAN OR ENTER VIN");
-        resetVerifiedPanel("Scan or enter a 17-character VIN to automatically check which OEM window stickers and trim lookups are available.");
+        setActivePill("ok", "READY // SCAN OR ENTER VIN");
+        resetVerifiedPanel("Scan or enter a 17-character VIN to auto-check OEM window stickers, cached PDFs, and verified trim.");
         vinInput?.focus();
     });
 
@@ -1368,10 +1380,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         loading.className = "text-muted-hud";
         loading.textContent =
             serviceId === "stored_cr"
-                ? "Checking Auction Browser stored Manheim Condition/Work Order CR registry..."
-                : refresh
-                  ? "Refreshing live dealer listings..."
-                  : "Fetching official vehicle details...";
+                ? "Checking archived Manheim CR order registry..."
+                : serviceId === "dealer_listing"
+                  ? (refresh
+                      ? "Refreshing live retail listings (Auto.dev, Visor.VIN & CarMax)..."
+                      : "Checking active retail listings (Auto.dev, Visor.VIN & CarMax)...")
+                  : "Fetching official OEM specs (1–3s)...";
         openServiceModal(`Looking up ${SERVICE_LABELS[serviceId] || serviceId}...`, loading);
         try {
             let data;

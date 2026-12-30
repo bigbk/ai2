@@ -73,14 +73,14 @@ function formatServiceName(service) {
         subaru: "Subaru",
         hyundai: "Hyundai",
         siriusxm: "SiriusXM",
-        dealer_listing: "Dealer Listing",
+        dealer_listing: "Active Dealer Listing",
         vw: "Volkswagen",
         kia: "Kia",
         nissan: "Nissan",
         infiniti: "Infiniti",
-        vinwiz: "VINwiz Classic (1960–1980)",
+        vinwiz: "Classic VIN Decoder (1960–1980)",
         shelby: "Shelby Registry",
-        stored_cr: "Stored Manheim Order # CR",
+        stored_cr: "Archived Manheim CR",
     };
     return names[service] || service.toUpperCase();
 }
@@ -390,12 +390,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (jdpStatus.blocked) {
             const mins = Math.max(1, Math.ceil((jdpStatus.cooldownSec || 60) / 60));
             badgeEl.className = "hud-badge hud-badge-warn";
-            badgeEl.textContent = "DIRECT LINK";
-            badgeEl.title = `J.D. Power server PDF in cooldown (~${mins}m left) — opens directly in browser`;
+            badgeEl.textContent = "BROWSER LINK";
+            badgeEl.title = `J.D. Power PDF builder cooling down (~${mins}m left) — opens directly on J.D. Power`;
         } else {
             badgeEl.className = "hud-badge hud-badge-ok";
             badgeEl.textContent = "1-CLICK";
-            badgeEl.title = "Server-built searchable J.D. Power PDF with auto-highlighted options";
+            badgeEl.title = "Searchable server-built J.D. Power PDF with auto-highlighted options";
         }
     }
 
@@ -407,7 +407,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.querySelectorAll("[data-jdp-status-badge]").forEach(styleJdPowerBadge);
         if (changed && nextBlocked) {
             const mins = Math.max(1, Math.ceil((nextSec || 60) / 60));
-            appendLog("warn", `J.D. Power server fetch in cooldown (~${mins}m) — link opens directly in browser.`);
+            appendLog("warn", `J.D. Power PDF builder cooling down (~${mins}m) — opens directly on J.D. Power.`);
         }
     }
 
@@ -481,10 +481,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                     "ok",
                     `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim(),
                 );
-                appendLog("ok", `Trim verified (${vin}, NHTSA + J.D. Power): ${vehicleState.trim}`);
+                appendLog("ok", `Verified Trim (${vin}): ${vehicleState.trim} (NHTSA + J.D. Power)`);
             } else if (res?.available && res.jdp_trim) {
                 const nhtsaLabel = [nhtsaTrim || nhtsaSeries, nhtsaTrim && nhtsaTrim2 ? nhtsaTrim2 : ""].filter(Boolean).join(" / ");
-                appendLog("info", `Trim left blank (${vin}) — NHTSA (${nhtsaLabel}) vs J.D. Power (${res.jdp_trim}) did not match.`);
+                appendLog("info", `Trim unverified (${vin}) — NHTSA (${nhtsaLabel}) ≠ J.D. Power (${res.jdp_trim}); left blank to avoid false filter.`);
             }
         } catch {
             // Silently keep trim blank if cross-verification is unavailable or aborted
@@ -638,7 +638,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
 
         if (matrixHeading) {
-            matrixHeading.textContent = `Make & Universal Modules // ${make === "ALL" ? "ALL BRANDS" : make} (${combined.length})`;
+            matrixHeading.textContent = `OEM & Universal Tools // ${make === "ALL" ? "ALL MAKES" : make} (${combined.length})`;
         }
         if (miniGuideBar) {
             miniGuideBar.style.display = make === "BMW" ? "flex" : "none";
@@ -683,7 +683,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const tdAct = document.createElement("td");
             const btn = document.createElement("a");
             btn.className = "hud-btn hud-btn-primary hud-btn-xs";
-            btn.textContent = row.vaultDocId ? "Open Cached" : (row.copyVin ? "Copy & Go" : "Launch");
+            btn.textContent = row.vaultDocId ? "Open PDF" : (row.copyVin ? "Copy VIN & Open" : "Open");
             btn.href = row.href || "#";
             if (row.href && !row.action && !row.service && !row.vaultDocId) {
                 btn.target = "_blank";
@@ -734,7 +734,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const manualsHeading = document.getElementById("manualsHeading");
             const manualsList = linksConfig.ownersManuals || [];
             if (manualsHeading) {
-                manualsHeading.textContent = `Vehicle Owner's Manuals (${manualsList.length} Brands)`;
+                manualsHeading.textContent = `OEM Owner's Manuals (${manualsList.length} Makes)`;
             }
             if (manualsGrid) {
                 manualsGrid.replaceChildren();
@@ -751,9 +751,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             const activeMakeNow = currentNHTSAMake || vehicleState.make || makeSelect?.value || "ALL";
             applyMakeSelection(activeMakeNow);
             updateSearchLinks();
-            appendLog("ok", "Loaded modular registry from ./data/links.json.");
+            appendLog("ok", "Tool directory ready.");
         } catch (err) {
-            appendLog("err", `Could not load ./data/links.json: ${err.message}`);
+            appendLog("err", `Could not load tool directory: ${err.message}`);
         }
     }
 
@@ -792,7 +792,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         serviceModalBody.replaceChildren();
 
         if (service === "dealer_listing") {
-            serviceModalTitle.textContent = `Dealer Listing Check — ${data.vin || ""}`;
+            serviceModalTitle.textContent = `Active Dealer Listing Check — ${data.vin || ""}`;
             serviceModalBody.appendChild(
                 buildDealerListingFragment(data, createSpecList, {
                     onRefresh: () => handleServiceClick("dealer_listing", { refresh: true }),
@@ -814,7 +814,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (service === "stored_cr") {
-            serviceModalTitle.textContent = `Stored Manheim Order # CR — ${data.vin || ""}`;
+            serviceModalTitle.textContent = `Archived Manheim CR — ${data.vin || ""}`;
             serviceModalBody.appendChild(buildStoredCrFragment(data, createSpecList));
             return;
         }
@@ -1092,7 +1092,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (nhtsaRawArea) nhtsaRawArea.value = `Decoding ${vin} via NHTSA...`;
         showSummary(`Decoding ${vin} via NHTSA...`);
         setActivePill("warn", `DECODING // ${vin}`);
-        appendLog("info", `Decoding ${vin} via NHTSA vPIC API...`);
+        appendLog("info", `Decoding ${vin} via NHTSA...`);
 
         try {
             const result = await decodeVinBatch(vin, { signal: ctrl.signal });
@@ -1176,14 +1176,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             if (errCode === "maintenance") {
                 if (nhtsaRawArea) {
-                    nhtsaRawArea.value = `NHTSA vPIC API is currently undergoing maintenance (HTTP ${err?.httpStatus || 503}).\nMake-specific sticker links and server-side lookups remain available.`;
+                    nhtsaRawArea.value = `NHTSA is currently undergoing scheduled maintenance (HTTP ${err?.httpStatus || 503}).\nOEM window stickers and VIN links remain available.`;
                 }
                 showSummary(
-                    `NHTSA vPIC is currently undergoing maintenance — your VIN is valid and make-specific sticker links still work. Full vehicle specs will resume automatically once NHTSA is back online.`
+                    `NHTSA is undergoing scheduled maintenance — OEM window stickers and VIN links remain active. Enter Year/Make/Model below if needed.`
                 );
                 setActivePill("warn", `NHTSA MAINTENANCE // ${wmiMake || vin}`);
                 reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA maintenance", vin);
-                appendLog("warn", `NHTSA vPIC undergoing maintenance (${vin}) — WMI make & OEM links remain active.`);
+                appendLog("warn", `NHTSA undergoing scheduled maintenance (${vin}) — make detection & OEM links remain active.`);
             } else if (errCode === "offline") {
                 if (nhtsaRawArea) nhtsaRawArea.value = `Offline — could not decode VIN ${vin}.\n${err.message}`;
                 showSummary(`You appear to be offline — check your internet connection and press Enter to retry.`);
@@ -1191,7 +1191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 appendLog("err", `Device offline while decoding ${vin}.`);
             } else if (errCode === "timeout") {
                 if (nhtsaRawArea) nhtsaRawArea.value = `NHTSA timed out for VIN: ${vin}.\n${err.message}`;
-                showSummary(`NHTSA vPIC timed out for ${vin} — press Enter to retry.`);
+                showSummary(`NHTSA timed out for ${vin} — press Enter to retry.`);
                 setActivePill("warn", `NHTSA TIMEOUT // ${vin}`);
                 reportClientMetric("vin_decode", "nhtsa_vpic", "NHTSA timeout", vin);
                 appendLog("warn", `NHTSA timed out for ${vin}.`);
@@ -1233,7 +1233,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 nhtsaRawArea.value = "";
                 nhtsaRawArea.classList.add("is-hidden");
             }
-            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Show Full Fields";
+            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Full NHTSA Data";
             showSummary("", false);
         }
     }
@@ -1254,9 +1254,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 nhtsaRawArea.value = "";
                 nhtsaRawArea.classList.add("is-hidden");
             }
-            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Show Full Fields";
+            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Full NHTSA Data";
             showSummary("", false);
-            setActivePill("ok", "STANDBY // ENTER 17-CHAR VIN");
+            setActivePill("ok", "READY // SCAN OR ENTER VIN");
             if (makeSelect) makeSelect.value = "ALL";
             renderModuleMatrix();
             return;
@@ -1271,9 +1271,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 nhtsaRawArea.value = "";
                 nhtsaRawArea.classList.add("is-hidden");
             }
-            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Show Full Fields";
+            if (btnToggleRawNhtsa) btnToggleRawNhtsa.textContent = "Full NHTSA Data";
             showSummary("", false);
-            setActivePill("warn", `TYPING VIN (${vinValue.length}/17)`);
+            setActivePill("warn", `ENTERING VIN (${vinValue.length}/17)`);
             if (makeSelect) makeSelect.value = "ALL";
             renderModuleMatrix();
             updateSearchLinks();
@@ -1289,12 +1289,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (detectedMake) {
             applyMakeSelection(detectedMake);
             if (vinValue.length < 17) {
-                setActivePill("ok", `WMI DETECTED // ${detectedMake}`);
+                setActivePill("ok", `${detectedMake} DETECTED (${vinValue.length}/17)`);
             }
         } else if (vinValue.length < 17) {
             if (makeSelect) makeSelect.value = "ALL";
             renderModuleMatrix();
-            setActivePill("warn", `CHECKING WMI (${vinValue.substring(0, 3)}...)`);
+            setActivePill("warn", `ENTERING VIN (${vinValue.length}/17)`);
         }
 
         updateSearchLinks();
@@ -1403,7 +1403,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     btnToggleRawNhtsa?.addEventListener("click", () => {
         if (!nhtsaRawArea) return;
         const hidden = nhtsaRawArea.classList.toggle("is-hidden");
-        btnToggleRawNhtsa.textContent = hidden ? "Show Full Fields" : "Hide Full Fields";
+        btnToggleRawNhtsa.textContent = hidden ? "Full NHTSA Data" : "Hide NHTSA Data";
     });
 
     document.getElementById("btnToggleManuals")?.addEventListener("click", (e) => {
@@ -1533,12 +1533,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         loading.textContent =
             service === "dealer_listing"
                 ? (refresh
-                    ? "Refreshing live dealership listings (Auto.dev + Visor.VIN + CarMax)..."
-                    : "Checking dealership listings (cached 72h / Auto.dev + Visor.VIN + CarMax)...")
+                    ? "Refreshing live retail listings (Auto.dev, Visor.VIN & CarMax)..."
+                    : "Checking active retail listings (Auto.dev, Visor.VIN & CarMax)...")
                 : service === "stored_cr"
-                  ? "Checking Auction Browser stored Manheim Condition/Work Order CR registry..."
-                  : "Checking factory records (usually takes 1–3 seconds)...";
-        openServiceModal(`Looking up ${serviceLabel} Details...`, loading);
+                  ? "Checking archived Manheim CR order registry..."
+                  : "Fetching official OEM specs (1–3s)...";
+        openServiceModal(`Looking up ${serviceLabel}...`, loading);
 
         try {
             let data;
@@ -1840,9 +1840,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 row.append(d, n);
                 changelogBody.appendChild(row);
             });
-            appendLog("info", "Loaded changelog from ./updates.json.");
         } catch (err) {
-            changelogBody.textContent = `Could not load updates.json (${err.message}).`;
+            changelogBody.textContent = `Could not load updates (${err.message}).`;
         }
     });
     document.getElementById("btnCloseChangelog")?.addEventListener("click", () => {
@@ -1869,7 +1868,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     document.getElementById("btnClearLog")?.addEventListener("click", () => {
         if (execLogBody) execLogBody.replaceChildren();
-        if (execLastMsg) execLastMsg.textContent = "Execution log cleared.";
+        if (execLastMsg) execLastMsg.textContent = "Activity log cleared.";
     });
 
     // 6:20 Timer synced to Tab Title + Background-Safe Worker + Mild Timeout Chime
@@ -2181,9 +2180,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         btnAuthLock.classList.remove("is-hidden");
         btnAuthLock.classList.toggle("hud-btn-primary", !isAuthenticated);
-        btnAuthLock.textContent = isAuthenticated ? "Unlocked" : "Unlock";
+        btnAuthLock.textContent = isAuthenticated ? "Lock" : "Unlock";
         btnAuthLock.title = isAuthenticated
-            ? "Session unlocked — click to lock or switch passcode"
+            ? "Session unlocked — click to lock"
             : "Access passcode required — click to unlock";
     }
 

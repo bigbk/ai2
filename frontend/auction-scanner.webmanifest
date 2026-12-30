@@ -1,8 +1,8 @@
 {
   "id": "./auction-scanner.html",
-  "name": "LINKS_AI // Auction Scanner",
-  "short_name": "Auction Scan",
-  "description": "Mobile-first Auction VIN scanner with auto-verified window stickers, OEM trims, Lot Vision, Manheim OVE/Simulcast CR links, and Black Book values.",
+  "name": "VIN Links // Auction Scanner",
+  "short_name": "Auction Scanner",
+  "description": "Mobile-first Auction VIN scanner with OEM window stickers, verified trims, Lot Vision, Manheim OVE/Simulcast CR links, and Black Book values.",
   "start_url": "./auction-scanner.html",
   "scope": "./",
   "display": "standalone",

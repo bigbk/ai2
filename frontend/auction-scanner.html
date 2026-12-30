@@ -10,8 +10,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Auction Scan">
-  <title>LINKS_AI // Auction Scanner</title>
+  <meta name="apple-mobile-web-app-title" content="Auction Scanner">
+  <title>VIN Links // Auction Scanner</title>
   <link rel="manifest" href="./auction-scanner.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
@@ -31,7 +31,7 @@
         <a class="hud-btn hud-btn-secondary hud-btn-xs hud-as-back-btn" id="btnBackToMain" href="./index.html" data-carry-app="./index.html" title="Go back to Main VIN Links page" aria-label="Back to Main Page">&#8592; Main Page</a>
         <div class="hud-as-brand">
           <span class="hud-pulse-dot" id="apiStatusDot"></span>
-          <span class="hud-as-brand-title"><span class="hud-as-brand-prefix">LINKS_AI // </span>AUCTION SCANNER</span>
+          <span class="hud-as-brand-title"><span class="hud-as-brand-prefix">VIN LINKS // </span>AUCTION SCANNER</span>
         </div>
       </div>
       <div class="hud-as-top-actions">
@@ -58,23 +58,23 @@
           placeholder="Scan or enter 17-char VIN..."
           aria-label="VIN Search Input"
         >
-        <button type="button" class="hud-btn" id="btnDecodeVin">Go</button>
+        <button type="button" class="hud-btn" id="btnDecodeVin">Decode</button>
         <button type="button" class="hud-btn hud-btn-xs" id="btnClearVin" title="Clear VIN">&times;</button>
       </div>
 
       <div class="hud-as-status-row">
         <div class="hud-active-vehicle" id="activeVehiclePill">
           <span class="hud-pulse-dot"></span>
-          <span>STANDBY // SCAN OR ENTER VIN</span>
+          <span>READY // SCAN OR ENTER VIN</span>
         </div>
         <button
           type="button"
           class="hud-btn hud-btn-secondary hud-btn-xs hud-btn-cfx"
           id="btnCfxHistory"
           data-action="cfx_history"
-          title="CFX History report — available only for partnered dealer inventory vehicles"
+          title="CFX History report — active participating dealer inventory only"
         >
-          CFX History <span class="hud-btn-note">Partner Inv. Only</span>
+          CFX History <span class="hud-btn-note">Dealer Inv. Only</span>
         </button>
       </div>
 
@@ -86,51 +86,51 @@
   <main class="hud-as-workspace">
 
     <!-- 1. Auto-Verified Stickers & Trim + Universal Links -->
-    <section class="hud-panel" aria-label="Verified Stickers, Trim and Universal Tools">
+    <section class="hud-panel" aria-label="OEM Window Stickers, Verified Trim and Universal Tools">
       <div class="hud-panel-header">
-        <h2 class="hud-panel-title">Verified Stickers &amp; Trim</h2>
+        <h2 class="hud-panel-title">OEM Window Stickers &amp; Verified Trim</h2>
         <span class="hud-badge hud-badge-muted" id="probeStatusBadge">ENTER VIN</span>
       </div>
 
       <div class="hud-as-trim-banner is-hidden" id="verifiedTrimBanner"></div>
       <div class="hud-as-verified-grid" id="verifiedLinksGrid">
-        <div class="text-muted-hud">Scan or enter a 17-character VIN to automatically check which OEM window stickers and trim lookups are available.</div>
+        <div class="text-muted-hud">Scan or enter a 17-character VIN to auto-check OEM window stickers, cached PDFs, and verified trim.</div>
       </div>
       <div class="hud-as-unavailable-note is-hidden" id="unavailableNote"></div>
 
-      <div class="hud-as-subsection-label">Universal Quick Links</div>
+      <div class="hud-as-subsection-label">Universal Valuation &amp; PDF Tools</div>
       <div class="hud-as-quick-grid">
         <a class="hud-btn hud-btn-secondary hud-as-action-btn" href="#" data-action="jdpower_sticker" data-pdf="true" data-doc-title="J.D. Power Window Sticker">
           <span>J.D. Power Window Sticker</span>
           <span class="hud-link-tag tag-popup">PDF</span>
         </a>
         <a class="hud-btn hud-btn-secondary hud-as-action-btn" href="#" data-action="manheim_mmr">
-          <span>MMR Data (Manheim)</span>
+          <span>Manheim MMR</span>
           <span class="hud-link-tag">LOGIN</span>
         </a>
         <a class="hud-btn hud-as-action-btn" href="./pdf-viewer.html" data-carry-app="./pdf-viewer.html" target="_blank" rel="noopener">
-          <span>PDF Viewer &amp; Option Scanner</span>
+          <span>PDF &amp; Option Viewer</span>
           <span class="hud-link-tag tag-popup">PDF</span>
         </a>
       </div>
     </section>
 
-    <!-- 2. Manheim Inventory / CR, Lane/Run & Lot Vision Locator -->
-    <section class="hud-panel" aria-label="Manheim Inventory, Lane and Run Search, Condition Reports and Lot Vision">
+    <!-- 2. Manheim CR, Lane/Run & Lot Vision Locator -->
+    <section class="hud-panel" aria-label="Manheim Condition Reports, Lane and Run Search, and Lot Vision">
       <div class="hud-panel-header">
-        <h2 class="hud-panel-title">Manheim Inventory, Lane/Run &amp; Lot Vision</h2>
-        <span class="hud-badge hud-badge-warn">LOGIN ON DEVICE</span>
+        <h2 class="hud-panel-title">Manheim CR, Lane/Run &amp; Lot Vision</h2>
+        <span class="hud-badge hud-badge-warn">MANHEIM LOGIN</span>
       </div>
 
       <div class="hud-as-lotvision-row">
         <select class="hud-select hud-as-lot-select" id="lotVisionSelect" aria-label="Select Current Auction Location"></select>
         <button type="button" class="hud-btn hud-btn-primary" id="btnOpenLotVision" title="Copy VIN and open selected Lot Vision site">
-          Find on Lot Vision &#8599;
+          Locate in Lot Vision &#8599;
         </button>
       </div>
-      <div class="hud-cell-sub" id="lotVisionHint">Select your current auction location once (saved on device) for both Lot Vision and Lane/Run Search.</div>
+      <div class="hud-cell-sub" id="lotVisionHint">Saved auction location applies to both Lot Vision GPS and Lane/Run lookups.</div>
 
-      <div class="hud-as-subsection-label">Search Sale by Lane &amp; Run (No VIN Required)</div>
+      <div class="hud-as-subsection-label">Simulcast &amp; OneSearch by Lane / Run (No VIN Needed)</div>
       <form class="hud-as-lane-form" id="manheimLaneRunForm" autocomplete="off">
         <div class="hud-as-lane-row">
           <input type="text" class="hud-input hud-as-lane-input" id="manheimLaneInput" inputmode="numeric" maxlength="4" placeholder="Lane #" aria-label="Lane Number">
@@ -139,49 +139,49 @@
         </div>
         <div class="hud-as-lane-row hud-as-lane-row-secondary">
           <input type="text" class="hud-input hud-as-saleid-input" id="manheimSaleIdInput" inputmode="numeric" maxlength="10" placeholder="Simulcast Sale ID (e.g. 177442)" aria-label="Simulcast Sale ID for exact Run CR">
-          <a class="hud-btn hud-btn-xs" href="https://simulcast.manheim.com/simulcast/showBuyerSales.do" target="_blank" rel="noopener" title="Open Manheim Simulcast Sales list to see today's Sale ID">
-            Sales &#8599;
+          <a class="hud-btn hud-btn-xs" href="https://simulcast.manheim.com/simulcast/showBuyerSales.do" target="_blank" rel="noopener" title="Open Manheim Simulcast Sales list to view today's Sale ID">
+            Sale IDs &#8599;
           </a>
-          <button type="submit" class="hud-btn hud-btn-primary" id="btnManheimLaneSearch" title="Open exact Run CR (with Sale ID) or OneSearch Lane list (with Sale Date)">
-            Open Run CR / Lane &#8599;
+          <button type="submit" class="hud-btn hud-btn-primary" id="btnManheimLaneSearch" title="Open exact Run CR (with Sale ID) or OneSearch Lane list">
+            Open Run CR &#8599;
           </button>
-          <button type="button" class="hud-btn hud-btn-secondary" id="btnManheimOneSearchLane" title="Open Manheim OneSearch filtered by Auction, Sale Date & Lane">
-            OneSearch Lane &#8599;
+          <button type="button" class="hud-btn hud-btn-secondary" id="btnManheimOneSearchLane" title="Browse Manheim OneSearch filtered by Auction, Sale Date & Lane">
+            Browse Lane &#8599;
           </button>
         </div>
       </form>
-      <div class="hud-cell-sub" id="manheimLaneHint">Enter today's <strong>Sale ID</strong> once (saved per auction) to jump straight to an exact <strong>Lane + Run CR</strong>. Without a Sale ID, opens OneSearch filtered by Auction + Sale Date + Lane.</div>
+      <div class="hud-cell-sub" id="manheimLaneHint">Save today's Simulcast <strong>Sale ID</strong> once per auction to open an exact <strong>Lane + Run CR</strong>. Without a Sale ID, opens the Manheim OneSearch lane list.</div>
 
-      <div class="hud-as-subsection-label">Manheim Direct Inventory &amp; Condition Report (VIN)</div>
+      <div class="hud-as-subsection-label">Manheim VDP &amp; Condition Reports (By VIN)</div>
       <div class="hud-as-quick-grid">
         <a class="hud-btn hud-btn-primary hud-as-action-btn" href="#" data-action="manheim_search" data-copy-vin="true">
-          <span>Manheim Search (All Channels)</span>
+          <span>Manheim Keyword Search</span>
           <span class="hud-link-tag tag-ready">VIN</span>
         </a>
         <button type="button" class="hud-btn hud-btn-primary hud-as-action-btn" data-manheim-mode="vdp">
-          <span>Manheim Direct VDP (Auto)</span>
-          <span class="hud-link-tag tag-ready">AUTO</span>
+          <span>Manheim VDP</span>
+          <span class="hud-link-tag tag-ready">VDP</span>
         </button>
         <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" data-manheim-mode="simulcast">
-          <span>Simulcast CR / Details</span>
+          <span>Simulcast CR</span>
           <span class="hud-link-tag tag-ready">CR</span>
         </button>
         <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" data-manheim-mode="ove">
-          <span>OVE CR / Details</span>
+          <span>OVE CR</span>
           <span class="hud-link-tag tag-ready">CR</span>
         </button>
-        <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" id="btnStoredOrderCr" data-service="stored_cr" title="Query Auction Browser stored CR link by Manheim Work/Condition Order # (works after sold cars leave active search)">
-          <span>Stored Order # CR (Sold)</span>
-          <span class="hud-link-tag tag-popup">ORDER #</span>
+        <button type="button" class="hud-btn hud-btn-secondary hud-as-action-btn" id="btnStoredOrderCr" data-service="stored_cr" title="Look up archived Manheim Condition Report by Work/Condition Order # after a sold listing expires">
+          <span>Archived CR by Order # (Sold)</span>
+          <span class="hud-link-tag tag-popup">POP-UP</span>
         </button>
       </div>
     </section>
 
-    <!-- 3. Shared Vehicle Search & CarMax Filters (Synced with index.html via vehicle-search.js) -->
-    <section class="hud-panel" aria-label="Vehicle Search and CarMax Filters">
+    <!-- 3. Shared Vehicle Comps & CarMax Filters (Synced with index.html via vehicle-search.js) -->
+    <section class="hud-panel" aria-label="Vehicle Comps and CarMax Filters">
       <div class="hud-panel-header">
-        <h2 class="hud-panel-title">Vehicle Search &amp; CarMax Filters</h2>
-        <button type="button" class="hud-btn hud-btn-xs" id="btnToggleFilters">Toggle Filters</button>
+        <h2 class="hud-panel-title">Vehicle Comps &amp; CarMax Filters</h2>
+        <button type="button" class="hud-btn hud-btn-xs" id="btnToggleFilters">Show / Hide</button>
       </div>
       <div class="hud-collapse-body is-hidden" id="searchFieldsBody">
         <input type="text" class="hud-input" id="fYear" placeholder="Year (e.g., 2022)" aria-label="Year">
@@ -203,9 +203,9 @@
         <ul class="hud-link-list" id="blackBookList"></ul>
       </section>
 
-      <section class="hud-sidebar" aria-label="General Inventory Research">
+      <section class="hud-sidebar" aria-label="Retail Comps &amp; Listing Research">
         <div class="hud-panel-header">
-          <h2 class="hud-panel-title">General Inventory Research</h2>
+          <h2 class="hud-panel-title">Retail Comps &amp; Listing Research</h2>
         </div>
         <ul class="hud-link-list" id="generalInventoryList"></ul>
       </section>
@@ -213,7 +213,7 @@
 
     <div class="hud-as-footer-nav">
       <a class="hud-btn hud-btn-secondary hud-as-action-btn" id="btnFooterBackToMain" href="./index.html" data-carry-app="./index.html">
-        <span>&#8592; Back to Main Page (Full VIN Links Hub)</span>
+        <span>&#8592; Back to Main Page</span>
         <span class="hud-link-tag tag-ready">MAIN</span>
       </a>
     </div>
@@ -237,7 +237,7 @@
   <div class="hud-modal-backdrop" id="vinScannerModal" role="dialog" aria-modal="true" aria-labelledby="scannerTitle">
     <div class="hud-modal-dialog">
       <div class="hud-panel-header">
-        <h2 class="hud-panel-title" id="scannerTitle">Camera VIN Scanner (Barcode / Text)</h2>
+        <h2 class="hud-panel-title" id="scannerTitle">VIN Scanner (Barcode, QR &amp; OCR)</h2>
         <button type="button" class="hud-btn hud-btn-xs" id="btnCloseScanner">Close &times;</button>
       </div>
       <div class="hud-modal-body">
@@ -248,13 +248,13 @@
         <div class="hud-scanner-status" id="scannerStatus">Starting camera...</div>
         <div class="hud-scanner-controls">
           <button type="button" class="hud-btn hud-btn-primary" id="btnScannerOcr">Read VIN Text</button>
-          <button type="button" class="hud-btn" id="btnScannerPhoto" title="Pick a sticker photo or paste screenshot (Ctrl+V)">Pick Photo</button>
+          <button type="button" class="hud-btn" id="btnScannerPhoto" title="Upload a sticker photo or paste screenshot (Ctrl+V)">Upload Photo</button>
           <input type="file" id="scannerFileInput" accept="image/*" class="is-hidden">
-          <button type="button" class="hud-chip is-active" id="btnScannerAutoOcr" aria-pressed="true">Auto Text: ON</button>
-          <button type="button" class="hud-chip is-active" id="btnScannerOrientLock" aria-pressed="true" title="Lock screen orientation while camera is open">Orient Lock: ON</button>
-          <button type="button" class="hud-btn" id="btnScannerReticle" title="Switch guide frame for horizontal or vertical barcodes">Guide: Horz</button>
+          <button type="button" class="hud-chip is-active" id="btnScannerAutoOcr" aria-pressed="true">Auto OCR: ON</button>
+          <button type="button" class="hud-chip is-active" id="btnScannerOrientLock" aria-pressed="true" title="Lock screen orientation while camera is open">Lock Screen: ON</button>
+          <button type="button" class="hud-btn" id="btnScannerReticle" title="Switch guide frame for horizontal or vertical barcodes">Guide: Horizontal</button>
           <button type="button" class="hud-btn" id="btnScannerZoom">Zoom: 1x</button>
-          <button type="button" class="hud-btn is-hidden" id="btnScannerTorch" aria-pressed="false">Light</button>
+          <button type="button" class="hud-btn is-hidden" id="btnScannerTorch" aria-pressed="false">Flash</button>
           <button type="button" class="hud-btn hud-btn-primary is-hidden" id="btnScannerUseVin">Use VIN</button>
         </div>
       </div>
@@ -269,7 +269,7 @@
         <button type="button" class="hud-btn hud-btn-xs" id="btnCloseAuthModal">Close &times;</button>
       </div>
       <form class="hud-modal-body" id="authForm">
-        <div class="text-muted-hud">Enter the access passcode once to unlock verified stickers and OEM trim lookups on this device.</div>
+        <div class="text-muted-hud">Enter the team passcode once to unlock OEM window stickers, trim verification, and server lookups for 30 days on this device.</div>
         <div class="hud-input-group">
           <input type="password" id="authPasscodeInput" class="hud-input" placeholder="Enter access passcode..." autocomplete="current-password" required>
           <button type="submit" class="hud-btn hud-btn-primary" id="btnSubmitAuth">Unlock</button>

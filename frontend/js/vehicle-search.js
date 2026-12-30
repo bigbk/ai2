@@ -567,7 +567,7 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
                 aVdp.target = "_blank";
                 aVdp.rel = "noopener";
                 aVdp.className = "hud-btn hud-btn-primary hud-btn-xs";
-                aVdp.textContent = `Open ${item.source === "CarMax" ? "CarMax" : "Dealer"} Listing ↗`;
+                aVdp.textContent = `Open ${item.source === "CarMax" ? "CarMax" : "Dealer"} VDP ↗`;
                 actionRow.appendChild(aVdp);
             }
             const cfxUrl = safeExternalHttpUrl(item.cfx_url);
@@ -633,7 +633,7 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
         visorNote.textContent =
             visorSrc.status === "listed"
                 ? "Visor.VIN match included above."
-                : "Visor.VIN requires browser session — cross-check directly:";
+                : "Cross-check historical & active listings directly on Visor.VIN:";
 
         const aVisor = document.createElement("a");
         aVisor.href = visorUrl;
@@ -661,9 +661,9 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
             const fmt = Number.isNaN(parsed.getTime())
                 ? String(data.checked_at_utc).slice(0, 16).replace("T", " ")
                 : parsed.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-            tsNote.textContent = `Cached up to 72h • Checked ${fmt}`;
+            tsNote.textContent = `72h Cache • Checked ${fmt}`;
         } else {
-            tsNote.textContent = "Cached up to 72h to save API lookups";
+            tsNote.textContent = "72h Cache to save API lookups";
         }
         cacheRow.appendChild(tsNote);
 
@@ -760,7 +760,7 @@ export function buildVinwizFragment(data, createSpecList) {
     badge.className = decoded ? "hud-badge hud-badge-ok" : "hud-badge hud-badge-warn";
     badge.textContent = decoded
         ? `CLASSIC VIN DECODED${data?.vin_format ? ` // ${data.vin_format}` : ""}`
-        : "CLASSIC FORMAT NOT RECOGNIZED BY VINWIZ";
+        : "CLASSIC VIN FORMAT NOT RECOGNIZED";
     frag.appendChild(badge);
 
     const rows = [];
@@ -1094,13 +1094,13 @@ export function buildStoredCrFragment(data, createSpecList) {
     if (found) {
         badge.className = "hud-badge hud-badge-ok";
         badge.textContent = workOrder
-            ? `STORED CR FOUND // ORDER #${workOrder}`
+            ? `ARCHIVED CR FOUND // ORDER #${workOrder}`
             : condOrder
-              ? "STORED CR FOUND // CONDITION ORDER"
-              : "STORED CR FOUND // MANHEIM ARCHIVE";
+              ? "ARCHIVED CR FOUND // CONDITION ORDER"
+              : "ARCHIVED CR FOUND // MANHEIM ARCHIVE";
     } else {
         badge.className = "hud-badge hud-badge-warn";
-        badge.textContent = "NOT IN STORED CR REGISTRY";
+        badge.textContent = "NO ARCHIVED CR ON FILE";
     }
     frag.appendChild(badge);
 
@@ -1117,8 +1117,8 @@ export function buildStoredCrFragment(data, createSpecList) {
         aOpen.rel = "noopener";
         aOpen.className = "hud-btn hud-btn-primary";
         aOpen.textContent = workOrder
-            ? `Open Stored Manheim CR (Order #${workOrder}) ↗`
-            : "Open Stored Manheim CR ↗";
+            ? `Open Manheim CR (Order #${workOrder}) ↗`
+            : "Open Manheim CR ↗";
         topActions.appendChild(aOpen);
 
         if (workOrder) {
@@ -1184,7 +1184,7 @@ export function buildStoredCrFragment(data, createSpecList) {
         note.className = "hud-cell-sub";
         note.style.marginTop = "6px";
         note.textContent =
-            "Opens insightcr.manheim.com / inspectionreport.manheim.com directly by stored order ID (Manheim login required), bypassing expired post-sale VDP links.";
+            "Opens Manheim's direct Condition Report by archived Work/Condition Order # (Manheim login required), even after post-sale VDP links expire.";
         frag.appendChild(note);
     } else {
         const msg = document.createElement("div");
@@ -1192,9 +1192,9 @@ export function buildStoredCrFragment(data, createSpecList) {
         msg.style.marginTop = "6px";
         const countPart =
             Number(data?.total_stored_crs) > 0
-                ? ` (${Number(data.total_stored_crs).toLocaleString()} stored Manheim CR orders checked)`
+                ? ` (${Number(data.total_stored_crs).toLocaleString()} archived Manheim CR orders checked)`
                 : "";
-        msg.textContent = `No stored Manheim Condition/Work Order CR link was found in the Auction Browser registry for ${cleanVin || "this VIN"}${countPart}.`;
+        msg.textContent = `No archived Manheim Condition/Work Order CR link was found for ${cleanVin || "this VIN"}${countPart}.`;
         frag.appendChild(msg);
 
         const actions = document.createElement("div");
