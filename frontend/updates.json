@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-30",
+    "note": "Updated 'Get Retail Pricing (AutoTempest)' with a mileage & un-decoded specs pop-up prompt before redirecting or estimating, and added 'Get Wholesale Market Value' right below it to calculate sold-comp wholesale valuations from Auction Browser with a pop-up for mileage, un-decoded drivetrain/trim, CR grade, AutoCheck history, and value-added tracked options."
+  },
+  {
+    "date": "2026-12-30",
     "note": "Fixed NHTSA + J.D. Power trim cross-verification on cold on-demand J.D. Power stickers (preventing 15s client timeout cutoffs and proxy double-waits) and added support for mid-year .5 designations (e.g. 2026.5 Nissan Rogue SV), Dodge R/T, VW ID.4, Honda Auto suffixes, Audi S/PHEV badges, Mercedes -4M, Genesis 2.5T, and GMC Pro trims."
   },
   {

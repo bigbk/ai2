@@ -17,6 +17,7 @@
         { "label": "CarsDirect", "href": "https://www.carsdirect.com/", "site": "carsdirect", "tag": "1-CLICK", "tagClass": "tag-ready" },
         { "label": "Active Dealer Listing Check", "service": "dealer_listing", "tag": "POP-UP", "tagClass": "tag-popup" },
         { "label": "Get Retail Pricing (AutoTempest)", "service": "autotempest_retail", "tag": "POP-UP", "tagClass": "tag-popup" },
+        { "label": "Get Wholesale Market Value", "service": "wholesale_value", "tag": "POP-UP", "tagClass": "tag-popup" },
         { "label": "Retail Photos", "href": "./photos.html" },
         { "label": "Wholesale Photos", "href": "./photos-wholesale.html" },
         { "label": "AC History (AutoCheck)", "action": "carmax_ac_history", "tag": "VIN", "tagClass": "tag-ready" },

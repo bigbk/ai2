@@ -1606,3 +1606,1085 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
 
     return frag;
 }
+
+const AUTOTEMPEST_MAKE_MAP = Object.freeze({
+    chevy: "chevrolet",
+    mercedes: "mercedesbenz",
+    "mercedes-benz": "mercedesbenz",
+    "mercedes benz": "mercedesbenz",
+    "mercedes-b": "mercedesbenz",
+    "mercedes b": "mercedesbenz",
+    vw: "volkswagen",
+    "land rover": "landrover",
+    "alfa romeo": "alfaromeo",
+    "aston martin": "astonmartin",
+    "rolls-royce": "rollsroyce",
+    "rolls royce": "rollsroyce",
+});
+
+export const WHOLESALE_TRACKED_OPTIONS = Object.freeze([
+    { id: "panoramic_roof", label: "Panoramic Sunroof" },
+    { id: "sunroof", label: "Sunroof / Moonroof" },
+    { id: "leather", label: "Leather / Suede" },
+    { id: "third_row", label: "3rd Row / Quad Seats" },
+    { id: "tech_pkg", label: "Tech / 360° Cam / HUD" },
+    { id: "driver_assist", label: "Adaptive Cruise / Driver Assist" },
+    { id: "navigation", label: "Navigation" },
+    { id: "ventilated_seats", label: "Heated / Cooled Seats" },
+    { id: "premium_audio", label: "Premium Audio" },
+    { id: "sport_package", label: "Sport / Appearance Pkg" },
+    { id: "wheels", label: "Upgraded Wheels" },
+    { id: "tow_package", label: "Tow Package" },
+    { id: "hardtop_softtop", label: "Hard Top / Convertible" },
+    { id: "rear_entertainment", label: "Rear Entertainment / DVD" },
+    { id: "air_suspension", label: "Air Suspension" },
+    { id: "seat_massagers", label: "Massaging Seats" },
+]);
+
+const CARMAX_OPT_TO_WHOLESALE_OPT = Object.freeze({
+    "panoramic-sunroof": "panoramic_roof",
+    "sunroof(s)": "sunroof",
+    "leather-seats": "leather",
+    "leather-&-suede-seats": "leather",
+    "3rd-rear-seat": "third_row",
+    "navigation-system": "navigation",
+    "premium-sound": "premium_audio",
+    "20-inch-plus-wheels": "wheels",
+    "hard-top": "hardtop_softtop",
+    "soft-top": "hardtop_softtop",
+    "dvd-video-system": "rear_entertainment",
+    "blu-ray-video-system": "rear_entertainment",
+});
+
+/**
+ * Parse user mileage text ('45000', '45,000', '45k', '45.5k') into a positive integer (0 if invalid).
+ */
+export function parseMileageInput(raw) {
+    const s = String(raw ?? "").trim();
+    if (!s) return 0;
+    const kMatch = s.match(/^(\d+(?:\.\d+)?)\s*k$/i);
+    if (kMatch) {
+        const val = Math.round(parseFloat(kMatch[1]) * 1000);
+        return Number.isFinite(val) && val > 0 && val < 900000 ? val : 0;
+    }
+    const digits = s.replace(/[^0-9.]/g, "");
+    if (!digits) return 0;
+    const val = Math.round(parseFloat(digits));
+    return Number.isFinite(val) && val > 0 && val < 900000 ? val : 0;
+}
+
+/**
+ * Detect whether NHTSA / OEM decoding unambiguously resolved the vehicle's drivetrain.
+ * Ambiguous strings like NHTSA truck '2WD/4WD' or 'Not Applicable' return `decoded: false`
+ * so the pop-up asks the user whether the vehicle is AWD/4WD vs 2WD.
+ */
+export function normalizeDecodedDrivetrain(driveType = "", trim = "", model = "") {
+    const checkBlob = (raw) => {
+        const txt = String(raw || "").trim();
+        if (!txt || /^not\s+applicable$/i.test(txt)) return null;
+        const hasAwd =
+            /\b(?:AWD|All[\s-]*Wheel|4MATIC|xDrive|quattro|SH-AWD|4MOTION|S-AWC|Symmetrical\s+AWD|e-?AWD|ALL4)\b/i.test(
+                txt,
+            );
+        const has4wd = /\b(?:4WD|4[\s-]*Wheel\s+Drive|4x4|e-?4WD)\b/i.test(txt);
+        const hasFwd = /\b(?:FWD|Front[\s-]*Wheel)\b/i.test(txt);
+        const hasRwd = /\b(?:RWD|Rear[\s-]*Wheel|sDrive)\b/i.test(txt);
+        const has2wd = /\b(?:2WD|4x2|Two[\s-]*Wheel)\b/i.test(txt);
+        const anyAwd4wd = hasAwd || has4wd;
+        const any2wd = hasFwd || hasRwd || has2wd;
+        if (anyAwd4wd && any2wd) {
+            return { ambiguous: true };
+        }
+        if (has4wd) return { decoded: true, code: "4wd", bucket: "awd", label: "4WD" };
+        if (hasAwd) return { decoded: true, code: "awd", bucket: "awd", label: "AWD" };
+        if (hasFwd) return { decoded: true, code: "fwd", bucket: "2wd", label: "FWD" };
+        if (hasRwd) return { decoded: true, code: "rwd", bucket: "2wd", label: "RWD" };
+        if (has2wd) return { decoded: true, code: "2wd", bucket: "2wd", label: "2WD" };
+        return null;
+    };
+
+    const fromDrive = checkBlob(driveType);
+    if (fromDrive && !fromDrive.ambiguous) return fromDrive;
+    const fromTrimModel = checkBlob(`${trim || ""} ${model || ""}`);
+    if (fromTrimModel && !fromTrimModel.ambiguous) return fromTrimModel;
+    return { decoded: false, code: "", bucket: "", label: "" };
+}
+
+/**
+ * Normalize (make, model, trim) and build a CarMax-comparable clean-title dealer AutoTempest search URL
+ * synchronously on the client so direct browser redirects open cleanly inside user click gestures.
+ */
+export function buildAutotempestCleanDealerUrl({
+    year = "",
+    make = "",
+    model = "",
+    trim = "",
+    mileage = 0,
+    drivetrain = "",
+    radiusMiles = 35000,
+    zip = "21162",
+} = {}) {
+    const rawMk = String(make || "").trim().toLowerCase();
+    const mkSlug = AUTOTEMPEST_MAKE_MAP[rawMk] || rawMk.replace(/[^a-z0-9]/g, "");
+
+    const rawMd = String(model || "").trim();
+    let cleanTr = extractDefinitiveTrim(trim, rawMd)
+        .replace(/\b(?:bright\s+theme|dark\s+theme|appearance\s+package|package|pkg)\b/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (/wrangler/i.test(rawMd)) {
+        cleanTr = cleanTr.replace(/^\s*unlimited\s+/i, "").trim();
+    }
+
+    const mdWords = rawMd
+        .split(/\s+/)
+        .filter(
+            (w) =>
+                w &&
+                !["FWD", "AWD", "RWD", "4WD", "2WD", "4X4", "4X2", "4C", "6C", "8C", "4D", "2D", "SUV", "SEDAN"].includes(
+                    w.toUpperCase(),
+                ),
+        );
+    const mdBase = mdWords.join(" ").trim();
+    const mdLow = mdBase.toLowerCase();
+    let mdSlug = mdLow.replace(/[^a-z0-9]/g, "");
+    let extraTrimPrefix = "";
+
+    if (mkSlug === "bmw") {
+        const mBmw = mdLow.match(/^m?([234578])\d{2}[a-z]*\b/);
+        if (mBmw) {
+            mdSlug = `${mBmw[1]}series`;
+            extraTrimPrefix = mdWords[0] || "";
+        }
+    } else if (mkSlug === "mercedesbenz") {
+        const mMb = mdLow.match(/^(gla|glb|glc|gle|gls|cla|cls|slc|slk|eqb|eqe|eqs|[acegs])(?:[\s-]*\d{2,3}[a-z0-9]*)?\b/);
+        if (mMb) {
+            const cls = mMb[1];
+            mdSlug = cls.startsWith("eq") ? cls : `${cls}class`;
+            if (/\d{2,3}/.test(mdBase)) extraTrimPrefix = mdBase;
+        }
+    } else if (mkSlug === "lexus") {
+        const mLx = mdLow.match(/^(rx|nx|es|is|gs|ls|gx|lx|tx|ux|rc|lc)[\s-]*(\d{3}[a-z]*)\b/);
+        if (mLx) {
+            mdSlug = mLx[1];
+            const numTok = mLx[2].toUpperCase();
+            if (!cleanTr.toLowerCase().includes(numTok.toLowerCase())) {
+                extraTrimPrefix = numTok;
+            }
+        }
+    }
+
+    const trimKw =
+        extraTrimPrefix && !cleanTr.toLowerCase().includes(extraTrimPrefix.toLowerCase())
+            ? `${extraTrimPrefix} ${cleanTr}`.trim()
+            : cleanTr;
+
+    if (!mkSlug && !mdSlug) return "https://www.autotempest.com/";
+
+    const params = new URLSearchParams();
+    if (mkSlug) params.set("make", mkSlug);
+    if (mdSlug) params.set("model", mdSlug);
+    params.set("zip", String(zip || "21162"));
+    params.set("localization", "country");
+
+    const cleanYear = String(year || "").replace(/[^0-9]/g, "");
+    if (/^\d{4}$/.test(cleanYear)) {
+        params.set("minyear", cleanYear);
+        params.set("maxyear", cleanYear);
+    }
+
+    const miNum = typeof mileage === "number" ? Math.round(mileage) : parseMileageInput(mileage);
+    if (miNum > 0) {
+        const rad = Math.max(5000, Number(radiusMiles) || 35000);
+        const floorM = miNum >= 2500 ? 1000 : 0;
+        const loM = Math.max(floorM, miNum - rad);
+        const hiM = miNum + rad;
+        params.set("minmiles", String(loM));
+        params.set("maxmiles", String(hiM));
+    }
+
+    params.set("title", "clean");
+    params.set("saleby", "dealer");
+
+    const drvLow = String(drivetrain || "").trim().toLowerCase();
+    if (["fwd", "rwd", "awd", "4wd"].includes(drvLow)) {
+        params.set("drive", drvLow);
+    }
+    if (trimKw) {
+        params.set("trim_kw", trimKw);
+    }
+    return `https://www.autotempest.com/results?${params.toString()}`;
+}
+
+function createHudFieldLabel(text, required = false) {
+    const lbl = document.createElement("div");
+    lbl.className = "hud-sidebar-label";
+    lbl.style.marginBottom = "4px";
+    lbl.textContent = required ? `${text} *` : text;
+    return lbl;
+}
+
+function createTogglePillButton(label, active = false) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `hud-btn hud-btn-xs ${active ? "hud-btn-primary" : "hud-btn-secondary"}`;
+    btn.style.fontSize = "11px";
+    btn.style.padding = "3px 8px";
+    btn.textContent = label;
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+    return btn;
+}
+
+function setTogglePillActive(btn, active) {
+    btn.className = `hud-btn hud-btn-xs ${active ? "hud-btn-primary" : "hud-btn-secondary"}`;
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+}
+
+/**
+ * Pre-redirect / pre-estimate pop-up form for AutoTempest Retail Pricing.
+ * Prompts for required Mileage (plus Drivetrain/Trim only if not already decoded from VIN)
+ * before redirecting to AutoTempest or querying the Auction Browser server.
+ */
+export function buildAutotempestRetailPromptFragment(
+    state,
+    createSpecList,
+    { onOpenRedirect, onFetchEstimate } = {},
+) {
+    const frag = document.createDocumentFragment();
+    const s = state && typeof state === "object" ? state : {};
+    const drvInfo = normalizeDecodedDrivetrain(s.driveType, s.trim, s.model);
+
+    const summaryRows = [];
+    const vehTitle = [s.year, s.make, s.model, s.trim].filter(Boolean).join(" ").trim();
+    if (vehTitle) summaryRows.push(["Decoded Vehicle", vehTitle, true]);
+    if (s.vin && /^[A-HJ-NPR-Z0-9]{17}$/.test(s.vin)) summaryRows.push(["VIN", s.vin]);
+    if (drvInfo.decoded) summaryRows.push(["Decoded Drivetrain", drvInfo.label]);
+    if (summaryRows.length) {
+        frag.appendChild(createSpecList(summaryRows));
+    }
+
+    const formBox = document.createElement("div");
+    formBox.style.display = "flex";
+    formBox.style.flexDirection = "column";
+    formBox.style.gap = "10px";
+    formBox.style.marginTop = "8px";
+
+    // 1. Required Mileage Input + quick presets
+    const miGroup = document.createElement("div");
+    miGroup.appendChild(createHudFieldLabel("Vehicle Mileage (mi)", true));
+    const miRow = document.createElement("div");
+    miRow.style.display = "flex";
+    miRow.style.flexWrap = "wrap";
+    miRow.style.gap = "6px";
+    miRow.style.alignItems = "center";
+
+    const miInput = document.createElement("input");
+    miInput.type = "text";
+    miInput.inputMode = "numeric";
+    miInput.className = "hud-input font-mono";
+    miInput.style.width = "165px";
+    miInput.placeholder = "e.g. 42,500 or 42.5k";
+    miInput.setAttribute("aria-label", "Vehicle Mileage");
+    const initMi = parseMileageInput(s.mileage);
+    if (initMi > 0) miInput.value = initMi.toLocaleString();
+    miRow.appendChild(miInput);
+
+    ["20k", "40k", "60k", "80k", "100k"].forEach((preset) => {
+        const chip = createTogglePillButton(preset, false);
+        chip.addEventListener("click", () => {
+            const pVal = parseMileageInput(preset);
+            if (pVal > 0) miInput.value = pVal.toLocaleString();
+            errMsg.style.display = "none";
+        });
+        miRow.appendChild(chip);
+    });
+    miGroup.appendChild(miRow);
+    formBox.appendChild(miGroup);
+
+    // 2. Trim input ONLY when Trim was not already decoded/verified
+    let trimInput = null;
+    if (!String(s.trim || "").trim()) {
+        const trGroup = document.createElement("div");
+        trGroup.appendChild(createHudFieldLabel("Trim (Not Verified from VIN — Optional)"));
+        trimInput = document.createElement("input");
+        trimInput.type = "text";
+        trimInput.className = "hud-input";
+        trimInput.style.maxWidth = "260px";
+        trimInput.placeholder = s.rawTrim ? `e.g. ${String(s.rawTrim).slice(0, 36)}` : "e.g. SV, Limited, R/T";
+        trGroup.appendChild(trimInput);
+        formBox.appendChild(trGroup);
+    }
+
+    // 3. Drivetrain selector ONLY when Drivetrain was not decoded from VIN
+    let selectedDrv = drvInfo.decoded ? drvInfo.code : String(s.manualDrivetrain || "").toLowerCase();
+    if (!drvInfo.decoded) {
+        const drvGroup = document.createElement("div");
+        drvGroup.appendChild(createHudFieldLabel("Drivetrain (Not Decoded from VIN)"));
+        const drvRow = document.createElement("div");
+        drvRow.style.display = "flex";
+        drvRow.style.flexWrap = "wrap";
+        drvRow.style.gap = "6px";
+        const drvChoices = [
+            { code: "", label: "Any / Unknown" },
+            { code: "awd", label: "AWD" },
+            { code: "4wd", label: "4WD / 4x4" },
+            { code: "fwd", label: "FWD" },
+            { code: "rwd", label: "RWD" },
+        ];
+        const drvBtns = new Map();
+        drvChoices.forEach((ch) => {
+            const btn = createTogglePillButton(ch.label, selectedDrv === ch.code);
+            btn.addEventListener("click", () => {
+                selectedDrv = ch.code;
+                drvBtns.forEach((b, k) => setTogglePillActive(b, k === selectedDrv));
+            });
+            drvBtns.set(ch.code, btn);
+            drvRow.appendChild(btn);
+        });
+        drvGroup.appendChild(drvRow);
+        formBox.appendChild(drvGroup);
+    }
+
+    const errMsg = document.createElement("div");
+    errMsg.className = "font-mono";
+    errMsg.style.color = "#ff6b81";
+    errMsg.style.fontSize = "11.5px";
+    errMsg.style.display = "none";
+    formBox.appendChild(errMsg);
+
+    const collectValues = () => {
+        const miles = parseMileageInput(miInput.value);
+        if (miles <= 0) {
+            errMsg.textContent = "Please enter the vehicle's mileage (e.g. 42,500 or 42.5k).";
+            errMsg.style.display = "block";
+            miInput.focus();
+            return null;
+        }
+        errMsg.style.display = "none";
+        const effTrim = String((trimInput ? trimInput.value : s.trim) || "").trim();
+        return {
+            mileage: miles,
+            trim: effTrim,
+            drivetrain: selectedDrv,
+        };
+    };
+
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.flexWrap = "wrap";
+    actions.style.gap = "8px";
+    actions.style.marginTop = "4px";
+
+    const btnRedirect = document.createElement("button");
+    btnRedirect.type = "button";
+    btnRedirect.className = "hud-btn hud-btn-primary";
+    btnRedirect.textContent = "Open AutoTempest Comps ↗";
+    btnRedirect.addEventListener("click", () => {
+        const vals = collectValues();
+        if (!vals) return;
+        onOpenRedirect?.(vals);
+    });
+    actions.appendChild(btnRedirect);
+
+    if (typeof onFetchEstimate === "function") {
+        const btnEst = document.createElement("button");
+        btnEst.type = "button";
+        btnEst.className = "hud-btn hud-btn-secondary";
+        btnEst.textContent = "Estimate via Auction Browser";
+        btnEst.addEventListener("click", () => {
+            const vals = collectValues();
+            if (!vals) return;
+            onFetchEstimate(vals);
+        });
+        actions.appendChild(btnEst);
+    }
+
+    miInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+            ev.preventDefault();
+            const vals = collectValues();
+            if (!vals) return;
+            if (typeof onOpenRedirect === "function") onOpenRedirect(vals);
+        }
+    });
+
+    formBox.appendChild(actions);
+
+    const hint = document.createElement("div");
+    hint.className = "hud-cell-sub";
+    hint.textContent =
+        "Filters AutoTempest to nationwide clean-title dealer listings within ±35,000 miles, or estimates snapped retail price & 85% wholesale cap via your Auction Browser server.";
+    formBox.appendChild(hint);
+
+    frag.appendChild(formBox);
+    setTimeout(() => miInput.focus(), 40);
+    return frag;
+}
+
+/**
+ * Query Auction Browser's Wholesale Market Value estimator:
+ *   1) On desktop workstations, probes `127.0.0.1:8787/health` (750ms) and posts directly to
+ *      `127.0.0.1:8787/api/v1/market/estimate`.
+ *   2) Otherwise posts to LinksAI backend `/api/v1/wholesale_estimate`, which relays via
+ *      `local_ai_agent.py` to `127.0.0.1:8787` or evaluates directly against `auction_warehouse.db`.
+ */
+export async function fetchWholesaleMarketEstimate(query, fetchApiJsonFn, { signal } = {}) {
+    const q = query && typeof query === "object" ? query : {};
+    const cleanVin = String(q.vin || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const payload = {
+        vin: /^[A-HJ-NPR-Z0-9]{17}$/.test(cleanVin) ? cleanVin : "",
+        year: String(q.year || "").trim(),
+        make: String(q.make || "").trim(),
+        model: String(q.model || "").trim(),
+        trim: String(q.trim || "").trim(),
+        drivetrain: String(q.drivetrain || "").trim(),
+        mileage: String(q.mileage || "").trim(),
+        crScore:
+            q.crScore !== null && q.crScore !== undefined && String(q.crScore).trim() !== ""
+                ? Number(q.crScore)
+                : null,
+        acGroup: String(q.acGroup || "Clean").trim() || "Clean",
+        adjMmr:
+            q.adjMmr !== null && q.adjMmr !== undefined && Number(q.adjMmr) > 0
+                ? Number(q.adjMmr)
+                : null,
+        cmbg:
+            q.cmbg !== null && q.cmbg !== undefined && Number(q.cmbg) > 0
+                ? Number(q.cmbg)
+                : null,
+        options: Array.isArray(q.options) ? q.options : [],
+        customOptionUsd: Number(q.customOptionUsd) || 0,
+        scope: String(q.scope || "auto").trim() || "auto",
+    };
+
+    let probeLocalBridge = false;
+    let bridgeHeaders = { "Content-Type": "application/json" };
+    if (typeof window !== "undefined") {
+        const isTouchHttpsDevice =
+            window.location?.protocol === "https:" &&
+            (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+                (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+                Boolean(window.matchMedia?.("(pointer: coarse)")?.matches));
+        let forceBridge = false;
+        try {
+            forceBridge = localStorage.getItem("linksai_enable_local_bridge") === "1";
+            const bKey = (localStorage.getItem("linksai_bridge_key") || "").trim();
+            if (bKey) bridgeHeaders["X-Bridge-Key"] = bKey;
+        } catch {
+            forceBridge = false;
+        }
+        probeLocalBridge = !isTouchHttpsDevice || forceBridge;
+    }
+
+    if (probeLocalBridge) {
+        const hCtrl = new AbortController();
+        const onAbortH = () => hCtrl.abort();
+        signal?.addEventListener?.("abort", onAbortH, { once: true });
+        const hTimer = setTimeout(() => hCtrl.abort(), 750);
+        let bridgeAlive = false;
+        try {
+            const hHeaders = bridgeHeaders["X-Bridge-Key"] ? { "X-Bridge-Key": bridgeHeaders["X-Bridge-Key"] } : {};
+            const hResp = await fetch("http://127.0.0.1:8787/health", {
+                signal: hCtrl.signal,
+                mode: "cors",
+                headers: hHeaders,
+            });
+            bridgeAlive = hResp.ok;
+        } catch {
+            bridgeAlive = false;
+        } finally {
+            clearTimeout(hTimer);
+            signal?.removeEventListener?.("abort", onAbortH);
+        }
+
+        if (bridgeAlive && !signal?.aborted) {
+            const eCtrl = new AbortController();
+            const onAbortE = () => eCtrl.abort();
+            signal?.addEventListener?.("abort", onAbortE, { once: true });
+            const eTimer = setTimeout(() => eCtrl.abort(), 12000);
+            try {
+                const eResp = await fetch("http://127.0.0.1:8787/api/v1/market/estimate", {
+                    method: "POST",
+                    signal: eCtrl.signal,
+                    mode: "cors",
+                    headers: bridgeHeaders,
+                    body: JSON.stringify(payload),
+                });
+                if (eResp.ok) {
+                    const eJson = await eResp.json();
+                    if (eJson?.ok) {
+                        return { ...eJson, bridgeConnected: true, via: "local_bridge" };
+                    }
+                }
+            } catch {
+                // Fall back to LinksAI backend relay
+            } finally {
+                clearTimeout(eTimer);
+                signal?.removeEventListener?.("abort", onAbortE);
+            }
+        }
+    }
+
+    return await fetchApiJsonFn("/api/v1/wholesale_estimate", 16000, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal,
+    });
+}
+
+/**
+ * Pre-lookup pop-up form for Auction Browser Wholesale Market Value.
+ * Asks ONLY for un-decoded vehicle specs (Mileage, Drivetrain if not decoded, Trim if not verified,
+ * CR Grade, AutoCheck Accidents) plus value-adding options tracked in Auction Browser.
+ */
+export function buildWholesaleValuePromptFragment(
+    state,
+    createSpecList,
+    { selectedCarMaxOpts = [], onSubmit } = {},
+) {
+    const frag = document.createDocumentFragment();
+    const s = state && typeof state === "object" ? state : {};
+    const drvInfo = normalizeDecodedDrivetrain(s.driveType, s.trim, s.model);
+
+    const summaryRows = [];
+    const vehTitle = [s.year, s.make, s.model, s.trim].filter(Boolean).join(" ").trim();
+    if (vehTitle) summaryRows.push(["Decoded Vehicle", vehTitle, true]);
+    if (s.vin && /^[A-HJ-NPR-Z0-9]{17}$/.test(s.vin)) summaryRows.push(["VIN", s.vin]);
+    const decodedBadges = [
+        drvInfo.decoded ? `Drivetrain: ${drvInfo.label}` : "",
+        s.cylinders ? `${s.cylinders} cyl` : "",
+        s.fuelType ? s.fuelType : "",
+    ].filter(Boolean);
+    if (decodedBadges.length) {
+        summaryRows.push(["VIN Specs", decodedBadges.join(" • ")]);
+    }
+    if (summaryRows.length) {
+        frag.appendChild(createSpecList(summaryRows));
+    }
+
+    const formBox = document.createElement("div");
+    formBox.style.display = "flex";
+    formBox.style.flexDirection = "column";
+    formBox.style.gap = "9px";
+    formBox.style.marginTop = "8px";
+
+    // 1. Mileage (Required) + CR Score row
+    const topGrid = document.createElement("div");
+    topGrid.style.display = "flex";
+    topGrid.style.flexWrap = "wrap";
+    topGrid.style.gap = "10px";
+
+    const miCol = document.createElement("div");
+    miCol.style.flex = "1 1 165px";
+    miCol.appendChild(createHudFieldLabel("Mileage (mi)", true));
+    const miInput = document.createElement("input");
+    miInput.type = "text";
+    miInput.inputMode = "numeric";
+    miInput.className = "hud-input font-mono";
+    miInput.style.width = "100%";
+    miInput.placeholder = "e.g. 42,500 or 42.5k";
+    miInput.setAttribute("aria-label", "Vehicle Mileage");
+    const initMi = parseMileageInput(s.mileage);
+    if (initMi > 0) miInput.value = initMi.toLocaleString();
+    miCol.appendChild(miInput);
+    topGrid.appendChild(miCol);
+
+    const crCol = document.createElement("div");
+    crCol.style.flex = "1 1 180px";
+    crCol.appendChild(createHudFieldLabel("CR Grade (1.0–5.0)"));
+    const crWrap = document.createElement("div");
+    crWrap.style.display = "flex";
+    crWrap.style.flexWrap = "wrap";
+    crWrap.style.gap = "5px";
+    crWrap.style.alignItems = "center";
+
+    const crInput = document.createElement("input");
+    crInput.type = "text";
+    crInput.inputMode = "decimal";
+    crInput.className = "hud-input font-mono";
+    crInput.style.width = "72px";
+    crInput.placeholder = "4.0";
+    crInput.setAttribute("aria-label", "Condition Report Grade");
+    if (s.crScore) crInput.value = String(s.crScore);
+    crWrap.appendChild(crInput);
+
+    ["4.5", "4.0", "3.5", "3.0", "2.5"].forEach((grade) => {
+        const gBtn = createTogglePillButton(grade, String(s.crScore || "") === grade);
+        gBtn.addEventListener("click", () => {
+            crInput.value = grade;
+        });
+        crWrap.appendChild(gBtn);
+    });
+    crCol.appendChild(crWrap);
+    topGrid.appendChild(crCol);
+    formBox.appendChild(topGrid);
+
+    // 2. Ask Drivetrain ONLY if not decoded from VIN
+    let selectedDrv = drvInfo.decoded ? drvInfo.code : String(s.manualDrivetrain || "").toLowerCase();
+    if (!drvInfo.decoded && !selectedDrv) {
+        if (selectedCarMaxOpts.includes("4wdawd")) selectedDrv = "awd";
+        else if (selectedCarMaxOpts.includes("2wd")) selectedDrv = "2wd";
+    }
+    if (!drvInfo.decoded) {
+        const drvGroup = document.createElement("div");
+        drvGroup.appendChild(createHudFieldLabel("Drivetrain (Not Decoded from VIN — Value Impact)"));
+        const drvRow = document.createElement("div");
+        drvRow.style.display = "flex";
+        drvRow.style.flexWrap = "wrap";
+        drvRow.style.gap = "6px";
+        const drvChoices = [
+            { code: "", label: "Unknown / Base" },
+            { code: "awd", label: "AWD / 4WD" },
+            { code: "2wd", label: "2WD (FWD / RWD)" },
+        ];
+        const drvBtns = new Map();
+        drvChoices.forEach((ch) => {
+            const btn = createTogglePillButton(ch.label, selectedDrv === ch.code);
+            btn.addEventListener("click", () => {
+                selectedDrv = ch.code;
+                drvBtns.forEach((b, k) => setTogglePillActive(b, k === selectedDrv));
+            });
+            drvBtns.set(ch.code, btn);
+            drvRow.appendChild(btn);
+        });
+        drvGroup.appendChild(drvRow);
+        formBox.appendChild(drvGroup);
+    }
+
+    // 3. Ask Trim ONLY if not already verified/entered
+    let trimInput = null;
+    if (!String(s.trim || "").trim()) {
+        const trGroup = document.createElement("div");
+        trGroup.appendChild(createHudFieldLabel("Trim (Not Verified from VIN — Optional)"));
+        trimInput = document.createElement("input");
+        trimInput.type = "text";
+        trimInput.className = "hud-input";
+        trimInput.style.maxWidth = "260px";
+        trimInput.placeholder = s.rawTrim ? `e.g. ${String(s.rawTrim).slice(0, 36)}` : "e.g. SV, Limited, R/T";
+        trGroup.appendChild(trimInput);
+        formBox.appendChild(trGroup);
+    }
+
+    // 4. AutoCheck / Accident History
+    let selectedAc = String(s.acGroup || "Clean");
+    const acGroupEl = document.createElement("div");
+    acGroupEl.appendChild(createHudFieldLabel("AutoCheck / Accident History"));
+    const acRow = document.createElement("div");
+    acRow.style.display = "flex";
+    acRow.style.flexWrap = "wrap";
+    acRow.style.gap = "6px";
+    const acBtns = new Map();
+    [
+        { id: "Clean", label: "Clean (0 Acc)" },
+        { id: "1 Acc", label: "1 Accident" },
+        { id: "2+ Acc", label: "2+ Accidents" },
+    ].forEach((ch) => {
+        const btn = createTogglePillButton(ch.label, selectedAc === ch.id);
+        btn.addEventListener("click", () => {
+            selectedAc = ch.id;
+            acBtns.forEach((b, k) => setTogglePillActive(b, k === selectedAc));
+        });
+        acBtns.set(ch.id, btn);
+        acRow.appendChild(btn);
+    });
+    acGroupEl.appendChild(acRow);
+    formBox.appendChild(acGroupEl);
+
+    // 5. Value-Added Options Tracked in Auction Browser
+    const activeOpts = new Set(Array.isArray(s.wholesaleOptions) ? s.wholesaleOptions : []);
+    if (!activeOpts.size && Array.isArray(selectedCarMaxOpts)) {
+        selectedCarMaxOpts.forEach((cmOpt) => {
+            const mapped = CARMAX_OPT_TO_WHOLESALE_OPT[cmOpt];
+            if (mapped) activeOpts.add(mapped);
+        });
+    }
+    if (activeOpts.has("panoramic_roof")) activeOpts.delete("sunroof");
+
+    const optsGroup = document.createElement("div");
+    optsGroup.appendChild(createHudFieldLabel("Value-Added Options (Tracked in Auction Browser)"));
+    const optsGrid = document.createElement("div");
+    optsGrid.style.display = "flex";
+    optsGrid.style.flexWrap = "wrap";
+    optsGrid.style.gap = "5px";
+    const optBtns = new Map();
+
+    WHOLESALE_TRACKED_OPTIONS.forEach((opt) => {
+        const btn = createTogglePillButton(opt.label, activeOpts.has(opt.id));
+        btn.addEventListener("click", () => {
+            if (activeOpts.has(opt.id)) {
+                activeOpts.delete(opt.id);
+            } else {
+                activeOpts.add(opt.id);
+                if (opt.id === "panoramic_roof" && activeOpts.has("sunroof")) {
+                    activeOpts.delete("sunroof");
+                    const sBtn = optBtns.get("sunroof");
+                    if (sBtn) setTogglePillActive(sBtn, false);
+                } else if (opt.id === "sunroof" && activeOpts.has("panoramic_roof")) {
+                    activeOpts.delete("panoramic_roof");
+                    const pBtn = optBtns.get("panoramic_roof");
+                    if (pBtn) setTogglePillActive(pBtn, false);
+                }
+            }
+            setTogglePillActive(btn, activeOpts.has(opt.id));
+        });
+        optBtns.set(opt.id, btn);
+        optsGrid.appendChild(btn);
+    });
+    optsGroup.appendChild(optsGrid);
+    formBox.appendChild(optsGroup);
+
+    // 6. Optional MMR & Max Bid / CMBG anchors
+    const anchorRow = document.createElement("div");
+    anchorRow.style.display = "flex";
+    anchorRow.style.flexWrap = "wrap";
+    anchorRow.style.gap = "10px";
+
+    const mmrCol = document.createElement("div");
+    mmrCol.style.flex = "1 1 135px";
+    mmrCol.appendChild(createHudFieldLabel("Adj. MMR $ (Optional)"));
+    const mmrInput = document.createElement("input");
+    mmrInput.type = "text";
+    mmrInput.inputMode = "numeric";
+    mmrInput.className = "hud-input font-mono";
+    mmrInput.style.width = "100%";
+    mmrInput.placeholder = "e.g. 21,400";
+    if (s.adjMmr) mmrInput.value = String(s.adjMmr);
+    mmrCol.appendChild(mmrInput);
+
+    const cmbgCol = document.createElement("div");
+    cmbgCol.style.flex = "1 1 135px";
+    cmbgCol.appendChild(createHudFieldLabel("Max Bid / CMBG $ (Opt.)"));
+    const cmbgInput = document.createElement("input");
+    cmbgInput.type = "text";
+    cmbgInput.inputMode = "numeric";
+    cmbgInput.className = "hud-input font-mono";
+    cmbgInput.style.width = "100%";
+    cmbgInput.placeholder = "Win % check";
+    if (s.cmbg) cmbgInput.value = String(s.cmbg);
+    cmbgCol.appendChild(cmbgInput);
+
+    anchorRow.append(mmrCol, cmbgCol);
+    formBox.appendChild(anchorRow);
+
+    const errMsg = document.createElement("div");
+    errMsg.className = "font-mono";
+    errMsg.style.color = "#ff6b81";
+    errMsg.style.fontSize = "11.5px";
+    errMsg.style.display = "none";
+    formBox.appendChild(errMsg);
+
+    const submitForm = () => {
+        const miles = parseMileageInput(miInput.value);
+        if (miles <= 0) {
+            errMsg.textContent = "Please enter the vehicle's mileage (e.g. 42,500 or 42.5k).";
+            errMsg.style.display = "block";
+            miInput.focus();
+            return;
+        }
+        let crVal = null;
+        const rawCr = String(crInput.value || "").trim();
+        if (rawCr) {
+            const parsedCr = parseFloat(rawCr);
+            if (!Number.isFinite(parsedCr) || parsedCr < 0.5 || parsedCr > 5.5) {
+                errMsg.textContent = "CR Grade should be between 1.0 and 5.0 (or leave blank).";
+                errMsg.style.display = "block";
+                crInput.focus();
+                return;
+            }
+            crVal = Number(parsedCr.toFixed(1));
+        }
+        errMsg.style.display = "none";
+        const parseUsd = (txt) => {
+            const n = parseMileageInput(txt);
+            return n > 0 ? n : null;
+        };
+        const effTrim = String((trimInput ? trimInput.value : s.trim) || "").trim();
+        onSubmit?.({
+            mileage: miles,
+            trim: effTrim,
+            drivetrain: selectedDrv,
+            crScore: crVal,
+            acGroup: selectedAc,
+            options: [...activeOpts],
+            adjMmr: parseUsd(mmrInput.value),
+            cmbg: parseUsd(cmbgInput.value),
+        });
+    };
+
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.flexWrap = "wrap";
+    actions.style.gap = "8px";
+    actions.style.marginTop = "4px";
+
+    const btnCalc = document.createElement("button");
+    btnCalc.type = "button";
+    btnCalc.className = "hud-btn hud-btn-primary";
+    btnCalc.textContent = "Calculate Wholesale Market Value";
+    btnCalc.addEventListener("click", submitForm);
+    actions.appendChild(btnCalc);
+    formBox.appendChild(actions);
+
+    [miInput, crInput, mmrInput, cmbgInput].forEach((inp) => {
+        inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+                ev.preventDefault();
+                submitForm();
+            }
+        });
+    });
+
+    frag.appendChild(formBox);
+
+    // Optional silent background pre-fill from local Auction Browser bridge if this exact VIN is in warehouse
+    if (
+        typeof window !== "undefined" &&
+        s.vin &&
+        /^[A-HJ-NPR-Z0-9]{17}$/.test(s.vin) &&
+        (!initMi || !s.crScore)
+    ) {
+        const isTouchHttpsDevice =
+            window.location?.protocol === "https:" &&
+            (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+                Boolean(window.matchMedia?.("(pointer: coarse)")?.matches));
+        if (!isTouchHttpsDevice) {
+            const pCtrl = new AbortController();
+            const pTimer = setTimeout(() => pCtrl.abort(), 750);
+            fetch(`http://127.0.0.1:8787/api/v1/market/vin/${encodeURIComponent(s.vin)}`, {
+                signal: pCtrl.signal,
+                mode: "cors",
+            })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((j) => {
+                    const lead = Array.isArray(j?.appearances) && j.appearances.length ? j.appearances[0] : null;
+                    if (!lead) return;
+                    if (!miInput.value && Number(lead.mileage) > 0) {
+                        miInput.value = Number(lead.mileage).toLocaleString();
+                    }
+                    const crCand = j?.conditionReport?.crScore ?? lead.cr_score;
+                    if (!crInput.value && crCand !== null && crCand !== undefined && Number(crCand) > 0) {
+                        crInput.value = Number(crCand).toFixed(1);
+                    }
+                    if (!mmrInput.value && Number(lead.adj_mmr) > 0) {
+                        mmrInput.value = Math.round(Number(lead.adj_mmr)).toLocaleString();
+                    }
+                    if (!cmbgInput.value && Number(lead.effective_max_bid || lead.cmbg) > 0) {
+                        cmbgInput.value = Math.round(Number(lead.effective_max_bid || lead.cmbg)).toLocaleString();
+                    }
+                })
+                .catch(() => {})
+                .finally(() => clearTimeout(pTimer));
+        }
+    }
+
+    setTimeout(() => miInput.focus(), 40);
+    return frag;
+}
+
+/**
+ * Render Auction Browser's Wholesale Market Value result fragment with sold auction comps,
+ * IQR range, MMR spread, value-added option breakdown, win probability, and Edit Inputs button.
+ */
+export function buildWholesaleValueResultFragment(data, createSpecList, { onEditInputs } = {}) {
+    const frag = document.createDocumentFragment();
+    const est = data?.estimate && typeof data.estimate === "object" ? data.estimate : null;
+    const inp = data?.input && typeof data.input === "object" ? data.input : {};
+    const hammer = Number(est?.predictedHammer) || 0;
+    const compCount = Number(est?.compCount) || 0;
+    const conf = String(est?.confidence || "").trim();
+
+    const badge = document.createElement("span");
+    if (hammer > 0) {
+        badge.className = `hud-badge ${conf === "High" ? "hud-badge-ok" : conf === "Medium" ? "hud-badge-info" : "hud-badge-warn"}`;
+        badge.textContent = `EST. WHOLESALE VALUE // $${hammer.toLocaleString()} (${compCount} SOLD COMPS${conf ? ` • ${conf.toUpperCase()}` : ""})`;
+    } else if (data?.bridgeConnected === false && !data?.warehouseDirect) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "AUCTION BROWSER OFFLINE";
+    } else {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "NO MATCHING WHOLESALE COMPS";
+    }
+    frag.appendChild(badge);
+
+    const topBar = document.createElement("div");
+    topBar.style.display = "flex";
+    topBar.style.flexWrap = "wrap";
+    topBar.style.gap = "8px";
+    topBar.style.margin = "8px 0";
+
+    if (typeof onEditInputs === "function") {
+        const btnEdit = document.createElement("button");
+        btnEdit.type = "button";
+        btnEdit.className = "hud-btn hud-btn-secondary hud-btn-xs";
+        btnEdit.textContent = "← Edit Mileage / Options";
+        btnEdit.addEventListener("click", onEditInputs);
+        topBar.appendChild(btnEdit);
+    }
+
+    if (inp.vin && /^[A-HJ-NPR-Z0-9]{17}$/.test(inp.vin)) {
+        const aMmr = document.createElement("a");
+        aMmr.href = `https://mmr.manheim.com/?WT.svl=m_uni_hdr_buy&vin=${encodeURIComponent(inp.vin)}`;
+        aMmr.target = "_blank";
+        aMmr.rel = "noopener";
+        aMmr.className = "hud-btn hud-btn-secondary hud-btn-xs";
+        aMmr.textContent = "Open Manheim MMR ↗";
+        topBar.appendChild(aMmr);
+    }
+    if (topBar.childNodes.length) {
+        frag.appendChild(topBar);
+    }
+
+    const rows = [];
+    const vehDesc = [inp.year, inp.make, inp.model, inp.trim].filter(Boolean).join(" ").trim();
+    if (vehDesc) rows.push(["Vehicle", vehDesc]);
+    const specSummary = [
+        Number(inp.mileage) > 0 ? `${Number(inp.mileage).toLocaleString()} mi` : "",
+        inp.drivetrain ? String(inp.drivetrain).toUpperCase() : "",
+        inp.crScore ? `CR ${Number(inp.crScore).toFixed(1)}` : "",
+        inp.acGroup ? `AutoCheck: ${inp.acGroup}` : "",
+    ]
+        .filter(Boolean)
+        .join(" • ");
+    if (specSummary) rows.push(["Evaluated Specs", specSummary]);
+
+    if (hammer > 0) {
+        rows.push(["Est. Wholesale Value (Hammer)", `$${hammer.toLocaleString()}`, true]);
+        if (Number(est?.p25) > 0 && Number(est?.p75) > 0) {
+            rows.push([
+                "Expected Wholesale Range (P25–P75)",
+                `$${Number(est.p25).toLocaleString()} – $${Number(est.p75).toLocaleString()}`,
+            ]);
+        }
+        if (Number(est?.p10) > 0 && Number(est?.p90) > 0) {
+            rows.push([
+                "Broad Market Band (P10–P90)",
+                `$${Number(est.p10).toLocaleString()} – $${Number(est.p90).toLocaleString()}`,
+            ]);
+        }
+        if (est?.predictedVsMmr !== null && est?.predictedVsMmr !== undefined) {
+            const sp = Number(est.predictedVsMmr);
+            const sign = sp >= 0 ? "+" : "-";
+            rows.push(["Est. Spread vs Adj. MMR", `${sign}$${Math.abs(sp).toLocaleString()}`, true]);
+        }
+        const optAdd = Number(est?.optionAddUsd) || 0;
+        const applied = Array.isArray(est?.appliedOptions) ? est.appliedOptions : [];
+        if (optAdd !== 0 || applied.length) {
+            const detail = applied.map((o) => `${o.label} +$${Number(o.addUsd).toLocaleString()}`).join(", ");
+            rows.push([
+                "Tracked Options Value Add",
+                `+$${optAdd.toLocaleString()}${detail ? ` (${detail})` : ""}`,
+                optAdd > 0,
+            ]);
+        }
+        if (est?.winProbAtCmbg !== null && est?.winProbAtCmbg !== undefined) {
+            rows.push([
+                `Win Probability @ $${Number(inp.cmbg || 0).toLocaleString()}`,
+                `${Number(est.winProbAtCmbg).toFixed(1)}%`,
+                true,
+            ]);
+        }
+
+        const slopes = [];
+        if (est?.slopePer10kMiles !== null && est?.slopePer10kMiles !== undefined) {
+            const sm = Number(est.slopePer10kMiles);
+            slopes.push(`${sm >= 0 ? "+" : "-"}$${Math.abs(sm).toLocaleString()} / 10k mi`);
+        }
+        if (est?.slopePerHalfCr !== null && est?.slopePerHalfCr !== undefined) {
+            const sc = Number(est.slopePerHalfCr);
+            slopes.push(`${sc >= 0 ? "+" : "-"}$${Math.abs(sc).toLocaleString()} / 0.5 CR`);
+        }
+        if (est?.accidentImpact !== null && est?.accidentImpact !== undefined) {
+            const sa = Number(est.accidentImpact);
+            slopes.push(`Acc: ${sa >= 0 ? "+" : "-"}$${Math.abs(sa).toLocaleString()}`);
+        }
+        if (slopes.length) {
+            rows.push(["Market Adjustments", slopes.join(" • ")]);
+        }
+        if (est?.scopeLabel) {
+            rows.push(["Comp Pool Scope", `${est.scopeLabel} (${compCount} sold)`]);
+        }
+        if (est?.method) {
+            rows.push(["Valuation Method", String(est.method)]);
+        }
+    }
+
+    const srcLabel =
+        data?.via === "local_bridge"
+            ? "Auction Browser (Local Bridge — Live Warehouse)"
+            : data?.via === "local_agent_warehouse"
+              ? "Auction Browser (Workstation SQLite Warehouse)"
+              : data?.via === "local_agent_bridge"
+                ? "Auction Browser (Workstation Agent Relay)"
+                : "Auction Browser Offline";
+    rows.push(["Source", srcLabel]);
+
+    if (rows.length) {
+        frag.appendChild(createSpecList(rows));
+    }
+
+    const topComps = Array.isArray(est?.topComps) ? est.topComps.slice(0, 6) : [];
+    if (topComps.length) {
+        const hdr = document.createElement("div");
+        hdr.className = "hud-sidebar-label";
+        hdr.style.marginTop = "8px";
+        hdr.textContent = `Closest Sold Auction Comps (${topComps.length})`;
+        frag.appendChild(hdr);
+
+        const listWrap = document.createElement("div");
+        listWrap.style.display = "flex";
+        listWrap.style.flexDirection = "column";
+        listWrap.style.gap = "4px";
+        listWrap.style.marginTop = "4px";
+
+        topComps.forEach((c) => {
+            const card = document.createElement("div");
+            card.className = "hud-safety-card font-mono";
+            card.style.padding = "5px 8px";
+            card.style.fontSize = "11.5px";
+            card.style.display = "flex";
+            card.style.justifyContent = "space-between";
+            card.style.gap = "8px";
+
+            const left = document.createElement("span");
+            left.style.color = "var(--text-main)";
+            const aucMeta = [c.saleDate, c.auctionCode].filter(Boolean).join(" ");
+            const vehTxt = String(c.vehicle || c.vin || "Sold Comp").trim();
+            const crTxt = c.crScore !== null && c.crScore !== undefined ? `CR ${Number(c.crScore).toFixed(1)}` : "";
+            const acTxt = c.acGroup && c.acGroup !== "Clean" && c.acGroup !== "Unknown" ? c.acGroup : "";
+            left.textContent = [aucMeta ? `[${aucMeta}]` : "", vehTxt, crTxt, acTxt].filter(Boolean).join(" • ");
+
+            const right = document.createElement("span");
+            right.style.color = "var(--accent-cyan)";
+            right.style.whiteSpace = "nowrap";
+            const hp = Number(c.hammerPrice) || 0;
+            const mi = Number(c.mileage) || 0;
+            const vMmr =
+                c.hammerVsMmr !== null && c.hammerVsMmr !== undefined
+                    ? `(${Number(c.hammerVsMmr) >= 0 ? "+" : "-"}$${Math.abs(Math.round(Number(c.hammerVsMmr))).toLocaleString()} MMR)`
+                    : "";
+            right.textContent = [
+                hp > 0 ? `$${Math.round(hp).toLocaleString()}` : "",
+                vMmr,
+                mi > 0 ? `${mi.toLocaleString()} mi` : "",
+            ]
+                .filter(Boolean)
+                .join(" ");
+
+            card.append(left, right);
+            listWrap.appendChild(card);
+        });
+        frag.appendChild(listWrap);
+    }
+
+    const msgText = est?.message || data?.message || "";
+    if (msgText) {
+        const note = document.createElement("div");
+        note.className = "hud-cell-sub";
+        note.style.marginTop = "6px";
+        note.textContent = String(msgText);
+        frag.appendChild(note);
+    }
+
+    return frag;
+}

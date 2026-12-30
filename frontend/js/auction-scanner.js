@@ -1,17 +1,22 @@
 import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js";
 import { attachSharedTabTimer, createTimerChime } from "./timer.js";
 import {
+    buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
+    buildAutotempestRetailPromptFragment,
     buildCarryOverAppUrl,
     buildDealerListingFragment,
     buildShelbyFragment,
     buildStoredCrFragment,
     buildVehicleSearchUrl,
     buildVinwizFragment,
+    buildWholesaleValuePromptFragment,
+    buildWholesaleValueResultFragment,
     createSafeModalImage,
     extractDefinitiveTrim,
     fetchAutotempestRetailLookup,
     fetchStoredCrLookup,
+    fetchWholesaleMarketEstimate,
     formatOemPowertrain,
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
@@ -63,6 +68,16 @@ const vehicleState = {
     trim: "",
     rawTrim: "",
     cylinders: "",
+    driveType: "",
+    bodyClass: "",
+    fuelType: "",
+    mileage: "",
+    manualDrivetrain: "",
+    crScore: "",
+    acGroup: "Clean",
+    adjMmr: "",
+    cmbg: "",
+    wholesaleOptions: [],
 };
 
 const SERVICE_LABELS = {
@@ -80,6 +95,7 @@ const SERVICE_LABELS = {
     shelby: "Shelby Registry",
     stored_cr: "Archived Manheim CR",
     autotempest_retail: "AutoTempest Retail Pricing",
+    wholesale_value: "Wholesale Market Value",
 };
 
 export function buildManheimDirectUrl(mode, vin) {
@@ -765,10 +781,26 @@ document.addEventListener("DOMContentLoaded", async () => {
                 `AutoTempest Retail Pricing — ${titleLabel}`,
                 buildAutotempestRetailFragment(data, createSpecList, {
                     onRecheck: ({ mileage, force }) =>
-                        handleServiceClick("autotempest_retail", {
-                            refresh: Boolean(force),
-                            overrideMileage: mileage,
+                        runAutotempestEstimate({
+                            mileage,
+                            trim: vehicleState.trim,
+                            drivetrain: vehicleState.manualDrivetrain,
+                            force: Boolean(force),
                         }),
+                }),
+            );
+            return;
+        }
+        if (service === "wholesale_value") {
+            const inp = data?.input || {};
+            const titleLabel =
+                [inp.year, inp.make, inp.model, inp.trim].filter(Boolean).join(" ").trim() ||
+                inp.vin ||
+                "Vehicle";
+            openServiceModal(
+                `Wholesale Market Value — ${titleLabel}`,
+                buildWholesaleValueResultFragment(data, createSpecList, {
+                    onEditInputs: () => handleServiceClick("wholesale_value"),
                 }),
             );
             return;
@@ -1060,6 +1092,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                 trim: "",
                 rawTrim: "",
                 cylinders: "",
+                driveType: "",
+                bodyClass: "",
+                fuelType: "",
+                mileage: "",
+                manualDrivetrain: "",
+                crScore: "",
+                acGroup: "Clean",
+                adjMmr: "",
+                cmbg: "",
+                wholesaleOptions: [],
             });
             syncInputsFromState();
             showNhtsaSummary("", false);
@@ -1094,13 +1136,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         lastDecodedVin = clean;
         userEditedTrim = false;
         oemTrimDefinitive = false;
-        vehicleState.vin = clean;
-        vehicleState.year = "";
-        vehicleState.make = getMakeFromVin(clean) || "";
-        vehicleState.model = "";
-        vehicleState.trim = "";
-        vehicleState.rawTrim = "";
-        vehicleState.cylinders = "";
+        Object.assign(vehicleState, {
+            vin: clean,
+            year: "",
+            make: getMakeFromVin(clean) || "",
+            model: "",
+            trim: "",
+            rawTrim: "",
+            cylinders: "",
+            driveType: "",
+            bodyClass: "",
+            fuelType: "",
+            mileage: "",
+            manualDrivetrain: "",
+            crScore: "",
+            acGroup: "Clean",
+            adjMmr: "",
+            cmbg: "",
+            wholesaleOptions: [],
+        });
         syncInputsFromState();
         resetVerifiedPanel(`Decoding ${clean} — checking available OEM stickers and cached PDFs...`);
 
@@ -1131,6 +1185,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.make = String(vehicle.Make || vehicleState.make || "").trim().toUpperCase();
             vehicleState.model = String(vehicle.Model || "").trim();
             vehicleState.cylinders = cylRaw;
+            vehicleState.driveType = String(vehicle.DriveType || "").trim();
+            vehicleState.bodyClass = String(vehicle.BodyClass || "").trim();
+            vehicleState.fuelType = String(vehicle.FuelTypePrimary || "").trim();
             // Keep trim empty until verified by an OEM lookup so multi-trim NHTSA strings don't break CarMax/AutoTempest URLs
             vehicleState.rawTrim = String(vehicle.Trim || "").trim();
             if (!oemTrimDefinitive && !userEditedTrim) {
@@ -1232,7 +1289,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         userEditedTrim = false;
         oemTrimDefinitive = false;
         if (vinInput) vinInput.value = "";
-        Object.assign(vehicleState, { vin: "", year: "", make: "", model: "", trim: "", rawTrim: "", cylinders: "" });
+        Object.assign(vehicleState, {
+            vin: "",
+            year: "",
+            make: "",
+            model: "",
+            trim: "",
+            rawTrim: "",
+            cylinders: "",
+            driveType: "",
+            bodyClass: "",
+            fuelType: "",
+            mileage: "",
+            manualDrivetrain: "",
+            crScore: "",
+            acGroup: "Clean",
+            adjMmr: "",
+            cmbg: "",
+            wholesaleOptions: [],
+        });
         syncInputsFromState();
         showNhtsaSummary("", false);
         baseTitle = "VIN Links // Auction Scanner";
@@ -1302,7 +1377,119 @@ document.addEventListener("DOMContentLoaded", async () => {
         showVerifiedTrimBanner(cleanTrim, data.factory_spec || SERVICE_LABELS[serviceId] || "");
     }
 
-    async function handleServiceClick(serviceId, { refresh = false, overrideMileage = "" } = {}) {
+    async function runAutotempestEstimate({ mileage, trim = "", drivetrain = "", force = false } = {}) {
+        syncStateFromInputs();
+        const activeVin = getActiveVin();
+        if (mileage) vehicleState.mileage = String(mileage);
+        if (drivetrain !== undefined) vehicleState.manualDrivetrain = String(drivetrain || "");
+        if (trim && !vehicleState.trim) {
+            vehicleState.trim = String(trim).trim();
+            syncInputsFromState();
+        }
+        if (activeModalController) activeModalController.abort();
+        const ctrl = new AbortController();
+        activeModalController = ctrl;
+        const reqId = ++modalRequestId;
+        const loading = document.createElement("div");
+        loading.className = "text-muted-hud";
+        loading.textContent =
+            "Querying Auction Browser server for clean-title dealer AutoTempest comps...";
+        const targetDesc =
+            [vehicleState.year, vehicleState.make, vehicleState.model, trim || vehicleState.trim]
+                .filter(Boolean)
+                .join(" ")
+                .trim() || activeVin;
+        openServiceModal(`AutoTempest Retail Pricing — ${targetDesc}`, loading);
+        try {
+            const data = await fetchAutotempestRetailLookup(
+                {
+                    vin: activeVin,
+                    year: vehicleState.year,
+                    make: vehicleState.make,
+                    model: vehicleState.model,
+                    trim: trim || vehicleState.trim,
+                    mileage: vehicleState.mileage,
+                    drivetrain: drivetrain || vehicleState.manualDrivetrain || vehicleState.driveType,
+                    force,
+                },
+                fetchApiJson,
+                { signal: ctrl.signal },
+            );
+            if (reqId !== modalRequestId || ctrl.signal.aborted) return;
+            renderServiceDetails("autotempest_retail", data);
+        } catch (err) {
+            if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
+            const errNode = document.createElement("div");
+            errNode.className = "text-muted-hud";
+            errNode.textContent = err?.message || "AutoTempest retail lookup unavailable.";
+            openServiceModal("AutoTempest Retail Unavailable", errNode);
+        } finally {
+            if (activeModalController === ctrl) activeModalController = null;
+        }
+    }
+
+    async function runWholesaleEstimate(formVals) {
+        syncStateFromInputs();
+        const activeVin = getActiveVin();
+        vehicleState.mileage = String(formVals.mileage || "");
+        vehicleState.manualDrivetrain = String(formVals.drivetrain || "");
+        vehicleState.crScore = formVals.crScore !== null && formVals.crScore !== undefined ? String(formVals.crScore) : "";
+        vehicleState.acGroup = String(formVals.acGroup || "Clean");
+        vehicleState.adjMmr = formVals.adjMmr ? String(formVals.adjMmr) : "";
+        vehicleState.cmbg = formVals.cmbg ? String(formVals.cmbg) : "";
+        vehicleState.wholesaleOptions = Array.isArray(formVals.options) ? [...formVals.options] : [];
+        if (formVals.trim && !vehicleState.trim) {
+            vehicleState.trim = String(formVals.trim).trim();
+            syncInputsFromState();
+        }
+        if (activeModalController) activeModalController.abort();
+        const ctrl = new AbortController();
+        activeModalController = ctrl;
+        const reqId = ++modalRequestId;
+        const effTrim = formVals.trim || vehicleState.trim;
+        const loading = document.createElement("div");
+        loading.className = "text-muted-hud";
+        loading.textContent =
+            "Calculating wholesale market value from Auction Browser warehouse...";
+        const targetDesc =
+            [vehicleState.year, vehicleState.make, vehicleState.model, effTrim]
+                .filter(Boolean)
+                .join(" ")
+                .trim() || activeVin;
+        openServiceModal(`Wholesale Market Value — ${targetDesc}`, loading);
+        try {
+            const data = await fetchWholesaleMarketEstimate(
+                {
+                    vin: activeVin,
+                    year: vehicleState.year,
+                    make: vehicleState.make,
+                    model: vehicleState.model,
+                    trim: effTrim,
+                    drivetrain: formVals.drivetrain || vehicleState.driveType,
+                    mileage: formVals.mileage,
+                    crScore: formVals.crScore,
+                    acGroup: formVals.acGroup,
+                    adjMmr: formVals.adjMmr,
+                    cmbg: formVals.cmbg,
+                    options: formVals.options,
+                },
+                fetchApiJson,
+                { signal: ctrl.signal },
+            );
+            if (reqId !== modalRequestId || ctrl.signal.aborted) return;
+            renderServiceDetails("wholesale_value", data);
+        } catch (err) {
+            if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
+            const errNode = document.createElement("div");
+            errNode.className = "text-muted-hud";
+            errNode.textContent = err?.message || "Wholesale market lookup unavailable.";
+            openServiceModal("Wholesale Market Value Unavailable", errNode);
+        } finally {
+            if (activeModalController === ctrl) activeModalController = null;
+        }
+    }
+
+    async function handleServiceClick(serviceId, { refresh = false } = {}) {
         if (serviceId === "autotempest_retail") {
             syncStateFromInputs();
             const activeVin = getActiveVin();
@@ -1312,46 +1499,66 @@ document.addEventListener("DOMContentLoaded", async () => {
                 vinInput?.focus();
                 return;
             }
-            if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId, { refresh, overrideMileage }))) return;
-            if (activeModalController) activeModalController.abort();
-            const ctrl = new AbortController();
-            activeModalController = ctrl;
-            const reqId = ++modalRequestId;
-            const loading = document.createElement("div");
-            loading.className = "text-muted-hud";
-            loading.textContent =
-                "Requesting AutoTempest clean-title dealer pricing (checks Auction Browser server first)...";
+            if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId, { refresh }))) return;
             const targetDesc =
                 [vehicleState.year, vehicleState.make, vehicleState.model, vehicleState.trim]
                     .filter(Boolean)
                     .join(" ")
                     .trim() || activeVin;
-            openServiceModal(`AutoTempest Retail Pricing — ${targetDesc}`, loading);
-            try {
-                const data = await fetchAutotempestRetailLookup(
-                    {
+            const promptFrag = buildAutotempestRetailPromptFragment(vehicleState, createSpecList, {
+                onOpenRedirect: ({ mileage, trim, drivetrain }) => {
+                    vehicleState.mileage = String(mileage);
+                    if (drivetrain) vehicleState.manualDrivetrain = drivetrain;
+                    if (trim && !vehicleState.trim) {
+                        vehicleState.trim = trim;
+                        syncInputsFromState();
+                    }
+                    const url = buildAutotempestCleanDealerUrl({
+                        year: vehicleState.year,
+                        make: vehicleState.make,
+                        model: vehicleState.model,
+                        trim: trim || vehicleState.trim,
+                        mileage,
+                        drivetrain,
+                    });
+                    trackTelemetryEvent({
+                        event_type: "search_site",
+                        target: "autotempest_retail",
+                        label: `AutoTempest Retail (${mileage.toLocaleString()} mi)`,
                         vin: activeVin,
                         year: vehicleState.year,
                         make: vehicleState.make,
                         model: vehicleState.model,
-                        trim: vehicleState.trim,
-                        mileage: overrideMileage,
-                        force: refresh,
-                    },
-                    fetchApiJson,
-                    { signal: ctrl.signal },
-                );
-                if (reqId !== modalRequestId || ctrl.signal.aborted) return;
-                renderServiceDetails("autotempest_retail", data);
-            } catch (err) {
-                if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
-                const errNode = document.createElement("div");
-                errNode.className = "text-muted-hud";
-                errNode.textContent = err?.message || "AutoTempest retail lookup unavailable.";
-                openServiceModal("AutoTempest Retail Unavailable", errNode);
-            } finally {
-                if (activeModalController === ctrl) activeModalController = null;
+                    });
+                    window.open(url, "_blank", "noopener");
+                    closeServiceModal();
+                },
+                onFetchEstimate: ({ mileage, trim, drivetrain }) =>
+                    runAutotempestEstimate({ mileage, trim, drivetrain, force: refresh }),
+            });
+            openServiceModal(`AutoTempest Retail Pricing — ${targetDesc}`, promptFrag);
+            return;
+        }
+        if (serviceId === "wholesale_value") {
+            syncStateFromInputs();
+            const activeVin = getActiveVin();
+            const hasYmm = Boolean(vehicleState.year && (vehicleState.make || vehicleState.model));
+            if (!activeVin && !hasYmm) {
+                showToast("Scan/enter a 17-character VIN or fill Year, Make, and Model first.");
+                vinInput?.focus();
+                return;
             }
+            if (!ensureUnlockedOrPrompt(() => handleServiceClick(serviceId, { refresh }))) return;
+            const targetDesc =
+                [vehicleState.year, vehicleState.make, vehicleState.model, vehicleState.trim]
+                    .filter(Boolean)
+                    .join(" ")
+                    .trim() || activeVin;
+            const promptFrag = buildWholesaleValuePromptFragment(vehicleState, createSpecList, {
+                selectedCarMaxOpts: getSelectedCarMaxOptions(document),
+                onSubmit: (vals) => runWholesaleEstimate(vals),
+            });
+            openServiceModal(`Wholesale Market Value — ${targetDesc}`, promptFrag);
             return;
         }
 
