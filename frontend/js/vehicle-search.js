@@ -118,6 +118,126 @@ export function extractDefinitiveTrim(rawTrim, modelName = "") {
     return t || String(rawTrim).trim();
 }
 
+const SEARCH_TRIM_WORD_EXPANSIONS = Object.freeze({
+    prem: "Premium",
+    lmtd: "Limited",
+    ltd: "Limited",
+    ult: "Ultimate",
+    plat: "Platinum",
+    tour: "Touring",
+    perf: "Performance",
+    exec: "Executive",
+    conv: "Convenience",
+    sig: "Signature",
+    dlx: "Deluxe",
+});
+
+const AUDI_SEARCH_TIERS = new Set(["premium", "prestige", "progressiv", "komfort", "technik"]);
+const AUDI_SEARCH_POWER = new Set(["40", "45", "50", "55", "60", "50e", "55e", "60e"]);
+
+/**
+ * Convert an on-screen display trim (which may use J.D. Power / ChromeData shorthand
+ * like 'e-SC Prestige Black', 'S-Line Prem Plus 45', 'Touring w/Navigation DVD',
+ * 'EX-L Nav', 'LT Cloth', 'Ti Lusso', or BMW bare '40i') into a clean search-query
+ * trim that matches CarMax, AutoTempest, Carvana, TrueCar, eBay, and Auction Browser.
+ */
+export function normalizeTrimForSearch(rawTrim, { make = "", model = "", rawNhtsaTrim = "" } = {}) {
+    const base = extractDefinitiveTrim(rawTrim, model);
+    if (!base) return "";
+
+    const makeUp = String(make || "").trim().toUpperCase();
+    const modelLow = String(model || "").trim().toLowerCase();
+    let s = base.replace(/\s+/g, " ").trim();
+
+    // 1. Strip trailing 'w/...' option/PEG clauses ('Touring w/Navigation DVD' -> 'Touring', 'LT w/1LT' -> 'LT')
+    const noWith = s.replace(/\s+\bw\/\s*.+$/i, "").trim();
+    if (noWith) s = noWith;
+
+    // 2. Expand compound shorthand badges ('e-SC' -> 'e-Supercharger', 'S/C' -> 'Supercharged', 'JCW' -> 'John Cooper Works')
+    s = s
+        .replace(/\be[\s\-_/]*sc\b/gi, "e-Supercharger")
+        .replace(/\be[\s\-_/]*supercharged\b/gi, "e-Supercharger")
+        .replace(/\bs\/c\b/gi, "Supercharged")
+        .replace(/\bjcw\b/gi, "John Cooper Works")
+        .replace(/\btech\s+(?:pkg\.?|package)\b/gi, "Technology");
+
+    // 3. Expand ChromeData truncated words ('Prem' -> 'Premium', 'Ult' -> 'Ultimate', etc.) without touching Cadillac 'Tech'
+    s = s
+        .split(/\s+/)
+        .map((tok) => {
+            const low = tok.toLowerCase().replace(/^[.,]+|[.,]+$/g, "");
+            if (low === "ltd" && modelLow === "ltd") return tok;
+            return SEARCH_TRIM_WORD_EXPANSIONS[low] || tok;
+        })
+        .join(" ")
+        .trim();
+
+    // 4. Strip trailing option/seat qualifiers when preceded by a real core trim ('EX-L Nav' -> 'EX-L', 'LT Cloth' -> 'LT')
+    let prev = "";
+    while (s && s !== prev) {
+        prev = s;
+        const cand = s
+            .replace(
+                /\s+(?:(?:&|\+|and)\s+)?\b(?:Nav|Navi|Navigation|DVD|RES|Rear\s+Entertainment(?:\s+System)?)\b\s*$/i,
+                "",
+            )
+            .replace(/^[\s\-/,]+|[\s\-/,]+$/g, "");
+        if (cand) s = cand;
+    }
+    const noCloth = s.replace(/\s+\bCloth\b\s*$/i, "").replace(/^[\s\-/,]+|[\s\-/,]+$/g, "");
+    if (noCloth) s = noCloth;
+
+    // 5. Strip cosmetic theme/package words & Jeep Wrangler leading 'Unlimited'
+    const noCosm = s
+        .replace(/\b(?:Bright\s+Theme|Dark\s+Theme|Appearance\s+Package|Package|Pkg\.?)\b/gi, " ")
+        .replace(/\s+/g, " ")
+        .replace(/^[\s\-/,]+|[\s\-/,]+$/g, "");
+    if (noCosm) s = noCosm;
+    if (modelLow.includes("wrangler")) {
+        const noUnl = s.replace(/^\s*unlimited\s+/i, "").trim();
+        if (noUnl) s = noUnl;
+    }
+
+    // 6. Audi US retail normalization: drop metric torque badges (40/45/50/55/60/50e/55e/60e) and redundant 'S-Line' on Premium/Prestige tiers
+    const normToks = new Set(
+        s
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, " ")
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean),
+    );
+    const hasAudiTier = [...normToks].some((t) => AUDI_SEARCH_TIERS.has(t));
+    const hasAudiPwr = [...normToks].some((t) => AUDI_SEARCH_POWER.has(t));
+    if (makeUp === "AUDI" || (hasAudiTier && hasAudiPwr)) {
+        let candAudi = s.replace(/\b(?:40|45|50|55|60|50e|55e|60e)\b/gi, " ");
+        if (hasAudiTier) {
+            candAudi = candAudi.replace(/\bS[\s\-]*Line\b/gi, " ");
+        }
+        candAudi = candAudi.replace(/\s+/g, " ").replace(/^[\s\-/,]+|[\s\-/,]+$/g, "");
+        if (candAudi) s = candAudi;
+    }
+
+    // 7. BMW glued drivetrain badge restoration ('40i' -> 'xDrive40i', '50' -> 'xDrive50') when NHTSA decoded a single unambiguous badge
+    if (makeUp === "BMW" && /^\d{2,3}[a-z]{0,2}$/i.test(s) && rawNhtsaTrim) {
+        const esc = s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const matches = [...String(rawNhtsaTrim).matchAll(new RegExp(`\\b(xDrive|sDrive|eDrive)${esc}\\b`, "gi"))];
+        const prefixes = new Set(matches.map((m) => m[1].toLowerCase()));
+        if (prefixes.size === 1) {
+            const pfx = [...prefixes][0];
+            const canonPfx = pfx === "xdrive" ? "xDrive" : pfx === "sdrive" ? "sDrive" : "eDrive";
+            s = `${canonPfx}${s}`;
+        }
+    }
+
+    // 8. Alfa Romeo J.D. Power 'Ti Lusso' -> retail 'Ti'
+    if (makeUp === "ALFA ROMEO" && /^ti\s+lusso$/i.test(s)) {
+        s = "Ti";
+    }
+
+    return s.replace(/\s+/g, " ").trim() || base;
+}
+
 export function slugifyHyphen(val) {
     return String(val || "")
         .trim()
@@ -182,6 +302,25 @@ export function slugifyCarComplaints(val) {
 export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", selectedOptions = []) {
     const { year = "", make = "", model = "", trim = "", cylinders = "" } = vehicleState || {};
     const cleanVin = String(activeVin || vehicleState?.vin || "").trim().toUpperCase();
+    const queryTrim = trim
+        ? normalizeTrimForSearch(trim, {
+              make,
+              model,
+              rawNhtsaTrim: vehicleState?.nhtsaTrim || vehicleState?.rawTrim || "",
+          })
+        : "";
+    const isMercedesClassModel =
+        /^MERCEDES(?:-BENZ)?$/i.test(String(make || "").trim()) && /-Class$/i.test(String(model || "").trim());
+    const mbClassPrefix = isMercedesClassModel
+        ? String(model || "")
+              .trim()
+              .replace(/-Class$/i, "")
+              .trim()
+        : "";
+    const trimHasMbPrefix =
+        Boolean(mbClassPrefix && queryTrim) &&
+        new RegExp(`^${mbClassPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\d{2,3}`, "i").test(queryTrim);
+    const searchModel = isMercedesClassModel ? (trimHasMbPrefix ? "" : mbClassPrefix) : model;
 
     if (site === "carmax") {
         const cleanYear = String(year || "").replace(/[^0-9]/g, "");
@@ -191,8 +330,8 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
         const searchTerms = [
             cleanYear,
             cleanTerm(make),
-            cleanTerm(model),
-            cleanTerm(trim),
+            cleanTerm(searchModel),
+            cleanTerm(queryTrim),
             cyl,
             ...(Array.isArray(selectedOptions) ? selectedOptions.map((opt) => cleanTerm(opt)) : []),
         ].filter(Boolean);
@@ -212,7 +351,7 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
     if (site === "carvana") {
         const ms = slugifyHyphen(make);
         const mds = slugifyHyphen(model);
-        const ts = slugifyHyphen(trim);
+        const ts = slugifyHyphen(queryTrim);
         if (ms && mds && ts) return `https://www.carvana.com/cars/${ms}-${mds}-${ts}`;
         if (ms && mds) return `https://www.carvana.com/cars/${ms}-${mds}`;
         if (ms) return `https://www.carvana.com/cars/${ms}`;
@@ -231,13 +370,13 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
             qs.set("minyear", year);
             qs.set("maxyear", year);
         }
-        if (trim) qs.set("trim_kw", trim);
+        if (queryTrim) qs.set("trim_kw", queryTrim);
         return `https://www.autotempest.com/results?${qs.toString()}`;
     }
     if (site === "truecar") {
         const ms = slugifyHyphen(make);
         const mds = slugifyHyphen(model);
-        const ts = slugifyHyphen(trim);
+        const ts = slugifyHyphen(queryTrim);
         if (ms && mds) {
             const base = year
                 ? `https://www.truecar.com/used-cars-for-sale/listings/${ms}/${mds}/year-${encodeURIComponent(year)}/`
@@ -247,7 +386,7 @@ export function buildVehicleSearchUrl(site, vehicleState, activeVin = "", select
         return "https://www.truecar.com/";
     }
     if (site === "ebay") {
-        const terms = [year, make, model, trim].filter(Boolean).join(" ").trim();
+        const terms = [year, make, searchModel, queryTrim].filter(Boolean).join(" ").trim();
         return terms
             ? `https://www.ebay.com/sch/Cars-Trucks/6001/i.html?_nkw=${encodeURIComponent(terms)}`
             : "https://www.ebay.com/b/Cars-Trucks/6001/bn_1865117";
@@ -1420,12 +1559,15 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
         : typeof q.options === "string"
           ? q.options.split(",").map((o) => o.trim()).filter(Boolean)
           : [];
+    const cleanQueryTrim = q.trim
+        ? normalizeTrimForSearch(q.trim, { make: q.make, model: q.model })
+        : "";
     const params = new URLSearchParams();
     if (/^[A-HJ-NPR-Z0-9]{17}$/.test(cleanVin)) params.set("vin", cleanVin);
     if (q.year) params.set("year", String(q.year).trim());
     if (q.make) params.set("make", String(q.make).trim());
     if (q.model) params.set("model", String(q.model).trim());
-    if (q.trim) params.set("trim", String(q.trim).trim());
+    if (cleanQueryTrim) params.set("trim", cleanQueryTrim);
     if (q.mileage) params.set("mileage", String(q.mileage).trim());
     if (q.drivetrain) params.set("drivetrain", String(q.drivetrain).trim());
     if (rawOpts.length > 0) params.set("options", rawOpts.join(","));
@@ -1533,7 +1675,7 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
                 year: q.year ? String(q.year).trim() : "",
                 make: q.make ? String(q.make).trim() : "",
                 model: q.model ? String(q.model).trim() : "",
-                trim: q.trim ? String(q.trim).trim() : "",
+                trim: cleanQueryTrim,
                 drivetrain: q.drivetrain ? String(q.drivetrain).trim() : "",
                 mileage: q.mileage ? String(q.mileage).trim() : "",
                 options: rawOpts,
@@ -2037,13 +2179,7 @@ export function buildAutotempestCleanDealerUrl({
     const mkSlug = AUTOTEMPEST_MAKE_MAP[rawMk] || rawMk.replace(/[^a-z0-9]/g, "");
 
     const rawMd = String(model || "").trim();
-    let cleanTr = extractDefinitiveTrim(trim, rawMd)
-        .replace(/\b(?:bright\s+theme|dark\s+theme|appearance\s+package|package|pkg)\b/gi, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-    if (/wrangler/i.test(rawMd)) {
-        cleanTr = cleanTr.replace(/^\s*unlimited\s+/i, "").trim();
-    }
+    const cleanTr = normalizeTrimForSearch(trim, { make, model: rawMd });
 
     const mdWords = rawMd
         .split(/\s+/)
@@ -2165,7 +2301,8 @@ export function buildAutotempestRetailPromptFragment(
     const drvInfo = normalizeDecodedDrivetrain(s.driveType, s.trim, s.model);
 
     const summaryRows = [];
-    const vehTitle = [s.year, s.make, s.model, s.trim].filter(Boolean).join(" ").trim();
+    const shownTrim = s.displayTrim || s.trim;
+    const vehTitle = [s.year, s.make, s.model, shownTrim].filter(Boolean).join(" ").trim();
     if (vehTitle) summaryRows.push(["Decoded Vehicle", vehTitle, true]);
     if (s.vin && /^[A-HJ-NPR-Z0-9]{17}$/.test(s.vin)) summaryRows.push(["VIN", s.vin]);
     if (drvInfo.decoded) summaryRows.push(["Decoded Drivetrain", drvInfo.label]);
@@ -2341,12 +2478,15 @@ export function buildAutotempestRetailPromptFragment(
 export async function fetchWholesaleMarketEstimate(query, fetchApiJsonFn, { signal } = {}) {
     const q = query && typeof query === "object" ? query : {};
     const cleanVin = String(q.vin || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const cleanWhTrim = q.trim
+        ? normalizeTrimForSearch(q.trim, { make: q.make, model: q.model })
+        : "";
     const payload = {
         vin: /^[A-HJ-NPR-Z0-9]{17}$/.test(cleanVin) ? cleanVin : "",
         year: String(q.year || "").trim(),
         make: String(q.make || "").trim(),
         model: String(q.model || "").trim(),
-        trim: String(q.trim || "").trim(),
+        trim: cleanWhTrim,
         drivetrain: String(q.drivetrain || "").trim(),
         mileage: String(q.mileage || "").trim(),
         crScore:
@@ -2458,7 +2598,8 @@ export function buildWholesaleValuePromptFragment(
     const drvInfo = normalizeDecodedDrivetrain(s.driveType, s.trim, s.model);
 
     const summaryRows = [];
-    const vehTitle = [s.year, s.make, s.model, s.trim].filter(Boolean).join(" ").trim();
+    const shownTrim = s.displayTrim || s.trim;
+    const vehTitle = [s.year, s.make, s.model, shownTrim].filter(Boolean).join(" ").trim();
     if (vehTitle) summaryRows.push(["Decoded Vehicle", vehTitle, true]);
     if (s.vin && /^[A-HJ-NPR-Z0-9]{17}$/.test(s.vin)) summaryRows.push(["VIN", s.vin]);
     const decodedBadges = [

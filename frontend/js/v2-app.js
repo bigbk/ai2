@@ -29,9 +29,10 @@ import {
     fetchWholesaleMarketEstimate,
     formatOemPowertrain,
     getSelectedCarMaxOptions,
+    normalizeTrimForSearch,
     renderCarMaxOptions,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=92";
+} from "./vehicle-search.js?v=97";
 import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=92";
 import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=92";
 
@@ -77,7 +78,9 @@ const vehicleState = {
     make: "",
     model: "",
     trim: "",
+    displayTrim: "",
     rawTrim: "",
+    nhtsaTrim: "",
     trimDefinitive: false,
     cylinders: "",
     driveType: "",
@@ -453,6 +456,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     fTrim?.addEventListener("input", () => {
         userEditedTrim = true;
+        vehicleState.displayTrim = "";
     });
 
     function resetVehicleState() {
@@ -467,7 +471,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         vehicleState.make = "";
         vehicleState.model = "";
         vehicleState.trim = "";
+        vehicleState.displayTrim = "";
         vehicleState.rawTrim = "";
+        vehicleState.nhtsaTrim = "";
         vehicleState.trimDefinitive = false;
         vehicleState.cylinders = "";
         vehicleState.driveType = "";
@@ -515,14 +521,25 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (vehicleState.trimDefinitive || userEditedTrim) return;
 
             if (res?.matched && res.verified_trim) {
-                vehicleState.trim = String(res.verified_trim).trim();
-                vehicleState.rawTrim = String(res.jdp_trim || res.verified_trim).trim();
+                const screenTrim = String(res.verified_trim).trim();
+                const queryTrim = String(
+                    res.search_trim ||
+                        normalizeTrimForSearch(screenTrim, {
+                            make: vehicleState.make,
+                            model: vehicleState.model,
+                            rawNhtsaTrim: nhtsaTrim,
+                        }),
+                ).trim();
+                vehicleState.displayTrim = screenTrim;
+                vehicleState.trim = queryTrim || screenTrim;
+                vehicleState.rawTrim = String(res.jdp_trim || screenTrim).trim();
                 syncInputsFromState();
                 setActivePill(
                     "ok",
-                    `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim(),
+                    `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${screenTrim}`.trim(),
                 );
-                appendLog("ok", `Verified Trim (${vin}): ${vehicleState.trim} (NHTSA + J.D. Power)`);
+                const queryNote = queryTrim && queryTrim !== screenTrim ? ` [query trim: ${queryTrim}]` : "";
+                appendLog("ok", `Verified Trim (${vin}): ${screenTrim} (NHTSA + J.D. Power)${queryNote}`);
             } else if (res?.available && res.jdp_trim) {
                 const nhtsaLabel = [nhtsaTrim || nhtsaSeries, nhtsaTrim && nhtsaTrim2 ? nhtsaTrim2 : ""].filter(Boolean).join(" / ");
                 appendLog("info", `Trim unverified (${vin}) — NHTSA (${nhtsaLabel}) ≠ J.D. Power (${res.jdp_trim}); left blank to avoid false filter.`);
@@ -1209,9 +1226,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             vehicleState.driveType = String(vehicle.DriveType || "").trim();
             vehicleState.bodyClass = String(vehicle.BodyClass || "").trim();
             vehicleState.fuelType = String(vehicle.FuelTypePrimary || "").trim();
+            vehicleState.nhtsaTrim = vehicle.Trim || "";
             vehicleState.rawTrim = vehicle.Trim || "";
             if (!vehicleState.trimDefinitive && !userEditedTrim) {
                 vehicleState.trim = "";
+                vehicleState.displayTrim = "";
             }
             syncInputsFromState();
             crossVerifyTrimWithJdPower(vin, vehicle);
@@ -1904,12 +1923,18 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
                 if (!vehicleState.model && data.model) vehicleState.model = data.model;
                 vehicleState.rawTrim = data.trim;
+                const screenOemTrim = extractDefinitiveTrim(data.trim, modelForTrim);
+                vehicleState.displayTrim = screenOemTrim;
                 if (!userEditedTrim) {
-                    vehicleState.trim = extractDefinitiveTrim(data.trim, modelForTrim);
+                    vehicleState.trim = normalizeTrimForSearch(screenOemTrim, {
+                        make: vehicleState.make,
+                        model: modelForTrim,
+                        rawNhtsaTrim: vehicleState.nhtsaTrim,
+                    }) || screenOemTrim;
                 }
                 vehicleState.trimDefinitive = true;
                 syncInputsFromState();
-                setActivePill("ok", `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim());
+                setActivePill("ok", `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${screenOemTrim || vehicleState.trim}`.trim());
             }
             renderServiceResult(service, data);
             appendLog("ok", `${serviceLabel} lookup succeeded for ${vin}.`);

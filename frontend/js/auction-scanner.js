@@ -19,9 +19,10 @@ import {
     fetchWholesaleMarketEstimate,
     formatOemPowertrain,
     getSelectedCarMaxOptions,
+    normalizeTrimForSearch,
     renderCarMaxOptions,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=92";
+} from "./vehicle-search.js?v=97";
 import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=92";
 import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=92";
 
@@ -490,13 +491,23 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (oemTrimDefinitive || userEditedTrim) return;
 
             if (res?.matched && res.verified_trim) {
-                vehicleState.trim = String(res.verified_trim).trim();
-                vehicleState.rawTrim = String(res.jdp_trim || res.verified_trim).trim();
+                const screenTrim = String(res.verified_trim).trim();
+                const queryTrim = String(
+                    res.search_trim ||
+                        normalizeTrimForSearch(screenTrim, {
+                            make: vehicleState.make,
+                            model: vehicleState.model,
+                            rawNhtsaTrim: nhtsaTrim,
+                        }),
+                ).trim();
+                vehicleState.displayTrim = screenTrim;
+                vehicleState.trim = queryTrim || screenTrim;
+                vehicleState.rawTrim = String(res.jdp_trim || screenTrim).trim();
                 syncInputsFromState();
-                const summary = `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${vehicleState.trim}`.trim();
+                const summary = `${vehicleState.year} ${vehicleState.make} ${vehicleState.model} • ${screenTrim}`.trim();
                 setActivePill("ok", summary);
-                saveRecentVin(vin, `${vehicleState.year} ${vehicleState.model} ${vehicleState.trim}`.trim());
-                showVerifiedTrimBanner(vehicleState.trim, "NHTSA + J.D. Power match");
+                saveRecentVin(vin, `${vehicleState.year} ${vehicleState.model} ${screenTrim}`.trim());
+                showVerifiedTrimBanner(screenTrim, "NHTSA + J.D. Power match");
             }
         } catch {
             // Silently keep trim blank if cross-verification is unavailable or aborted
