@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-30",
+    "note": "Added canonical zero-latency link & tool usage tracking across all pages (including Auction Scanner, Photo Viewers, PDF Viewer, Owner's Manuals, and pop-up modal actions) with 'ai2 links' & 'ai2 unused' Telegram popularity reports, plus a live 'Redesign' preview page (redesign.html) showcasing regrouped resource panels and speed-ordered OEM tools."
+  },
+  {
+    "date": "2026-12-30",
     "note": "Fixed 'Get Pricing' / 'Estimate via Auction Browser' in Retail Pricing (AutoTempest) returning 0 comps when Chrome was closed or running on a background thread: live AutoTempest fetches now dispatch safely on Auction Browser's main Playwright thread, and retail pricing automatically adjusts from Auction Browser's stored clean-title retail comp pool and 70k+ auction warehouse mileage/year/drivetrain/options depreciation curves."
   },
   {

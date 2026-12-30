@@ -1,3 +1,5 @@
+import { trackTelemetryEvent } from "./api.js?v=92";
+
 const MAX_IMAGE_INDEX = 40;
 const MAX_THUMBNAILS = 8;
 const CARMAX_ASSETS_BASE_URL = "https://img2.carmax.com/assets/";
@@ -267,6 +269,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (/^\d{8}$/.test(val)) {
             currentStockNumber = val;
             currentImageIndex = 1;
+            trackTelemetryEvent({
+                event_type: "app_tool",
+                target: "photo_lookup:wholesale",
+                label: `Wholesale Photos #${val}`,
+                page: "photos_wholesale",
+            });
             displayImage(currentImageIndex);
         } else {
             currentStockNumber = "";
@@ -292,6 +300,12 @@ document.addEventListener("DOMContentLoaded", () => {
             currentImageIndex = parsed.imageIndex;
             const vinBar = document.getElementById("VINbar");
             if (vinBar) vinBar.value = currentStockNumber;
+            trackTelemetryEvent({
+                event_type: "app_tool",
+                target: "photo_lookup:wholesale",
+                label: `Wholesale Photos URL #${currentStockNumber}`,
+                page: "photos_wholesale",
+            });
             displayImage(currentImageIndex);
         } else {
             currentStockNumber = "";

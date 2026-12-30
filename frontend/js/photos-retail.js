@@ -1,3 +1,5 @@
+import { trackTelemetryEvent } from "./api.js?v=92";
+
 const MAX_UV_IMAGES = 40;
 const MAX_REGULAR_IMAGES = 50;
 const MAX_THUMBNAILS_DISPLAY = 8;
@@ -294,6 +296,12 @@ document.addEventListener("DOMContentLoaded", () => {
             currentStockNumber = val;
             currentUVIndex = 1;
             currentRegularIndex = 10;
+            trackTelemetryEvent({
+                event_type: "app_tool",
+                target: "photo_lookup:retail",
+                label: `Retail Photos #${val}`,
+                page: "photos_retail",
+            });
             setInstruction("Loading UV + Regular photo streams...", true);
             await Promise.all([
                 displayImage("uv", currentUVIndex, { allowInitialProbe: true }),

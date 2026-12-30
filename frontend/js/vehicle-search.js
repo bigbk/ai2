@@ -567,6 +567,8 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
                 aVdp.target = "_blank";
                 aVdp.rel = "noopener";
                 aVdp.className = "hud-btn hud-btn-primary hud-btn-xs";
+                aVdp.dataset.trackId = "modal:dealer_vdp";
+                aVdp.dataset.trackType = "modal_action";
                 aVdp.textContent = `Open ${item.source === "CarMax" ? "CarMax" : "Dealer"} VDP ↗`;
                 actionRow.appendChild(aVdp);
             }
@@ -577,6 +579,8 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
                 aCf.target = "_blank";
                 aCf.rel = "noopener";
                 aCf.className = "hud-btn hud-btn-secondary hud-btn-xs";
+                aCf.dataset.trackId = "modal:dealer_cfx";
+                aCf.dataset.trackType = "modal_action";
                 aCf.textContent = "Dealer CFX ↗";
                 actionRow.appendChild(aCf);
             }
@@ -587,6 +591,8 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
                 aAc.target = "_blank";
                 aAc.rel = "noopener";
                 aAc.className = "hud-btn hud-btn-secondary hud-btn-xs";
+                aAc.dataset.trackId = "modal:dealer_ac";
+                aAc.dataset.trackType = "modal_action";
                 aAc.textContent = "AC History ↗";
                 actionRow.appendChild(aAc);
             }
@@ -640,6 +646,8 @@ export function buildDealerListingFragment(data, createSpecList, { onRefresh } =
         aVisor.target = "_blank";
         aVisor.rel = "noopener";
         aVisor.className = "hud-btn hud-btn-xs";
+        aVisor.dataset.trackId = "modal:visor_crosscheck";
+        aVisor.dataset.trackType = "modal_action";
         aVisor.textContent = "Open Visor.VIN ↗";
 
         visorRow.append(visorNote, aVisor);
@@ -727,6 +735,8 @@ export function buildShelbyFragment(data, createSpecList) {
     aReg.target = "_blank";
     aReg.rel = "noopener";
     aReg.className = "hud-btn hud-btn-primary hud-btn-xs";
+    aReg.dataset.trackId = "modal:shelby_registry";
+    aReg.dataset.trackType = "modal_action";
     aReg.textContent = "Open Shelby Registry \u2197";
     if (data?.vin) {
         aReg.addEventListener("click", () => {
@@ -817,6 +827,8 @@ export function buildVinwizFragment(data, createSpecList) {
     aVwz.target = "_blank";
     aVwz.rel = "noopener";
     aVwz.className = "hud-btn hud-btn-primary hud-btn-xs";
+    aVwz.dataset.trackId = "modal:vinwiz_open";
+    aVwz.dataset.trackType = "modal_action";
     aVwz.textContent = "Open on VINwiz.com ↗";
     actions.appendChild(aVwz);
 
@@ -826,6 +838,8 @@ export function buildVinwizFragment(data, createSpecList) {
     aBackup.target = "_blank";
     aBackup.rel = "noopener";
     aBackup.className = "hud-btn hud-btn-secondary hud-btn-xs";
+    aBackup.dataset.trackId = "modal:vinwiz_open";
+    aBackup.dataset.trackType = "modal_action";
     aBackup.textContent = "ClassicDecoder (Backup) ↗";
     if (data?.vin) {
         aBackup.addEventListener("click", () => {
@@ -1116,6 +1130,8 @@ export function buildStoredCrFragment(data, createSpecList) {
         aOpen.target = "_blank";
         aOpen.rel = "noopener";
         aOpen.className = "hud-btn hud-btn-primary";
+        aOpen.dataset.trackId = "modal:stored_cr_open";
+        aOpen.dataset.trackType = "modal_action";
         aOpen.textContent = workOrder
             ? `Open Manheim CR (Order #${workOrder}) ↗`
             : "Open Manheim CR ↗";
@@ -1139,6 +1155,8 @@ export function buildStoredCrFragment(data, createSpecList) {
             aSim.target = "_blank";
             aSim.rel = "noopener";
             aSim.className = "hud-btn hud-btn-secondary hud-btn-xs";
+            aSim.dataset.trackId = "modal:stored_cr_sim";
+            aSim.dataset.trackType = "modal_action";
             aSim.textContent = "Simulcast Details ↗";
             topActions.appendChild(aSim);
         }
@@ -1698,6 +1716,8 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
     aOpen.target = "_blank";
     aOpen.rel = "noopener";
     aOpen.className = "hud-btn hud-btn-primary hud-btn-xs";
+    aOpen.dataset.trackId = "modal:autotempest_open";
+    aOpen.dataset.trackType = "modal_action";
     aOpen.textContent = "Open AutoTempest Comps ↗";
     controls.appendChild(aOpen);
     frag.appendChild(controls);

@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/theme.css">
+  <link rel="stylesheet" href="./css/theme.css?v=92">
 </head>
 <body class="hud-as-body">
 
@@ -28,7 +28,7 @@
   <header class="hud-as-header">
     <div class="hud-as-topbar">
       <div class="hud-as-topbar-left">
-        <a class="hud-btn hud-btn-secondary hud-btn-xs hud-as-back-btn" id="btnBackToMain" href="./index.html" data-carry-app="./index.html" title="Go back to Main VIN Links page" aria-label="Back to Main Page">&#8592; Main Page</a>
+        <a class="hud-btn hud-btn-secondary hud-btn-xs hud-as-back-btn" id="btnBackToMain" href="./index.html" data-carry-app="./index.html" data-track-id="app:main_page" title="Go back to Main VIN Links page" aria-label="Back to Main Page">&#8592; Main Page</a>
         <div class="hud-as-brand">
           <span class="hud-pulse-dot" id="apiStatusDot"></span>
           <span class="hud-as-brand-title"><span class="hud-as-brand-prefix">VIN LINKS // </span>AUCTION SCANNER</span>
@@ -212,7 +212,7 @@
     </div>
 
     <div class="hud-as-footer-nav">
-      <a class="hud-btn hud-btn-secondary hud-as-action-btn" id="btnFooterBackToMain" href="./index.html" data-carry-app="./index.html">
+      <a class="hud-btn hud-btn-secondary hud-as-action-btn" id="btnFooterBackToMain" href="./index.html" data-carry-app="./index.html" data-track-id="app:main_page">
         <span>&#8592; Back to Main Page</span>
         <span class="hud-link-tag tag-ready">MAIN</span>
       </a>
@@ -280,6 +280,6 @@
   </div>
 
   <script defer src="./js/particles.js"></script>
-  <script type="module" src="./js/auction-scanner.js?v=91"></script>
+  <script type="module" src="./js/auction-scanner.js?v=92"></script>
 </body>
 </html>

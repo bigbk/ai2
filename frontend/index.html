@@ -18,9 +18,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/theme.css?v=91">
+  <link rel="stylesheet" href="./css/theme.css?v=92">
 </head>
-<body class="has-exec-bar">
+<body class="has-exec-bar" data-page-id="main">
 
   <!-- Dynamic Cyan Particle Canvas (reuses particles.js engine) -->
   <div id="particles-js" aria-hidden="true"></div>
@@ -50,7 +50,8 @@
           </div>
         </div>
 
-        <a class="hud-btn hud-btn-secondary hud-btn-xs" id="btnHeaderAuctionScanner" href="./auction-scanner.html" data-carry-app="./auction-scanner.html" title="Switch to mobile-first Auction Scanner">Auction Scanner</a>
+        <a class="hud-btn hud-btn-xs" id="btnHeaderRedesign" href="./redesign.html" data-carry-app="./redesign.html" data-track-id="app:redesign_preview" title="Test the regrouped resource layout (carries over active VIN)">Redesign</a>
+        <a class="hud-btn hud-btn-secondary hud-btn-xs" id="btnHeaderAuctionScanner" href="./auction-scanner.html" data-carry-app="./auction-scanner.html" data-track-id="app:auction_scanner" title="Switch to mobile-first Auction Scanner">Auction Scanner</a>
         <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnAuthLock" title="Session access lock">Unlock</button>
         <button type="button" class="hud-btn hud-btn-xs is-hidden" id="btnInstallApp" title="Install VIN Links App on Phone">Install App</button>
         <button type="button" class="hud-btn hud-btn-xs" id="btnOpenChangelog" title="View Recent Updates">Updates</button>
@@ -312,6 +313,6 @@
   </div>
 
   <script defer src="./js/particles.js"></script>
-  <script type="module" src="./js/v2-app.js?v=91"></script>
+  <script type="module" src="./js/v2-app.js?v=92"></script>
 </body>
 </html>

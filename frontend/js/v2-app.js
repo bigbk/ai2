@@ -1,4 +1,4 @@
-import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js?v=91";
+import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js?v=92";
 import {
     claimTimerChime,
     createBackgroundTicker,
@@ -9,7 +9,7 @@ import {
     publishSharedTimerState,
     readSharedTimerState,
     subscribeSharedTimerState,
-} from "./timer.js?v=91";
+} from "./timer.js?v=92";
 import {
     buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
@@ -31,12 +31,21 @@ import {
     getSelectedCarMaxOptions,
     renderCarMaxOptions,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=91";
-import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=91";
-import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=91";
+} from "./vehicle-search.js?v=92";
+import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=92";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=92";
 
-const LINKS_DATA_URL = "./data/links.json";
+const DEFAULT_LINKS_DATA_URL = "./data/links.json";
 const STRICT_VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
+
+const INTERNAL_APP_TRACK_IDS = Object.freeze({
+    "./photos.html": "app:photos_retail",
+    "./photos-wholesale.html": "app:photos_wholesale",
+    "./pdf-viewer.html": "app:pdf_viewer",
+    "./auction-scanner.html": "app:auction_scanner",
+    "./redesign.html": "app:redesign_preview",
+    "./index.html": "app:main_page",
+});
 
 const DIV_ID_TO_MAKE_KEY = {
     audi_div: "AUDI",
@@ -111,6 +120,8 @@ function resolveMakeKey(makeName) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+    const PAGE_ID = (document.body?.dataset?.pageId || "main").trim() || "main";
+    const LINKS_DATA_URL = (document.body?.dataset?.linksUrl || DEFAULT_LINKS_DATA_URL).trim() || DEFAULT_LINKS_DATA_URL;
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
     const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
     const isStandaloneApp =
@@ -556,10 +567,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                         a.target = "_blank";
                         a.rel = "noopener";
                     }
-                    if (lnk.href === "./auction-scanner.html" || lnk.href === "./pdf-viewer.html") {
+                    if (
+                        lnk.href === "./auction-scanner.html" ||
+                        lnk.href === "./pdf-viewer.html" ||
+                        lnk.href === "./redesign.html" ||
+                        lnk.href === "./index.html"
+                    ) {
                         a.dataset.carryApp = lnk.href;
                     }
                 }
+                if (lnk.trackId) a.dataset.trackId = lnk.trackId;
                 if (lnk.site) a.dataset.searchSite = lnk.site;
                 if (lnk.action) a.dataset.action = lnk.action;
                 if (lnk.service) a.dataset.service = lnk.service;
@@ -723,6 +740,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (row.vaultDocId) {
                 btn.dataset.vaultDoc = row.vaultDocId;
                 btn.dataset.vaultVin = row.vaultVin || "";
+                btn.dataset.trackId = "vault:cached_pdf";
+            } else if (row.trackId) {
+                btn.dataset.trackId = row.trackId;
             }
             if (row.action) btn.dataset.action = row.action;
             if (row.service) btn.dataset.service = row.service;
@@ -769,12 +789,18 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             if (manualsGrid) {
                 manualsGrid.replaceChildren();
-                manualsList.forEach(({ brand, url }) => {
+                manualsList.forEach(({ brand, url, trackId }) => {
                     const a = document.createElement("a");
                     a.className = "hud-manual-pill";
                     a.href = url;
                     a.target = "_blank";
                     a.rel = "noopener";
+                    a.dataset.trackId =
+                        trackId ||
+                        `manual:${String(brand || "")
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, "_")
+                            .replace(/^_+|_+$/g, "")}`;
                     a.textContent = brand;
                     manualsGrid.appendChild(a);
                 });
@@ -1120,6 +1146,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             year: vehicleState.year || "",
             make: vehicleState.make || currentNHTSAMake || "",
             model: vehicleState.model || "",
+            page: PAGE_ID,
         });
     }
 
@@ -1486,7 +1513,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("btnLaunchCarmax")?.addEventListener("click", () => {
         syncStateFromInputs();
-        reportClientMetric("search_site", "carmax", "CarMax Inventory (Button)");
+        reportClientMetric("app_tool", "tool:carmax_filter_btn", "CarMax Inventory (Filter Button)");
         window.open(buildSearchUrl("carmax"), "_blank", "noopener");
         appendLog("ok", "Opened prefilled CarMax inventory search.");
     });
@@ -2033,6 +2060,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const docId = vaultTarget.getAttribute("data-vault-doc");
             const vVin = vaultTarget.getAttribute("data-vault-vin") || (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
             const title = vaultTarget.getAttribute("data-doc-title") || "Cached Window Sticker";
+            reportClientMetric("app_tool", "vault:cached_pdf", title, vVin);
             openPdfWrapper({ vault_doc: docId, vin: vVin, title });
             appendLog("ok", `Opened cached PDF in PDF Viewer -> ${title}`);
             return;
@@ -2060,11 +2088,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             e.preventDefault();
             syncStateFromInputs();
             const site = siteTarget.getAttribute("data-search-site");
+            const canonicalId = siteTarget.getAttribute("data-track-id") || site;
             const siteLabel =
                 siteTarget.closest("tr")?.querySelector(".hud-cell-title")?.textContent?.trim() ||
                 siteTarget.querySelector("span")?.textContent?.trim() ||
                 site;
-            reportClientMetric("search_site", site, siteLabel);
+            reportClientMetric("search_site", canonicalId, siteLabel);
             window.open(buildSearchUrl(site), "_blank", "noopener");
             appendLog("ok", `Opened 1-click search -> ${site}`);
             return;
@@ -2072,14 +2101,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         const carryAppTarget = e.target.closest("[data-carry-app]");
         if (carryAppTarget) {
             syncStateFromInputs();
+            const baseApp = carryAppTarget.getAttribute("data-carry-app") || "";
+            const appTrackId =
+                carryAppTarget.getAttribute("data-track-id") ||
+                INTERNAL_APP_TRACK_IDS[baseApp.split("?")[0]] ||
+                `app:${baseApp.replace(/^\.\//, "")}`;
+            const appLabel =
+                carryAppTarget.querySelector("span")?.textContent?.trim() ||
+                carryAppTarget.textContent?.trim() ||
+                baseApp;
+            reportClientMetric("app_tool", appTrackId, appLabel);
             const carryVin = (vinInput?.value || vehicleState.vin || "")
                 .trim()
                 .toUpperCase()
                 .replace(/[^A-Z0-9]/g, "");
             carryAppTarget.setAttribute(
                 "href",
-                buildCarryOverAppUrl(carryAppTarget.getAttribute("data-carry-app"), vehicleState, carryVin),
+                buildCarryOverAppUrl(baseApp, vehicleState, carryVin),
             );
+            return;
+        }
+        const internalLink = e.target.closest("a[href^='./']");
+        if (internalLink) {
+            const rawHref = (internalLink.getAttribute("href") || "").split("?")[0];
+            const appTrackId =
+                internalLink.getAttribute("data-track-id") ||
+                INTERNAL_APP_TRACK_IDS[rawHref] ||
+                "";
+            if (appTrackId) {
+                const appLabel =
+                    internalLink.querySelector("span")?.textContent?.trim() ||
+                    internalLink.textContent?.trim() ||
+                    rawHref;
+                reportClientMetric("app_tool", appTrackId, appLabel);
+            }
             return;
         }
         const extLink = e.target.closest("a[href^='http']");
@@ -2090,14 +2145,19 @@ document.addEventListener("DOMContentLoaded", async () => {
                 extLink.querySelector("span")?.textContent?.trim() ||
                 extLink.textContent?.trim() ||
                 extLink.href;
-            let hostTarget = extLink.href;
-            try {
-                const u = new URL(extLink.href);
-                hostTarget = `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`.slice(0, 128);
-            } catch {
-                // Use raw href if URL parsing fails
+            const explicitTrackId = extLink.getAttribute("data-track-id") || "";
+            const explicitType = extLink.getAttribute("data-track-type") || "external_link";
+            let hostTarget = explicitTrackId;
+            if (!hostTarget) {
+                hostTarget = extLink.href;
+                try {
+                    const u = new URL(extLink.href);
+                    hostTarget = `${u.hostname.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`.slice(0, 128);
+                } catch {
+                    // Use raw href if URL parsing fails
+                }
             }
-            reportClientMetric("external_link", hostTarget, linkLabel);
+            reportClientMetric(explicitType, hostTarget, linkLabel);
             return;
         }
         if (copyTarget) {
@@ -2443,6 +2503,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // Camera VIN Barcode + OCR Scanner
+    document.getElementById("btnScanVin")?.addEventListener("click", () => {
+        reportClientMetric("app_tool", "tool:vin_scanner_open", "Scan VIN Open");
+    });
     initVinScanner({
         onVinDetected: (scannedVin, sourceLabel) => {
             if (!vinInput) return;
@@ -2451,6 +2514,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 timerChime.unlock();
                 timerChime.play();
             }
+            reportClientMetric("app_tool", "tool:vin_scanner_match", `Scan VIN (${sourceLabel || "Camera"})`, scannedVin);
             handleVinInput();
             appendLog("ok", `Scanned VIN via ${sourceLabel} -> ${scannedVin}`);
         },

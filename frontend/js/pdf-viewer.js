@@ -9,16 +9,17 @@ import {
     getVaultDocUrl,
     getVaultUploadUrl,
     openActionRedirect,
-} from "./api.js";
-import { attachSharedTabTimer } from "./timer.js";
-import { isValidVinCheckDigit } from "./vin-scanner.js";
+    trackTelemetryEvent,
+} from "./api.js?v=92";
+import { attachSharedTabTimer } from "./timer.js?v=92";
+import { isValidVinCheckDigit } from "./vin-scanner.js?v=92";
 import {
     OPTION_PRESETS,
     PRESET_BY_ID,
     findRawLineMatches,
     mergeSpanRanges,
     normalizeForMatch,
-} from "./sticker-presets.js";
+} from "./sticker-presets.js?v=92";
 
 const PDFJS_CDN_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs";
 const PDFJS_WORKER_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.worker.min.mjs";
@@ -1508,6 +1509,12 @@ async function loadLocalPdfFile(file) {
             return;
         }
         await renderPdfBuffer(bytes, loadGen);
+        trackTelemetryEvent({
+            event_type: "app_tool",
+            target: "pdf_tool:local_upload",
+            label: currentFilename.slice(0, 96),
+            page: "pdf",
+        });
     } catch (err) {
         if (loadGen !== loadGeneration) return;
         showError("Local File Error", err?.message || "Could not read the selected PDF file.");
@@ -1638,6 +1645,12 @@ async function fetchAndRenderPdf() {
             return;
         }
         await renderPdfBuffer(bytes, loadGen);
+        trackTelemetryEvent({
+            event_type: "app_tool",
+            target: "pdf_tool:local_upload",
+            label: currentFilename.slice(0, 96),
+            page: "pdf",
+        });
     } catch (err) {
         if (loadGen !== loadGeneration || (err?.name === "AbortError" && activeFetchController !== controller)) {
             return;
@@ -1854,6 +1867,12 @@ btnCopyText?.addEventListener("click", async () => {
 });
 
 btnRunViewerOcr?.addEventListener("click", () => {
+    trackTelemetryEvent({
+        event_type: "app_tool",
+        target: "pdf_tool:run_ocr",
+        label: "PDF Viewer Searchable OCR",
+        page: "pdf",
+    });
     runOcrOnCurrentPdf();
 });
 
@@ -1867,6 +1886,12 @@ btnDownload?.addEventListener("click", () => {
 
 btnPrint?.addEventListener("click", () => {
     if (!currentBlobUrl) return;
+    trackTelemetryEvent({
+        event_type: "app_tool",
+        target: "pdf_tool:print",
+        label: "PDF Viewer Print",
+        page: "pdf",
+    });
     const isMobileOrCoarse =
         /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||

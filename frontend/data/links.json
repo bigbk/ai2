@@ -4,54 +4,250 @@
       "id": "inventory_div",
       "title": "Retail Comps & Listing Research",
       "links": [
-        { "label": "J.D. Power (NADA)", "href": "https://www.jdpower.com/cars", "site": "jdpower", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "AutoTempest", "href": "https://www.autotempest.com/", "site": "autotempest", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "Visor.VIN Market History", "action": "visor", "tag": "VIN", "tagClass": "tag-ready" },
-        { "label": "VINdowSticker Comps", "action": "vinstick", "tag": "VIN", "tagClass": "tag-ready" },
-        { "label": "CarGurus", "href": "https://www.cargurus.com/" },
-        { "label": "CarMax Inventory", "href": "https://www.carmax.com/cars", "site": "carmax", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "Carvana", "href": "https://www.carvana.com/cars/filters/", "site": "carvana", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "AutoNation", "href": "https://www.autonation.com/cars-for-sale" },
-        { "label": "eBay Motors", "href": "https://www.ebay.com/b/Cars-Trucks/6001/bn_1865117", "site": "ebay", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "TrueCar", "href": "https://www.truecar.com/", "site": "truecar", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "CarsDirect", "href": "https://www.carsdirect.com/", "site": "carsdirect", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "Active Dealer Listing Check", "service": "dealer_listing", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "Get Retail Pricing (AutoTempest)", "service": "autotempest_retail", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "Get Wholesale Market Value", "service": "wholesale_value", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "Retail Photos", "href": "./photos.html" },
-        { "label": "Wholesale Photos", "href": "./photos-wholesale.html" },
-        { "label": "AC History (AutoCheck)", "action": "carmax_ac_history", "tag": "VIN", "tagClass": "tag-ready" },
-        { "label": "PDF & Option Viewer", "href": "./pdf-viewer.html" }
+        {
+          "label": "J.D. Power (NADA)",
+          "href": "https://www.jdpower.com/cars",
+          "site": "jdpower",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "jdpower",
+          "group": "inventory_div"
+        },
+        {
+          "label": "AutoTempest",
+          "href": "https://www.autotempest.com/",
+          "site": "autotempest",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "autotempest",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Visor.VIN Market History",
+          "action": "visor",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "visor",
+          "group": "inventory_div"
+        },
+        {
+          "label": "VINdowSticker Comps",
+          "action": "vinstick",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "vinstick",
+          "group": "inventory_div"
+        },
+        {
+          "label": "CarGurus",
+          "href": "https://www.cargurus.com/",
+          "trackId": "ext:cargurus",
+          "group": "inventory_div"
+        },
+        {
+          "label": "CarMax Inventory",
+          "href": "https://www.carmax.com/cars",
+          "site": "carmax",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "carmax",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Carvana",
+          "href": "https://www.carvana.com/cars/filters/",
+          "site": "carvana",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "carvana",
+          "group": "inventory_div"
+        },
+        {
+          "label": "AutoNation",
+          "href": "https://www.autonation.com/cars-for-sale",
+          "trackId": "ext:autonation",
+          "group": "inventory_div"
+        },
+        {
+          "label": "eBay Motors",
+          "href": "https://www.ebay.com/b/Cars-Trucks/6001/bn_1865117",
+          "site": "ebay",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "ebay",
+          "group": "inventory_div"
+        },
+        {
+          "label": "TrueCar",
+          "href": "https://www.truecar.com/",
+          "site": "truecar",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "truecar",
+          "group": "inventory_div"
+        },
+        {
+          "label": "CarsDirect",
+          "href": "https://www.carsdirect.com/",
+          "site": "carsdirect",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "carsdirect",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Active Dealer Listing Check",
+          "service": "dealer_listing",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "dealer_listing",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Get Retail Pricing (AutoTempest)",
+          "service": "autotempest_retail",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "autotempest_retail",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Get Wholesale Market Value",
+          "service": "wholesale_value",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "wholesale_value",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Retail Photos",
+          "href": "./photos.html",
+          "trackId": "app:photos_retail",
+          "group": "inventory_div"
+        },
+        {
+          "label": "Wholesale Photos",
+          "href": "./photos-wholesale.html",
+          "trackId": "app:photos_wholesale",
+          "group": "inventory_div"
+        },
+        {
+          "label": "AC History (AutoCheck)",
+          "action": "carmax_ac_history",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "carmax_ac_history",
+          "group": "inventory_div"
+        },
+        {
+          "label": "PDF & Option Viewer",
+          "href": "./pdf-viewer.html",
+          "trackId": "app:pdf_viewer",
+          "group": "inventory_div"
+        }
       ]
     },
     {
       "id": "special_div",
       "title": "Specialty & Commercial Vehicles",
       "links": [
-        { "label": "Hagerty Classic Valuations", "href": "https://www.hagerty.com/valuation-tools", "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "Commercial Truck Trader", "href": "https://www.commercialtrucktrader.com/" },
-        { "label": "Wheelchair Vans (BLVD)", "href": "https://www.blvd.com/" },
-        { "label": "Conversion Vans", "href": "https://conversionvanland.com/used-vans/" }
+        {
+          "label": "Hagerty Classic Valuations",
+          "href": "https://www.hagerty.com/valuation-tools",
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "ext:hagerty",
+          "group": "special_div"
+        },
+        {
+          "label": "Commercial Truck Trader",
+          "href": "https://www.commercialtrucktrader.com/",
+          "trackId": "ext:commercial_truck_trader",
+          "group": "special_div"
+        },
+        {
+          "label": "Wheelchair Vans (BLVD)",
+          "href": "https://www.blvd.com/",
+          "trackId": "ext:blvd_wheelchair",
+          "group": "special_div"
+        },
+        {
+          "label": "Conversion Vans",
+          "href": "https://conversionvanland.com/used-vans/",
+          "trackId": "ext:conversion_vans",
+          "group": "special_div"
+        }
       ]
     },
     {
       "id": "mech_div",
       "title": "Mechanical, Warranty & Reliability",
       "links": [
-        { "label": "Mitchell Collision & Repair", "href": "https://mic.mymitchell.com/" },
-        { "label": "Official Warranty Guide (OWG)", "href": "https://www.owgonline.com/login.php", "tag": "LOGIN" },
-        { "label": "RepairPal Estimates", "href": "https://repairpal.com/estimator", "site": "repairpal", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "MotorReviewer Engine Reliability", "href": "https://www.motorreviewer.com/" },
-        { "label": "Car Complaints", "href": "https://www.carcomplaints.com/", "site": "carcomplaints", "tag": "1-CLICK", "tagClass": "tag-ready" }
+        {
+          "label": "Mitchell Collision & Repair",
+          "href": "https://mic.mymitchell.com/",
+          "trackId": "ext:mitchell",
+          "group": "mech_div"
+        },
+        {
+          "label": "Official Warranty Guide (OWG)",
+          "href": "https://www.owgonline.com/login.php",
+          "tag": "LOGIN",
+          "trackId": "ext:owg",
+          "group": "mech_div"
+        },
+        {
+          "label": "RepairPal Estimates",
+          "href": "https://repairpal.com/estimator",
+          "site": "repairpal",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "repairpal",
+          "group": "mech_div"
+        },
+        {
+          "label": "MotorReviewer Engine Reliability",
+          "href": "https://www.motorreviewer.com/",
+          "trackId": "ext:motorreviewer",
+          "group": "mech_div"
+        },
+        {
+          "label": "Car Complaints",
+          "href": "https://www.carcomplaints.com/",
+          "site": "carcomplaints",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "carcomplaints",
+          "group": "mech_div"
+        }
       ]
     },
     {
       "id": "tow_div",
       "title": "Towing & Hitch Specs",
       "links": [
-        { "label": "eTrailer Hitch Fit Guide", "href": "https://www.etrailer.com/fitguide.htm", "site": "etrailer", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "U-Haul Hitch Lookup", "href": "https://www.uhaul.com/Trailer-Hitches/" },
-        { "label": "OEM Towing Capacity Guides", "href": "https://www.bluecompassrv.com/tow-guides" }
+        {
+          "label": "eTrailer Hitch Fit Guide",
+          "href": "https://www.etrailer.com/fitguide.htm",
+          "site": "etrailer",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "etrailer",
+          "group": "tow_div"
+        },
+        {
+          "label": "U-Haul Hitch Lookup",
+          "href": "https://www.uhaul.com/Trailer-Hitches/",
+          "trackId": "ext:uhaul_hitch",
+          "group": "tow_div"
+        },
+        {
+          "label": "OEM Towing Capacity Guides",
+          "href": "https://www.bluecompassrv.com/tow-guides",
+          "trackId": "ext:oem_tow_guides",
+          "group": "tow_div"
+        }
       ]
     }
   ],
@@ -60,201 +256,1248 @@
       "id": "blackbook_div",
       "title": "Black Book Values",
       "links": [
-        { "label": "Invoice Guide (PDF)", "service": "invoice", "tag": "PDF", "tagClass": "tag-popup" },
-        { "label": "First Values (VIN)", "action": "bb_first_values", "noVin": true, "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "Used Car Values", "action": "bb_used_car", "noVin": true, "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "New Car Info", "action": "bb_new_car", "noVin": true, "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "Recreational Values", "action": "bb_cycles", "noVin": true, "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "Black Book Market Insights", "href": "https://www.blackbook.com/market-insights/" }
+        {
+          "label": "Invoice Guide (PDF)",
+          "service": "invoice",
+          "tag": "PDF",
+          "tagClass": "tag-popup",
+          "trackId": "invoice",
+          "group": "blackbook_div"
+        },
+        {
+          "label": "First Values (VIN)",
+          "action": "bb_first_values",
+          "noVin": true,
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "bb_first_values",
+          "group": "blackbook_div"
+        },
+        {
+          "label": "Used Car Values",
+          "action": "bb_used_car",
+          "noVin": true,
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "bb_used_car",
+          "group": "blackbook_div"
+        },
+        {
+          "label": "New Car Info",
+          "action": "bb_new_car",
+          "noVin": true,
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "bb_new_car",
+          "group": "blackbook_div"
+        },
+        {
+          "label": "Recreational Values",
+          "action": "bb_cycles",
+          "noVin": true,
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "bb_cycles",
+          "group": "blackbook_div"
+        },
+        {
+          "label": "Black Book Market Insights",
+          "href": "https://www.blackbook.com/market-insights/",
+          "trackId": "ext:bb_market_insights",
+          "group": "blackbook_div"
+        }
       ]
     },
     {
       "id": "research_div",
       "title": "VIN History, Salvage & Classic Tools",
       "links": [
-        { "label": "NHTSA Recalls & Complaints", "service": "nhtsa_safety", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "Stat.vin Auction History", "action": "stat", "tag": "VIN", "tagClass": "tag-ready" },
-        { "label": "Stat.vin Photo Report (PDF)", "action": "statvin_pdf", "tag": "PDF", "tagClass": "tag-popup" },
-        { "label": "iSeeCars Window Lookup", "href": "https://windowstickerlookup.com/?submit=See+my+sticker", "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "Clairvo Specs & Trim", "href": "https://clairvocars.com/" },
-        { "label": "BidHistory Salvage Records", "action": "bidhistory", "tag": "VIN", "tagClass": "tag-ready" },
-        { "label": "Auto Brochures", "href": "https://www.auto-brochures.com/", "site": "autobrochures", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "MotorTrend Trim & Packages", "href": "https://www.motortrend.com/cars/", "site": "motortrend", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "SiriusXM Trial Check", "service": "siriusxm", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "E85 / Flex-Fuel VIN Check", "href": "https://propelfuels.com/vehicles", "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "Goodyear Tire Size Lookup", "href": "https://www.goodyear.com/en-US/tire-guide/find-tire-size" },
-        { "label": "IIHS Crash & Headlight Ratings", "href": "https://www.iihs.org/ratings" },
-        { "label": "License Plate Search", "href": "https://www.faxvin.com/license-plate-lookup" },
-        { "label": "Classic VIN Decoder (1960–1980)", "service": "vinwiz", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "ClassicDecoder.com (Backup)", "href": "https://classicdecoder.com/", "copyVin": true, "tag": "COPY VIN", "tagClass": "tag-copy" },
-        { "label": "Shelby Registry Check (2005+)", "service": "shelby", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "GM Heritage Specs (1916–2019)", "href": "https://www.gm.com/heritage/archive/vehicle-information-kits" }
+        {
+          "label": "NHTSA Recalls & Complaints",
+          "service": "nhtsa_safety",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "nhtsa_safety",
+          "group": "research_div"
+        },
+        {
+          "label": "Stat.vin Auction History",
+          "action": "stat",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "stat",
+          "group": "research_div"
+        },
+        {
+          "label": "Stat.vin Photo Report (PDF)",
+          "action": "statvin_pdf",
+          "tag": "PDF",
+          "tagClass": "tag-popup",
+          "trackId": "statvin_pdf",
+          "group": "research_div"
+        },
+        {
+          "label": "iSeeCars Window Lookup",
+          "href": "https://windowstickerlookup.com/?submit=See+my+sticker",
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "ext:iseecars",
+          "group": "research_div"
+        },
+        {
+          "label": "Clairvo Specs & Trim",
+          "href": "https://clairvocars.com/",
+          "trackId": "ext:clairvo",
+          "group": "research_div"
+        },
+        {
+          "label": "BidHistory Salvage Records",
+          "action": "bidhistory",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "bidhistory",
+          "group": "research_div"
+        },
+        {
+          "label": "Auto Brochures",
+          "href": "https://www.auto-brochures.com/",
+          "site": "autobrochures",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "autobrochures",
+          "group": "research_div"
+        },
+        {
+          "label": "MotorTrend Trim & Packages",
+          "href": "https://www.motortrend.com/cars/",
+          "site": "motortrend",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "motortrend",
+          "group": "research_div"
+        },
+        {
+          "label": "SiriusXM Trial Check",
+          "service": "siriusxm",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "siriusxm",
+          "group": "research_div"
+        },
+        {
+          "label": "E85 / Flex-Fuel VIN Check",
+          "href": "https://propelfuels.com/vehicles",
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "ext:e85_flexfuel",
+          "group": "research_div"
+        },
+        {
+          "label": "Goodyear Tire Size Lookup",
+          "href": "https://www.goodyear.com/en-US/tire-guide/find-tire-size",
+          "trackId": "ext:goodyear_tires",
+          "group": "research_div"
+        },
+        {
+          "label": "IIHS Crash & Headlight Ratings",
+          "href": "https://www.iihs.org/ratings",
+          "trackId": "ext:iihs",
+          "group": "research_div"
+        },
+        {
+          "label": "License Plate Search",
+          "href": "https://www.faxvin.com/license-plate-lookup",
+          "trackId": "ext:faxvin_plate",
+          "group": "research_div"
+        },
+        {
+          "label": "Classic VIN Decoder (1960–1980)",
+          "service": "vinwiz",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "vinwiz",
+          "group": "research_div"
+        },
+        {
+          "label": "ClassicDecoder.com (Backup)",
+          "href": "https://classicdecoder.com/",
+          "copyVin": true,
+          "tag": "COPY VIN",
+          "tagClass": "tag-copy",
+          "trackId": "ext:classicdecoder",
+          "group": "research_div"
+        },
+        {
+          "label": "Shelby Registry Check (2005+)",
+          "service": "shelby",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "shelby",
+          "group": "research_div"
+        },
+        {
+          "label": "GM Heritage Specs (1916–2019)",
+          "href": "https://www.gm.com/heritage/archive/vehicle-information-kits",
+          "trackId": "ext:gm_heritage",
+          "group": "research_div"
+        }
       ]
     },
     {
       "id": "auction_div",
       "title": "Auction & Market Links",
       "links": [
-        { "label": "Auction Scanner (Mobile)", "href": "./auction-scanner.html", "tag": "APP", "tagClass": "tag-ready" },
-        { "label": "Manheim MMR", "href": "https://mmr.manheim.com", "tag": "LOGIN" },
-        { "label": "Manheim Search & CR", "action": "manheim_search", "tag": "VIN", "tagClass": "tag-ready" },
-        { "label": "Archived CR by Order # (Sold)", "service": "stored_cr", "tag": "POP-UP", "tagClass": "tag-popup" },
-        { "label": "Manheim MD Lot Vision", "href": "https://xt.lotvision.cognosos.net/bcmp", "site": "lotvision_bcmp", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "Manheim PA Post-Sale Results", "href": "https://www.manheim.com/members/marketreport/control/MarketReportMain?auctionID=MAA" },
-        { "label": "Manheim NJ Sale Schedule", "href": "https://www.manheim.com/sales_schedule?max_records=25&sort=saledatetime&sort_order=asc&id[]=177" },
-        { "label": "Manheim NJ Lot Vision", "href": "https://xt.lotvision.cognosos.net/nade", "site": "lotvision_nade", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "Manheim NJ Simulcast", "href": "https://simulcast.manheim.com/simulcast/showBuyerSales.do?auctionFilter=NADE&auctionName=Manheim%20New%20Jersey#/" },
-        { "label": "Manheim PA Sale Schedule", "href": "https://www.manheim.com/sales_schedule?max_records=25&sort=saledatetime&sort_order=asc&id[]=165" },
-        { "label": "Manheim PA Lot Vision", "href": "https://xt.lotvision.cognosos.net/maa", "site": "lotvision_maa", "tag": "1-CLICK", "tagClass": "tag-ready" },
-        { "label": "Manheim PA Simulcast", "href": "https://simulcast.manheim.com/simulcast/showBuyerSales.do?auctionFilter=MAA&auctionName=Manheim%20Pennsylvania#/" },
-        { "label": "SmartAuction Inspections", "href": "https://www.smartauctioninspections.com/Inspection/DealerInspection/Index" }
+        {
+          "label": "Auction Scanner (Mobile)",
+          "href": "./auction-scanner.html",
+          "tag": "APP",
+          "tagClass": "tag-ready",
+          "trackId": "app:auction_scanner",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim MMR",
+          "href": "https://mmr.manheim.com",
+          "tag": "LOGIN",
+          "trackId": "manheim_mmr",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim Search & CR",
+          "action": "manheim_search",
+          "tag": "VIN",
+          "tagClass": "tag-ready",
+          "trackId": "manheim_search",
+          "group": "auction_div"
+        },
+        {
+          "label": "Archived CR by Order # (Sold)",
+          "service": "stored_cr",
+          "tag": "POP-UP",
+          "tagClass": "tag-popup",
+          "trackId": "stored_cr",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim MD Lot Vision",
+          "href": "https://xt.lotvision.cognosos.net/bcmp",
+          "site": "lotvision_bcmp",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "lotvision_bcmp",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim PA Post-Sale Results",
+          "href": "https://www.manheim.com/members/marketreport/control/MarketReportMain?auctionID=MAA",
+          "trackId": "ext:manheim_pa_postsale",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim NJ Sale Schedule",
+          "href": "https://www.manheim.com/sales_schedule?max_records=25&sort=saledatetime&sort_order=asc&id[]=177",
+          "trackId": "ext:manheim_nj_schedule",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim NJ Lot Vision",
+          "href": "https://xt.lotvision.cognosos.net/nade",
+          "site": "lotvision_nade",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "lotvision_nade",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim NJ Simulcast",
+          "href": "https://simulcast.manheim.com/simulcast/showBuyerSales.do?auctionFilter=NADE&auctionName=Manheim%20New%20Jersey#/",
+          "trackId": "ext:manheim_nj_simulcast",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim PA Sale Schedule",
+          "href": "https://www.manheim.com/sales_schedule?max_records=25&sort=saledatetime&sort_order=asc&id[]=165",
+          "trackId": "ext:manheim_pa_schedule",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim PA Lot Vision",
+          "href": "https://xt.lotvision.cognosos.net/maa",
+          "site": "lotvision_maa",
+          "tag": "1-CLICK",
+          "tagClass": "tag-ready",
+          "trackId": "lotvision_maa",
+          "group": "auction_div"
+        },
+        {
+          "label": "Manheim PA Simulcast",
+          "href": "https://simulcast.manheim.com/simulcast/showBuyerSales.do?auctionFilter=MAA&auctionName=Manheim%20Pennsylvania#/",
+          "trackId": "ext:manheim_pa_simulcast",
+          "group": "auction_div"
+        },
+        {
+          "label": "SmartAuction Inspections",
+          "href": "https://www.smartauctioninspections.com/Inspection/DealerInspection/Index",
+          "trackId": "ext:smartauction",
+          "group": "auction_div"
+        }
       ]
     }
   ],
   "makeModules": {
     "AUDI": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF for most VW, Audi & select Bentley VINs.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "vw_audi_lane" },
-      { "title": "VW Trim & Recalls", "desc": "Official Volkswagen trim, powertrain & open recall count.", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "vw" },
-      { "title": "Build Sheet & Options (AudiWorld)", "desc": "Direct ?vin= equipment & MSRP lookup (Audi & VW).", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "audiworld", "href": "https://www.audiworld.com/forums/vindecoder.php" },
-      { "title": "Bentley Recall & Specs", "desc": "Official Bentley USA VIN recall & specification portal.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "href": "https://www.bentleymotors.com/en/world-of-bentley/ownership/services/recall-information.html", "copyVin": true },
-      { "title": "VW Recall Portal", "desc": "Official VW recall lookup fallback.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "href": "https://www.vw.com/en/owners-and-services/about-my-vehicle/recalls.html", "copyVin": true }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF for most VW, Audi & select Bentley VINs.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "vw_audi_lane",
+        "trackId": "vw_audi_lane",
+        "group": "oem:audi"
+      },
+      {
+        "title": "VW Trim & Recalls",
+        "desc": "Official Volkswagen trim, powertrain & open recall count.",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "vw",
+        "trackId": "vw",
+        "group": "oem:audi"
+      },
+      {
+        "title": "Build Sheet & Options (AudiWorld)",
+        "desc": "Direct ?vin= equipment & MSRP lookup (Audi & VW).",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "audiworld",
+        "href": "https://www.audiworld.com/forums/vindecoder.php",
+        "trackId": "audiworld",
+        "group": "oem:audi"
+      },
+      {
+        "title": "Bentley Recall & Specs",
+        "desc": "Official Bentley USA VIN recall & specification portal.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://www.bentleymotors.com/en/world-of-bentley/ownership/services/recall-information.html",
+        "copyVin": true,
+        "trackId": "ext:bentley_recalls",
+        "group": "oem:audi"
+      },
+      {
+        "title": "VW Recall Portal",
+        "desc": "Official VW recall lookup fallback.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://www.vw.com/en/owners-and-services/about-my-vehicle/recalls.html",
+        "copyVin": true,
+        "trackId": "ext:vw_recalls",
+        "group": "oem:audi"
+      }
     ],
     "BMW": [
-      { "title": "Build Sheet & Options (bimmer.work)", "desc": "Factory build sheet & option codes (copies VIN automatically).", "type": "BUILD SHEET", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://bimmer.work/", "copyVin": true },
-      { "title": "Backup Decoder (OEM Navigations)", "desc": "Secondary BMW VIN option decoder.", "type": "DECODER", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://oemnavigations.com/pages/vin-decoder-app", "copyVin": true },
-      { "title": "Parts & Option Catalog (Bimmercat)", "desc": "Electronic parts catalog & build date VIN decoder.", "type": "DECODER", "status": "COPY VIN", "badge": "warn", "href": "https://bimmercat.com/bmw/en/vin/decoder", "copyVin": true },
-      { "title": "Backup Decoder (bvzine)", "desc": "Alternative BMW VIN equipment decoder.", "type": "DECODER", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://decoder.bvzine.com/", "copyVin": true },
-      { "title": "Build Sheet (mdecoder)", "desc": "Direct 1-click BMW build sheet & option codes.", "type": "BUILD SHEET", "status": "1-CLICK", "badge": "ok", "action": "bmw_mdecoder" },
-      { "title": "Window Sticker (NADE Lane)", "desc": "OEM Monroney PDF for select NADE / BMW auction lane units.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "bmw_lane" },
-      { "title": "BMW Packages (Black Book)", "desc": "Open Black Book New Car Info and check Optional Equipment.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "action": "bb_new_car", "noVin": true, "copyVin": true }
+      {
+        "title": "Build Sheet & Options (bimmer.work)",
+        "desc": "Factory build sheet & option codes (copies VIN automatically).",
+        "type": "BUILD SHEET",
+        "status": "CAPTCHA + COPY",
+        "badge": "warn",
+        "href": "https://bimmer.work/",
+        "copyVin": true,
+        "trackId": "ext:bimmer_work",
+        "group": "oem:bmw"
+      },
+      {
+        "title": "Backup Decoder (OEM Navigations)",
+        "desc": "Secondary BMW VIN option decoder.",
+        "type": "DECODER",
+        "status": "CAPTCHA + COPY",
+        "badge": "warn",
+        "href": "https://oemnavigations.com/pages/vin-decoder-app",
+        "copyVin": true,
+        "trackId": "ext:bmw_oemnav",
+        "group": "oem:bmw"
+      },
+      {
+        "title": "Parts & Option Catalog (Bimmercat)",
+        "desc": "Electronic parts catalog & build date VIN decoder.",
+        "type": "DECODER",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://bimmercat.com/bmw/en/vin/decoder",
+        "copyVin": true,
+        "trackId": "ext:bimmercat",
+        "group": "oem:bmw"
+      },
+      {
+        "title": "Backup Decoder (bvzine)",
+        "desc": "Alternative BMW VIN equipment decoder.",
+        "type": "DECODER",
+        "status": "CAPTCHA + COPY",
+        "badge": "warn",
+        "href": "https://decoder.bvzine.com/",
+        "copyVin": true,
+        "trackId": "ext:bmw_bvzine",
+        "group": "oem:bmw"
+      },
+      {
+        "title": "Build Sheet (mdecoder)",
+        "desc": "Direct 1-click BMW build sheet & option codes.",
+        "type": "BUILD SHEET",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "bmw_mdecoder",
+        "trackId": "bmw_mdecoder",
+        "group": "oem:bmw"
+      },
+      {
+        "title": "Window Sticker (NADE Lane)",
+        "desc": "OEM Monroney PDF for select NADE / BMW auction lane units.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "bmw_lane",
+        "trackId": "bmw_lane",
+        "group": "oem:bmw"
+      },
+      {
+        "title": "BMW Packages (Black Book)",
+        "desc": "Open Black Book New Car Info and check Optional Equipment.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "action": "bb_new_car",
+        "noVin": true,
+        "copyVin": true,
+        "trackId": "bb_new_car",
+        "group": "oem:bmw"
+      }
     ],
     "CHRYSLER": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF — auto-detects Chrysler, Dodge, Jeep, RAM, Fiat & Alfa Romeo.", "type": "PDF", "status": "AUTO-DETECT", "badge": "ok", "action": "chrysler_sticker" },
-      { "title": "Factory Build Sheet", "desc": "Factory equipment build sheet PDF — auto-detects Chrysler, Dodge, Jeep, RAM & Fiat.", "type": "PDF", "status": "AUTO-DETECT", "badge": "ok", "action": "chrysler_build_sheet" },
-      { "title": "Equipment & MSRP Decoder (JK-Forum)", "desc": "Direct ?vin= spec & MSRP fallback when OEM PDF is unavailable.", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "jk_forum", "href": "https://www.jk-forum.com/forums/vindecoder.php" }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF — auto-detects Chrysler, Dodge, Jeep, RAM, Fiat & Alfa Romeo.",
+        "type": "PDF",
+        "status": "AUTO-DETECT",
+        "badge": "ok",
+        "action": "chrysler_sticker",
+        "trackId": "chrysler_sticker",
+        "group": "oem:chrysler"
+      },
+      {
+        "title": "Factory Build Sheet",
+        "desc": "Factory equipment build sheet PDF — auto-detects Chrysler, Dodge, Jeep, RAM & Fiat.",
+        "type": "PDF",
+        "status": "AUTO-DETECT",
+        "badge": "ok",
+        "action": "chrysler_build_sheet",
+        "trackId": "chrysler_build_sheet",
+        "group": "oem:chrysler"
+      },
+      {
+        "title": "Equipment & MSRP Decoder (JK-Forum)",
+        "desc": "Direct ?vin= spec & MSRP fallback when OEM PDF is unavailable.",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "jk_forum",
+        "href": "https://www.jk-forum.com/forums/vindecoder.php",
+        "trackId": "jk_forum",
+        "group": "oem:chrysler"
+      }
     ],
     "FORD": [
-      { "title": "Window Sticker (Active Inventory)", "desc": "OEM Monroney PDF — active Ford & Lincoln dealer inventory.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "ford_sticker" },
-      { "title": "Equipment & MSRP Decoder (FTE)", "desc": "Direct ?vin= spec & MSRP lookup on Ford Truck Enthusiasts.", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "ford_trucks", "href": "https://www.ford-trucks.com/forums/vindecoder.php" },
-      { "title": "Motorcraft As-Built Module Data", "desc": "Official Ford & Lincoln factory module calibration lookup.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "href": "https://www.motorcraftservice.com/AsBuilt", "copyVin": true },
-      { "title": "Shelby Registry Check (2005+)", "desc": "Official Shelby authenticity check for 2005+ Shelby Mustangs & Trucks.", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "shelby" }
+      {
+        "title": "Window Sticker (Active Inventory)",
+        "desc": "OEM Monroney PDF — active Ford & Lincoln dealer inventory.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "ford_sticker",
+        "trackId": "ford_sticker",
+        "group": "oem:ford"
+      },
+      {
+        "title": "Equipment & MSRP Decoder (FTE)",
+        "desc": "Direct ?vin= spec & MSRP lookup on Ford Truck Enthusiasts.",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "ford_trucks",
+        "href": "https://www.ford-trucks.com/forums/vindecoder.php",
+        "trackId": "ford_trucks",
+        "group": "oem:ford"
+      },
+      {
+        "title": "Motorcraft As-Built Module Data",
+        "desc": "Official Ford & Lincoln factory module calibration lookup.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://www.motorcraftservice.com/AsBuilt",
+        "copyVin": true,
+        "trackId": "ext:ford_asbuilt",
+        "group": "oem:ford"
+      },
+      {
+        "title": "Shelby Registry Check (2005+)",
+        "desc": "Official Shelby authenticity check for 2005+ Shelby Mustangs & Trucks.",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "shelby",
+        "trackId": "shelby",
+        "group": "oem:ford"
+      }
     ],
     "GM": [
-      { "title": "Window Sticker (Retail, 2020+)", "desc": "OEM Monroney PDF for most 2020+ GM vehicles; auto-falls back to Remarketing if needed.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "gm_sticker_retail" },
-      { "title": "Window Sticker (Remarketing / Fleet)", "desc": "GM Remarketing Monroney PDF for 2020+ fleet & auction units.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "gm_sticker_remarketing" },
-      { "title": "Equipment & MSRP Decoder (CorvetteForum)", "desc": "1-click spec & MSRP lookup (covers pre-2020 GM VINs too).", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "gm_decoder", "href": "https://www.corvetteforum.com/forums/vindecoder.php" }
+      {
+        "title": "Window Sticker (Retail, 2020+)",
+        "desc": "OEM Monroney PDF for most 2020+ GM vehicles; auto-falls back to Remarketing if needed.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "gm_sticker_retail",
+        "trackId": "gm_sticker_retail",
+        "group": "oem:gm"
+      },
+      {
+        "title": "Window Sticker (Remarketing / Fleet)",
+        "desc": "GM Remarketing Monroney PDF for 2020+ fleet & auction units.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "gm_sticker_remarketing",
+        "trackId": "gm_sticker_remarketing",
+        "group": "oem:gm"
+      },
+      {
+        "title": "Equipment & MSRP Decoder (CorvetteForum)",
+        "desc": "1-click spec & MSRP lookup (covers pre-2020 GM VINs too).",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "gm_decoder",
+        "href": "https://www.corvetteforum.com/forums/vindecoder.php",
+        "trackId": "gm_decoder",
+        "group": "oem:gm"
+      }
     ],
     "HONDA": [
-      { "title": "Honda Trim & Specs", "desc": "Official Honda trim, exterior color, factory image & audio/nav.", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "honda" },
-      { "title": "Acura Trim & Specs", "desc": "Official Acura trim, model code, exterior color & factory image.", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "acura" }
+      {
+        "title": "Honda Trim & Specs",
+        "desc": "Official Honda trim, exterior color, factory image & audio/nav.",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "honda",
+        "trackId": "honda",
+        "group": "oem:honda"
+      },
+      {
+        "title": "Acura Trim & Specs",
+        "desc": "Official Acura trim, model code, exterior color & factory image.",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "acura",
+        "trackId": "acura",
+        "group": "oem:honda"
+      }
     ],
     "HYUNDAI": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF for Hyundai & Genesis — uses decoded model automatically.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "service": "hyundai" },
-      { "title": "Hyundai Recall & Trim Portal", "desc": "Official Hyundai campaign portal (often displays exact trim).", "type": "PORTAL", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://autoservice.hyundaiusa.com/campaignhome", "copyVin": true }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF for Hyundai & Genesis — uses decoded model automatically.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "hyundai",
+        "trackId": "hyundai",
+        "group": "oem:hyundai"
+      },
+      {
+        "title": "Hyundai Recall & Trim Portal",
+        "desc": "Official Hyundai campaign portal (often displays exact trim).",
+        "type": "PORTAL",
+        "status": "CAPTCHA + COPY",
+        "badge": "warn",
+        "href": "https://autoservice.hyundaiusa.com/campaignhome",
+        "copyVin": true,
+        "trackId": "ext:hyundai_campaigns",
+        "group": "oem:hyundai"
+      }
     ],
     "KIA": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF for 2012+ Kia VINs.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "kia_sticker" },
-      { "title": "Kia Trim & Specs", "desc": "Official Kia model year, model & verified trim level.", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "kia" },
-      { "title": "Kia Recall Portal", "desc": "Official Kia recall lookup fallback.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "href": "https://owners.kia.com/us/en/recalls.html", "copyVin": true }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF for 2012+ Kia VINs.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "kia_sticker",
+        "trackId": "kia_sticker",
+        "group": "oem:kia"
+      },
+      {
+        "title": "Kia Trim & Specs",
+        "desc": "Official Kia model year, model & verified trim level.",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "kia",
+        "trackId": "kia",
+        "group": "oem:kia"
+      },
+      {
+        "title": "Kia Recall Portal",
+        "desc": "Official Kia recall lookup fallback.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://owners.kia.com/us/en/recalls.html",
+        "copyVin": true,
+        "trackId": "ext:kia_recalls",
+        "group": "oem:kia"
+      }
     ],
     "LEXUS": [
-      { "title": "Window Sticker (Dealer / Port)", "desc": "OEM Monroney PDF for dealer & newer Lexus inventory.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ddoa" },
-      { "title": "Window Sticker (Alt. Source)", "desc": "Secondary Monroney PDF feed for recent Lexus model years.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ds" },
-      { "title": "Equipment & MSRP Decoder (ClubLexus)", "desc": "Direct ?vin= spec, color & MSRP lookup (no login required).", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "clublexus", "href": "https://www.clublexus.com/forums/vindecoder.php" },
-      { "title": "Official Lexus VIN Specs", "desc": "Lexus Drivers factory specification & package portal.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "href": "https://drivers.lexus.com/lexusdrivers/resources/vehicle-specs", "copyVin": true }
+      {
+        "title": "Window Sticker (Dealer / Port)",
+        "desc": "OEM Monroney PDF for dealer & newer Lexus inventory.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "toyota_sticker_ddoa",
+        "trackId": "toyota_sticker_ddoa",
+        "group": "oem:lexus"
+      },
+      {
+        "title": "Window Sticker (Alt. Source)",
+        "desc": "Secondary Monroney PDF feed for recent Lexus model years.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "toyota_sticker_ds",
+        "trackId": "toyota_sticker_ds",
+        "group": "oem:lexus"
+      },
+      {
+        "title": "Equipment & MSRP Decoder (ClubLexus)",
+        "desc": "Direct ?vin= spec, color & MSRP lookup (no login required).",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "clublexus",
+        "href": "https://www.clublexus.com/forums/vindecoder.php",
+        "trackId": "clublexus",
+        "group": "oem:lexus"
+      },
+      {
+        "title": "Official Lexus VIN Specs",
+        "desc": "Lexus Drivers factory specification & package portal.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://drivers.lexus.com/lexusdrivers/resources/vehicle-specs",
+        "copyVin": true,
+        "trackId": "ext:lexus_specs",
+        "group": "oem:lexus"
+      }
     ],
     "LAND ROVER": [
-      { "title": "Build Sheet & Specs (JLR TOPIx)", "desc": "Official Jaguar Land Rover build specs (free Independent Operator login).", "type": "BUILD SHEET", "status": "LOGIN + COPY", "badge": "warn", "href": "https://topix.landrover.jlrext.com/topix/vehicle/lookupForm", "copyVin": true }
+      {
+        "title": "Build Sheet & Specs (JLR TOPIx)",
+        "desc": "Official Jaguar Land Rover build specs (free Independent Operator login).",
+        "type": "BUILD SHEET",
+        "status": "LOGIN + COPY",
+        "badge": "warn",
+        "href": "https://topix.landrover.jlrext.com/topix/vehicle/lookupForm",
+        "copyVin": true,
+        "trackId": "ext:jlr_topix",
+        "group": "oem:land_rover"
+      }
     ],
     "MASERATI": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF for recent Maserati model years.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "maserati_sticker" }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF for recent Maserati model years.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "maserati_sticker",
+        "trackId": "maserati_sticker",
+        "group": "oem:maserati"
+      }
     ],
     "MAZDA": [
-      { "title": "Dealer Window Sticker Search", "desc": "Web search for indexed Mazda dealer Monroney PDFs.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "mazda_google" }
+      {
+        "title": "Dealer Window Sticker Search",
+        "desc": "Web search for indexed Mazda dealer Monroney PDFs.",
+        "type": "SEARCH",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "mazda_google",
+        "trackId": "mazda_google",
+        "group": "oem:mazda"
+      }
     ],
     "MERCEDES-BENZ": [
-      { "title": "Equipment & MSRP Decoder (MBWorld)", "desc": "Direct ?vin= spec & MSRP lookup (no CAPTCHA).", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "mbworld", "href": "https://mbworld.org/forums/vindecoder.php" },
-      { "title": "Factory Datacard (LastVIN)", "desc": "Mercedes-Benz factory datacard & option codes.", "type": "BUILD SHEET", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://www.lastvin.com/", "copyVin": true },
-      { "title": "Factory Datacard (MB.vin)", "desc": "Mercedes-Benz factory datacard & option codes.", "type": "BUILD SHEET", "status": "CAPTCHA + COPY", "badge": "warn", "href": "https://mb.vin/", "copyVin": true },
-      { "title": "Datacard Backup (VIN Decoderz)", "desc": "Alternative Mercedes-Benz build sheet & option decoder.", "type": "BUILD SHEET", "status": "1-CLICK", "badge": "ok", "action": "decoderz" }
+      {
+        "title": "Equipment & MSRP Decoder (MBWorld)",
+        "desc": "Direct ?vin= spec & MSRP lookup (no CAPTCHA).",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "mbworld",
+        "href": "https://mbworld.org/forums/vindecoder.php",
+        "trackId": "mbworld",
+        "group": "oem:mercedes_benz"
+      },
+      {
+        "title": "Factory Datacard (LastVIN)",
+        "desc": "Mercedes-Benz factory datacard & option codes.",
+        "type": "BUILD SHEET",
+        "status": "CAPTCHA + COPY",
+        "badge": "warn",
+        "href": "https://www.lastvin.com/",
+        "copyVin": true,
+        "trackId": "ext:mb_lastvin",
+        "group": "oem:mercedes_benz"
+      },
+      {
+        "title": "Factory Datacard (MB.vin)",
+        "desc": "Mercedes-Benz factory datacard & option codes.",
+        "type": "BUILD SHEET",
+        "status": "CAPTCHA + COPY",
+        "badge": "warn",
+        "href": "https://mb.vin/",
+        "copyVin": true,
+        "trackId": "ext:mb_vin",
+        "group": "oem:mercedes_benz"
+      },
+      {
+        "title": "Datacard Backup (VIN Decoderz)",
+        "desc": "Alternative Mercedes-Benz build sheet & option decoder.",
+        "type": "BUILD SHEET",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "decoderz",
+        "trackId": "decoderz",
+        "group": "oem:mercedes_benz"
+      }
     ],
     "MITSUBISHI": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF for 2013+ Mitsubishi VINs.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "mitsubishi_sticker" }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF for 2013+ Mitsubishi VINs.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "mitsubishi_sticker",
+        "trackId": "mitsubishi_sticker",
+        "group": "oem:mitsubishi"
+      }
     ],
     "NISSAN": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF for recent Nissan & Infiniti models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "nissan_sticker_ds" },
-      { "title": "Window Sticker (Searchable OCR)", "desc": "Server-OCR Monroney PDF with selectable text & auto-highlighted options.", "type": "PDF", "status": "OCR PDF", "badge": "ok", "action": "nissan_sticker_ocr" },
-      { "title": "Nissan Trim & Recalls", "desc": "Recall-based trim lookup & open recall count (returns trim when campaign exists).", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "nissan" },
-      { "title": "Infiniti Trim & Recalls", "desc": "Recall-based trim lookup & open recall count (returns trim when campaign exists).", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "infiniti" },
-      { "title": "Nissan Recall Portal", "desc": "Official Nissan recall lookup fallback.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "action": "nissan_recalls", "copyVin": true },
-      { "title": "Infiniti Recall Portal", "desc": "Official Infiniti recall lookup fallback.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "action": "infiniti_recalls", "copyVin": true }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF for recent Nissan & Infiniti models.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "nissan_sticker_ds",
+        "trackId": "nissan_sticker_ds",
+        "group": "oem:nissan"
+      },
+      {
+        "title": "Window Sticker (Searchable OCR)",
+        "desc": "Server-OCR Monroney PDF with selectable text & auto-highlighted options.",
+        "type": "PDF",
+        "status": "OCR PDF",
+        "badge": "ok",
+        "action": "nissan_sticker_ocr",
+        "trackId": "nissan_sticker_ocr",
+        "group": "oem:nissan"
+      },
+      {
+        "title": "Nissan Trim & Recalls",
+        "desc": "Recall-based trim lookup & open recall count (returns trim when campaign exists).",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "nissan",
+        "trackId": "nissan",
+        "group": "oem:nissan"
+      },
+      {
+        "title": "Infiniti Trim & Recalls",
+        "desc": "Recall-based trim lookup & open recall count (returns trim when campaign exists).",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "infiniti",
+        "trackId": "infiniti",
+        "group": "oem:nissan"
+      },
+      {
+        "title": "Nissan Recall Portal",
+        "desc": "Official Nissan recall lookup fallback.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "action": "nissan_recalls",
+        "copyVin": true,
+        "trackId": "nissan_recalls",
+        "group": "oem:nissan"
+      },
+      {
+        "title": "Infiniti Recall Portal",
+        "desc": "Official Infiniti recall lookup fallback.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "action": "infiniti_recalls",
+        "copyVin": true,
+        "trackId": "infiniti_recalls",
+        "group": "oem:nissan"
+      }
     ],
     "PORSCHE": [
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF for most Porsche models.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "porsche_sticker" },
-      { "title": "Equipment & MSRP Decoder (Rennlist)", "desc": "Direct ?vin= spec, engine & MSRP decoder (no CAPTCHA).", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "rennlist", "href": "https://rennlist.com/forums/vindecoder.php" }
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF for most Porsche models.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "porsche_sticker",
+        "trackId": "porsche_sticker",
+        "group": "oem:porsche"
+      },
+      {
+        "title": "Equipment & MSRP Decoder (Rennlist)",
+        "desc": "Direct ?vin= spec, engine & MSRP decoder (no CAPTCHA).",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "rennlist",
+        "href": "https://rennlist.com/forums/vindecoder.php",
+        "trackId": "rennlist",
+        "group": "oem:porsche"
+      }
     ],
     "SUBARU": [
-      { "title": "Subaru Trim & Specs", "desc": "Official trim, powertrain, color code & factory image.", "type": "POP-UP", "status": "1-CLICK", "badge": "ok", "service": "subaru" },
-      { "title": "Subaru Owner Portal", "desc": "Official Subaru VIN owner resources & guides.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "action": "subaru_resources", "copyVin": true },
-      { "title": "Window Sticker", "desc": "OEM Monroney PDF (primarily recent 2–3 model years).", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "subaru_sticker" }
+      {
+        "title": "Subaru Trim & Specs",
+        "desc": "Official trim, powertrain, color code & factory image.",
+        "type": "POP-UP",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "service": "subaru",
+        "trackId": "subaru",
+        "group": "oem:subaru"
+      },
+      {
+        "title": "Subaru Owner Portal",
+        "desc": "Official Subaru VIN owner resources & guides.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "action": "subaru_resources",
+        "copyVin": true,
+        "trackId": "subaru_resources",
+        "group": "oem:subaru"
+      },
+      {
+        "title": "Window Sticker",
+        "desc": "OEM Monroney PDF (primarily recent 2–3 model years).",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "subaru_sticker",
+        "trackId": "subaru_sticker",
+        "group": "oem:subaru"
+      }
     ],
     "TESLA": [
-      { "title": "Trim & Option Packages", "desc": "Browse Tesla trim & option packages by model year.", "type": "PORTAL", "status": "1-CLICK", "badge": "ok", "action": "tesla_packages", "noVin": true },
-      { "title": "Tesla Owner's Manual", "desc": "Open official Tesla Owner's Manual by model.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "tesla_manual", "noVin": true },
-      { "title": "Archived Listing Specs", "desc": "Archived auction & listing details for select recent Tesla VINs.", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "action": "tesla_listing" }
+      {
+        "title": "Trim & Option Packages",
+        "desc": "Browse Tesla trim & option packages by model year.",
+        "type": "PORTAL",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "tesla_packages",
+        "noVin": true,
+        "trackId": "tesla_packages",
+        "group": "oem:tesla"
+      },
+      {
+        "title": "Tesla Owner's Manual",
+        "desc": "Open official Tesla Owner's Manual by model.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "tesla_manual",
+        "noVin": true,
+        "trackId": "tesla_manual",
+        "group": "oem:tesla"
+      },
+      {
+        "title": "Archived Listing Specs",
+        "desc": "Archived auction & listing details for select recent Tesla VINs.",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "tesla_listing",
+        "trackId": "tesla_listing",
+        "group": "oem:tesla"
+      }
     ],
     "TOYOTA": [
-      { "title": "Window Sticker (Dealer / Port)", "desc": "OEM Monroney PDF for dealer & newer Toyota inventory.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ddoa" },
-      { "title": "Window Sticker (Alt. Source)", "desc": "Secondary Monroney PDF feed for recent Toyota model years.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "toyota_sticker_ds" },
-      { "title": "Equipment & MSRP Decoder (ClubLexus)", "desc": "Direct ?vin= spec, color & MSRP lookup (covers Toyota & Lexus).", "type": "DECODER", "status": "1-CLICK", "badge": "ok", "site": "clublexus", "href": "https://www.clublexus.com/forums/vindecoder.php" },
-      { "title": "Official Toyota VIN Specs", "desc": "Toyota Owners factory vehicle specification lookup.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "href": "https://www.toyota.com/owners/vehicle-specification/", "copyVin": true },
-      { "title": "Olathe Toyota Parts Decoder", "desc": "Toyota VIN parts catalog & trim lookup.", "type": "PORTAL", "status": "COPY VIN", "badge": "warn", "href": "https://parts.olathetoyota.com/vin-decoder", "copyVin": true }
+      {
+        "title": "Window Sticker (Dealer / Port)",
+        "desc": "OEM Monroney PDF for dealer & newer Toyota inventory.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "toyota_sticker_ddoa",
+        "trackId": "toyota_sticker_ddoa",
+        "group": "oem:toyota"
+      },
+      {
+        "title": "Window Sticker (Alt. Source)",
+        "desc": "Secondary Monroney PDF feed for recent Toyota model years.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "toyota_sticker_ds",
+        "trackId": "toyota_sticker_ds",
+        "group": "oem:toyota"
+      },
+      {
+        "title": "Equipment & MSRP Decoder (ClubLexus)",
+        "desc": "Direct ?vin= spec, color & MSRP lookup (covers Toyota & Lexus).",
+        "type": "DECODER",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "site": "clublexus",
+        "href": "https://www.clublexus.com/forums/vindecoder.php",
+        "trackId": "clublexus",
+        "group": "oem:toyota"
+      },
+      {
+        "title": "Official Toyota VIN Specs",
+        "desc": "Toyota Owners factory vehicle specification lookup.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://www.toyota.com/owners/vehicle-specification/",
+        "copyVin": true,
+        "trackId": "ext:toyota_specs",
+        "group": "oem:toyota"
+      },
+      {
+        "title": "Olathe Toyota Parts Decoder",
+        "desc": "Toyota VIN parts catalog & trim lookup.",
+        "type": "PORTAL",
+        "status": "COPY VIN",
+        "badge": "warn",
+        "href": "https://parts.olathetoyota.com/vin-decoder",
+        "copyVin": true,
+        "trackId": "ext:toyota_olathe",
+        "group": "oem:toyota"
+      }
     ],
     "VOLVO": [
-      { "title": "Window Sticker (Active Inventory)", "desc": "OEM Monroney PDF — active Volvo dealer inventory only.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "volvo_sticker" }
+      {
+        "title": "Window Sticker (Active Inventory)",
+        "desc": "OEM Monroney PDF — active Volvo dealer inventory only.",
+        "type": "PDF",
+        "status": "1-CLICK",
+        "badge": "ok",
+        "action": "volvo_sticker",
+        "trackId": "volvo_sticker",
+        "group": "oem:volvo"
+      }
     ]
   },
   "universalModules": [
-    { "title": "J.D. Power Window Sticker", "desc": "Searchable server-built J.D. Power spec & option sheet PDF.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "jdpower_sticker" },
-    { "title": "Manheim MMR", "desc": "Manheim Market Report wholesale valuation by VIN.", "type": "PORTAL", "status": "LOGIN", "badge": "warn", "action": "manheim_mmr" },
-    { "title": "Window Sticker (Velocity)", "desc": "Monroney PDF — active Velocity dealer inventory only.", "type": "PDF", "status": "1-CLICK", "badge": "ok", "action": "velocity_sticker" },
-    { "title": "Velocity Inventory Search", "desc": "Search indexed Velocity dealer listings for this VIN.", "type": "SEARCH", "status": "1-CLICK", "badge": "ok", "action": "velocity_google" },
-    { "title": "OEM Sales Brochures", "desc": "Factory model-year brochures on Auto-Brochures.", "type": "PORTAL", "status": "1-CLICK", "badge": "ok", "site": "autobrochures", "href": "https://www.auto-brochures.com/" },
-    { "title": "VIN Decoderz Build Specs", "desc": "Universal VIN equipment lookup — verify output independently.", "type": "DECODER", "status": "BOT CHECK", "badge": "warn", "action": "decoderz" },
-    { "title": "eTrailer Hitch & Towing Fit", "desc": "Direct Year / Make / Model towing & hitch fit guide.", "type": "PORTAL", "status": "1-CLICK", "badge": "ok", "site": "etrailer", "href": "https://www.etrailer.com/fitguide.htm" }
+    {
+      "title": "J.D. Power Window Sticker",
+      "desc": "Searchable server-built J.D. Power spec & option sheet PDF.",
+      "type": "PDF",
+      "status": "1-CLICK",
+      "badge": "ok",
+      "action": "jdpower_sticker",
+      "trackId": "jdpower_sticker",
+      "group": "universal_matrix"
+    },
+    {
+      "title": "Manheim MMR",
+      "desc": "Manheim Market Report wholesale valuation by VIN.",
+      "type": "PORTAL",
+      "status": "LOGIN",
+      "badge": "warn",
+      "action": "manheim_mmr",
+      "trackId": "manheim_mmr",
+      "group": "universal_matrix"
+    },
+    {
+      "title": "Window Sticker (Velocity)",
+      "desc": "Monroney PDF — active Velocity dealer inventory only.",
+      "type": "PDF",
+      "status": "1-CLICK",
+      "badge": "ok",
+      "action": "velocity_sticker",
+      "trackId": "velocity_sticker",
+      "group": "universal_matrix"
+    },
+    {
+      "title": "Velocity Inventory Search",
+      "desc": "Search indexed Velocity dealer listings for this VIN.",
+      "type": "SEARCH",
+      "status": "1-CLICK",
+      "badge": "ok",
+      "action": "velocity_google",
+      "trackId": "velocity_google",
+      "group": "universal_matrix"
+    },
+    {
+      "title": "OEM Sales Brochures",
+      "desc": "Factory model-year brochures on Auto-Brochures.",
+      "type": "PORTAL",
+      "status": "1-CLICK",
+      "badge": "ok",
+      "site": "autobrochures",
+      "href": "https://www.auto-brochures.com/",
+      "trackId": "autobrochures",
+      "group": "universal_matrix"
+    },
+    {
+      "title": "VIN Decoderz Build Specs",
+      "desc": "Universal VIN equipment lookup — verify output independently.",
+      "type": "DECODER",
+      "status": "BOT CHECK",
+      "badge": "warn",
+      "action": "decoderz",
+      "trackId": "decoderz",
+      "group": "universal_matrix"
+    },
+    {
+      "title": "eTrailer Hitch & Towing Fit",
+      "desc": "Direct Year / Make / Model towing & hitch fit guide.",
+      "type": "PORTAL",
+      "status": "1-CLICK",
+      "badge": "ok",
+      "site": "etrailer",
+      "href": "https://www.etrailer.com/fitguide.htm",
+      "trackId": "etrailer",
+      "group": "universal_matrix"
+    }
   ],
   "ownersManuals": [
-    { "brand": "Acura", "url": "https://mygarage.honda.com/s/find-acura" },
-    { "brand": "Audi", "url": "https://ownersmanual.audi.com/home/" },
-    { "brand": "Bentley", "url": "https://www.bentleymotors.com/en/world-of-bentley/ownership/guides-and-manuals.html" },
-    { "brand": "BMW", "url": "https://www.bmwusa.com/owners-manuals.html" },
-    { "brand": "Buick", "url": "https://www.buick.com/support" },
-    { "brand": "Cadillac", "url": "https://www.cadillac.com/support" },
-    { "brand": "Chevrolet", "url": "https://www.chevrolet.com/support" },
-    { "brand": "Chrysler", "url": "https://www.mopar.com/chrysler/en-us/care/owners-manual.html" },
-    { "brand": "Dodge", "url": "https://www.mopar.com/dodge/en-us/care/owners-manual.html" },
-    { "brand": "Fiat", "url": "https://www.mopar.com/fiat/en-us/care/owners-manual" },
-    { "brand": "Ford", "url": "https://www.ford.com/support/owner-manuals/" },
-    { "brand": "GMC", "url": "https://www.gmc.com/support" },
-    { "brand": "Honda", "url": "https://mygarage.honda.com/s/manuals-search?brand=honda" },
-    { "brand": "Hyundai", "url": "https://owners.hyundaiusa.com/us/en/resources/manuals-warranties.html" },
-    { "brand": "Infiniti", "url": "https://www.infinitiusa.com/owners/manuals-warranties.html" },
-    { "brand": "Jaguar", "url": "https://www.ownerinfo.jaguar.com/" },
-    { "brand": "Jeep", "url": "https://www.mopar.com/jeep/en-us/care/owners-manual.html" },
-    { "brand": "Kia", "url": "https://ownersmanual.kia.com" },
-    { "brand": "Land Rover", "url": "https://www.ownerinfo.landrover.com/" },
-    { "brand": "Lexus", "url": "https://www.lexus.com/My-Lexus/resources" },
-    { "brand": "Lincoln", "url": "https://owner.lincoln.com/tools/account/how-tos/owner-manuals.html" },
-    { "brand": "Mazda", "url": "https://www.mazdausa.com/owners/how-to-use-my-mazda" },
-    { "brand": "Mercedes-Benz", "url": "https://www.mbusa.com/en/owners/manuals" },
-    { "brand": "MINI", "url": "https://www.miniusa.com/owners/tools-support/owner-manuals.html" },
-    { "brand": "Mitsubishi", "url": "https://owners.mitsubishicars.com/" },
-    { "brand": "Nissan", "url": "https://www.nissanusa.com/owners/manuals-guides.html" },
-    { "brand": "Porsche", "url": "https://www.porsche.com/usa/accessoriesandservices/porscheservice/vehicleinformation/imanuals/" },
-    { "brand": "RAM", "url": "https://www.mopar.com/ramtrucks/en-us/care/owners-manual.html" },
-    { "brand": "Subaru", "url": "https://www.subaru.com/owners/vehicle-resources.html" },
-    { "brand": "Toyota", "url": "https://www.toyota.com/owners" },
-    { "brand": "Volkswagen", "url": "https://www.vw.com/en/owners-and-services/about-my-vehicle/owners-manuals.html" },
-    { "brand": "Volvo", "url": "https://www.volvocars.com/us/support" }
+    {
+      "brand": "Acura",
+      "url": "https://mygarage.honda.com/s/find-acura",
+      "trackId": "manual:acura",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Audi",
+      "url": "https://ownersmanual.audi.com/home/",
+      "trackId": "manual:audi",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Bentley",
+      "url": "https://www.bentleymotors.com/en/world-of-bentley/ownership/guides-and-manuals.html",
+      "trackId": "manual:bentley",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "BMW",
+      "url": "https://www.bmwusa.com/owners-manuals.html",
+      "trackId": "manual:bmw",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Buick",
+      "url": "https://www.buick.com/support",
+      "trackId": "manual:buick",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Cadillac",
+      "url": "https://www.cadillac.com/support",
+      "trackId": "manual:cadillac",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Chevrolet",
+      "url": "https://www.chevrolet.com/support",
+      "trackId": "manual:chevrolet",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Chrysler",
+      "url": "https://www.mopar.com/chrysler/en-us/care/owners-manual.html",
+      "trackId": "manual:chrysler",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Dodge",
+      "url": "https://www.mopar.com/dodge/en-us/care/owners-manual.html",
+      "trackId": "manual:dodge",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Fiat",
+      "url": "https://www.mopar.com/fiat/en-us/care/owners-manual",
+      "trackId": "manual:fiat",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Ford",
+      "url": "https://www.ford.com/support/owner-manuals/",
+      "trackId": "manual:ford",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "GMC",
+      "url": "https://www.gmc.com/support",
+      "trackId": "manual:gmc",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Honda",
+      "url": "https://mygarage.honda.com/s/manuals-search?brand=honda",
+      "trackId": "manual:honda",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Hyundai",
+      "url": "https://owners.hyundaiusa.com/us/en/resources/manuals-warranties.html",
+      "trackId": "manual:hyundai",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Infiniti",
+      "url": "https://www.infinitiusa.com/owners/manuals-warranties.html",
+      "trackId": "manual:infiniti",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Jaguar",
+      "url": "https://www.ownerinfo.jaguar.com/",
+      "trackId": "manual:jaguar",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Jeep",
+      "url": "https://www.mopar.com/jeep/en-us/care/owners-manual.html",
+      "trackId": "manual:jeep",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Kia",
+      "url": "https://ownersmanual.kia.com",
+      "trackId": "manual:kia",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Land Rover",
+      "url": "https://www.ownerinfo.landrover.com/",
+      "trackId": "manual:land_rover",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Lexus",
+      "url": "https://www.lexus.com/My-Lexus/resources",
+      "trackId": "manual:lexus",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Lincoln",
+      "url": "https://owner.lincoln.com/tools/account/how-tos/owner-manuals.html",
+      "trackId": "manual:lincoln",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Mazda",
+      "url": "https://www.mazdausa.com/owners/how-to-use-my-mazda",
+      "trackId": "manual:mazda",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Mercedes-Benz",
+      "url": "https://www.mbusa.com/en/owners/manuals",
+      "trackId": "manual:mercedes_benz",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "MINI",
+      "url": "https://www.miniusa.com/owners/tools-support/owner-manuals.html",
+      "trackId": "manual:mini",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Mitsubishi",
+      "url": "https://owners.mitsubishicars.com/",
+      "trackId": "manual:mitsubishi",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Nissan",
+      "url": "https://www.nissanusa.com/owners/manuals-guides.html",
+      "trackId": "manual:nissan",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Porsche",
+      "url": "https://www.porsche.com/usa/accessoriesandservices/porscheservice/vehicleinformation/imanuals/",
+      "trackId": "manual:porsche",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "RAM",
+      "url": "https://www.mopar.com/ramtrucks/en-us/care/owners-manual.html",
+      "trackId": "manual:ram",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Subaru",
+      "url": "https://www.subaru.com/owners/vehicle-resources.html",
+      "trackId": "manual:subaru",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Toyota",
+      "url": "https://www.toyota.com/owners",
+      "trackId": "manual:toyota",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Volkswagen",
+      "url": "https://www.vw.com/en/owners-and-services/about-my-vehicle/owners-manuals.html",
+      "trackId": "manual:volkswagen",
+      "group": "owners_manuals"
+    },
+    {
+      "brand": "Volvo",
+      "url": "https://www.volvocars.com/us/support",
+      "trackId": "manual:volvo",
+      "group": "owners_manuals"
+    }
   ]
 }
