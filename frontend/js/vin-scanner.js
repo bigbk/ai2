@@ -33,15 +33,22 @@ const OCR_SINGLE_CONFUSIONS = {
     Z: ["2", "7"],
 };
 
+const SCRIPT_INTEGRITY = {
+    [BARCODE_WASM_CDN_URL]: "sha384-NJ/tt7VHYe3w9BNWoWuvXHqSpXRLg0sY0fY483xyAuWDIhG39pJ9XvyBlQxU4NYC",
+    [JSQR_CDN_URL]: "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx",
+    [ORT_CDN_URL]: "sha384-RPL/K8tc0JVaNWsunkEmCzLeieefvFX2UCRLKLmLVChCI6P+CTKhzqF7VIeCc3Zp",
+};
+
 const scriptPromises = new Map();
 
-function loadScriptOnce(url) {
+function loadScriptOnce(url, integrity = SCRIPT_INTEGRITY[url] || "") {
     if (scriptPromises.has(url)) return scriptPromises.get(url);
     const p = new Promise((resolve, reject) => {
         const s = document.createElement("script");
         s.src = url;
         s.async = true;
         s.crossOrigin = "anonymous";
+        if (integrity) s.integrity = integrity;
         s.onload = () => resolve();
         s.onerror = () => {
             scriptPromises.delete(url);

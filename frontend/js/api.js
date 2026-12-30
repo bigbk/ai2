@@ -182,7 +182,7 @@ export async function loginWithPasscode(passcode) {
     return data;
 }
 
-export function getServiceUrl(service, vin, params = {}, { includeToken = true } = {}) {
+export function getServiceUrl(service, vin, params = {}, { includeToken = false } = {}) {
     const merged = { ...params, cid: getClientId() };
     const token = includeToken ? getAuthToken() : "";
     if (token && !merged.t) merged.t = token;
@@ -191,7 +191,7 @@ export function getServiceUrl(service, vin, params = {}, { includeToken = true }
     return `${API_BASE_URL}/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}${suffix}`;
 }
 
-export function getActionUrl(actionId, params = {}, { includeToken = true } = {}) {
+export function getActionUrl(actionId, params = {}, { includeToken = false } = {}) {
     const merged = { ...params, cid: getClientId() };
     const token = includeToken ? getAuthToken() : "";
     if (token && !merged.t) merged.t = token;
@@ -211,6 +211,7 @@ export async function openActionRedirect(actionId, params = {}, { onError } = {}
     if (popup) {
         try {
             popup.document.title = "Opening link...";
+            popup.document.documentElement.style.background = "#0B1523";
         } catch {
             // Ignore cross-window restrictions
         }
@@ -249,7 +250,7 @@ export async function openActionRedirect(actionId, params = {}, { onError } = {}
     }
 }
 
-export function getProxyPdfUrl(pdfUrl, ocr = false, vin = "", { includeToken = true } = {}) {
+export function getProxyPdfUrl(pdfUrl, ocr = false, vin = "", { includeToken = false } = {}) {
     const merged = { url: pdfUrl, ocr: ocr ? "1" : "0", cid: getClientId() };
     if (vin) merged.vin = String(vin).trim().toUpperCase();
     const token = includeToken ? getAuthToken() : "";
@@ -267,7 +268,7 @@ export function getProxyOcrUrl(filename = "document.pdf", vin = "", { includeTok
     return `${API_BASE_URL}/api/v1/proxy/ocr?${qs}`;
 }
 
-export function getVaultDocUrl(docId, { includeToken = true } = {}) {
+export function getVaultDocUrl(docId, { includeToken = false } = {}) {
     const merged = { cid: getClientId() };
     const token = includeToken ? getAuthToken() : "";
     if (token) merged.t = token;

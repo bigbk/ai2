@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-29",
+    "note": "Unblocked instant VIN input & Scan VIN startup before link panels finish loading, fixed mobile scroll re-rendering and authenticated fallback links in PDF Viewer, added Honda/Acura residential proxy fallback & fast-fail outage handling, and hardened CSP & CDN Subresource Integrity."
+  },
+  {
     "date": "2026-12-23",
     "note": "Expanded NHTSA + J.D. Power trim cross-verification across 14 OEM formatting quirks (2007–2014 Mustang Shelby GT500, Audi TFSI/45/55, BMW xDrive, GM PEG codes & Trim2, Kia/Hyundai Hybrid & Soul +, Nissan *Ltd Avail*, Honda EXL-N/R, Volvo B5, truck beds, and `-4 Cyl.` headings) while strictly rejecting genuine trim differences."
   },

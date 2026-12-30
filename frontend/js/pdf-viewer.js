@@ -355,10 +355,55 @@ function resolveDirectOpenUrl() {
     return "#";
 }
 
+function canUseAuthenticatedFallback() {
+    return (
+        !currentBlobUrl &&
+        Boolean(getAuthToken()) &&
+        Boolean(targetId) &&
+        (sourceState.mode === "action" || sourceState.mode === "service")
+    );
+}
+
+async function openAuthenticatedServicePdfFallback() {
+    const popup = window.open("about:blank", "_blank");
+    if (popup) {
+        try {
+            popup.document.title = "Opening PDF...";
+            popup.document.documentElement.style.background = "#0B1523";
+        } catch {
+            // Ignore
+        }
+    }
+    try {
+        const token = getAuthToken();
+        const headers = { Accept: "application/pdf, application/json" };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const resp = await fetch(buildBackendUrl(false, { includeToken: false }), { headers });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const blob = await resp.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        if (popup && !popup.closed) {
+            popup.location.replace(blobUrl);
+        } else {
+            window.open(blobUrl, "_blank");
+        }
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+        if (popup && !popup.closed) {
+            try {
+                popup.close();
+            } catch {
+                // Ignore
+            }
+        }
+        elTextStats.textContent = `Direct open failed: ${err?.message || "unavailable"}`;
+    }
+}
+
 function handleAuthenticatedFallbackOpen(e) {
-    if (currentBlobUrl || sourceState.mode === "url" || sourceState.mode === "local" || !getAuthToken()) return;
-    if (sourceState.mode === "action" && targetId) {
-        e.preventDefault();
+    if (!canUseAuthenticatedFallback()) return;
+    e.preventDefault();
+    if (sourceState.mode === "action") {
         openActionRedirect(targetId, {
             vin,
             year,
@@ -367,10 +412,22 @@ function handleAuthenticatedFallbackOpen(e) {
             trim,
             server: FCA_MULTI_SERVER_ACTIONS.has(targetId) ? activeServer : "",
         });
+        return;
+    }
+    if (sourceState.mode === "service") {
+        openAuthenticatedServicePdfFallback();
     }
 }
 btnRaw?.addEventListener("click", handleAuthenticatedFallbackOpen);
 elErrorRawLink?.addEventListener("click", handleAuthenticatedFallbackOpen);
+
+function syncRawButtonVisibility(rawUrl) {
+    if (!btnRaw) return;
+    const allowAuth = canUseAuthenticatedFallback();
+    const usable = Boolean(currentBlobUrl) || (rawUrl && rawUrl !== "#") || allowAuth;
+    btnRaw.href = currentBlobUrl || rawUrl || "#";
+    btnRaw.classList.toggle("is-hidden", !usable);
+}
 
 function initHeader() {
     if (sourceState.mode === "vault") {
@@ -379,7 +436,7 @@ function initHeader() {
         elVinBadge.textContent = vin ? `VIN: ${vin}` : "CACHED PDF";
         updateMmrLink(vin);
         elServerWrap.classList.add("is-hidden");
-        btnRaw.href = buildBackendUrl(false);
+        syncRawButtonVisibility(resolveDirectOpenUrl());
         return;
     }
     if (sourceState.mode === "local") {
@@ -389,7 +446,7 @@ function initHeader() {
         elVinBadge.textContent = "LOCAL PDF";
         updateMmrLink(detectVinFromPdf("", name));
         elServerWrap.classList.add("is-hidden");
-        btnRaw.href = currentBlobUrl || "#";
+        syncRawButtonVisibility(currentBlobUrl || "#");
         return;
     }
     if (sourceState.mode === "url") {
@@ -405,7 +462,7 @@ function initHeader() {
         updateMmrLink(detectVinFromPdf("", sourceState.url));
         elServerWrap.classList.add("is-hidden");
         const safeSourceUrl = sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false }) || "#";
-        btnRaw.href = sourceState.ocr ? buildBackendUrl(false) : safeSourceUrl;
+        syncRawButtonVisibility(safeSourceUrl);
         elErrorRawLink.href = safeSourceUrl;
         return;
     }
@@ -425,7 +482,7 @@ function initHeader() {
     }
 
     const rawUrl = resolveDirectOpenUrl();
-    btnRaw.href = rawUrl;
+    syncRawButtonVisibility(rawUrl);
     elErrorRawLink.href = rawUrl;
 }
 
@@ -454,9 +511,11 @@ function showError(title, detail, { blockedDirectUrl = false, hideRawLink = fals
     elErrorDetail.textContent = detail;
     elErrorState.classList.remove("is-hidden");
     const directUrl = resolveDirectOpenUrl();
-    btnRaw.href = sourceState.mode === "url" && sourceState.ocr ? buildBackendUrl(false) : directUrl;
+    const allowAuthFallback = canUseAuthenticatedFallback();
+    syncRawButtonVisibility(hideRawLink ? "#" : directUrl);
+    if (hideRawLink && btnRaw) btnRaw.classList.add("is-hidden");
     elErrorRawLink.href = directUrl;
-    elErrorRawLink.classList.toggle("is-hidden", hideRawLink || directUrl === "#");
+    elErrorRawLink.classList.toggle("is-hidden", hideRawLink || (directUrl === "#" && !allowAuthFallback));
 
     if (blockedDirectUrl && sourceState.mode === "url" && sourceState.url) {
         elErrorRawLink.textContent = "1. Open / Save PDF ↗";
@@ -572,6 +631,8 @@ async function renderAllPages(pdfjsLib) {
         scale = computeFitPageScale(firstPage);
     }
     currentScale = scale;
+    lastStageW = elStage?.clientWidth || 0;
+    lastWinH = window.innerHeight || 0;
     const pct = Math.round(scale * 100);
     elZoomLabel.textContent =
         zoomMode === "fit-width" ? `WIDTH (${pct}%)`
@@ -1332,6 +1393,7 @@ async function renderPdfBuffer(bytes, expectedLoadGen = loadGeneration) {
     btnPrint.disabled = false;
     if (currentBlobUrl) {
         btnRaw.href = currentBlobUrl;
+        btnRaw.classList.remove("is-hidden");
     }
     syncViewerOcrButton();
 
@@ -1485,18 +1547,9 @@ async function fetchAndRenderPdf() {
             }
             const safeDirectUrl = sanitizeExternalHttpUrl(sourceState.url, { allowHttp: false });
             if (sourceState.mode === "url" && resp.status === 403 && safeDirectUrl) {
-                let openedTab = false;
-                if (sourceState.userTriggered) {
-                    try {
-                        openedTab = Boolean(window.open(safeDirectUrl, "_blank", "noopener"));
-                    } catch {
-                        openedTab = false;
-                    }
-                    sourceState.userTriggered = false;
-                }
-                const guidance = openedTab
-                    ? "This site blocks server-side fetching (HTTP 403), so the PDF link was opened directly in a new tab. Save it there, then click '2. Open Saved PDF' or drag & drop the saved file here."
-                    : "This site blocks server-side fetching (HTTP 403). Click '1. Open / Save PDF' to view/save it in your browser, then click '2. Open Saved PDF' (or drag & drop the file here) to auto-highlight options.";
+                sourceState.userTriggered = false;
+                const guidance =
+                    "This site blocks server-side fetching (HTTP 403). Click '1. Open / Save PDF' to view/save it in your browser, then click '2. Open Saved PDF' (or drag & drop the file here) to auto-highlight options.";
                 showError("Open Directly in Browser", guidance, { blockedDirectUrl: true });
                 return;
             }
@@ -1675,7 +1728,9 @@ window.addEventListener("resize", () => {
     resizeTimer = setTimeout(async () => {
         const w = elStage?.clientWidth || 0;
         const h = window.innerHeight || 0;
-        if (Math.abs(w - lastStageW) < 4 && (zoomMode !== "fit-page" || Math.abs(h - lastWinH) < 4)) {
+        const isCoarse = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+        const minHeightDelta = isCoarse ? 120 : 4;
+        if (Math.abs(w - lastStageW) < 4 && (zoomMode !== "fit-page" || Math.abs(h - lastWinH) < minHeightDelta)) {
             return;
         }
         lastStageW = w;

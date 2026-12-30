@@ -666,36 +666,40 @@ document.addEventListener("DOMContentLoaded", async () => {
         return Boolean(key && linksConfig.makeModules && linksConfig.makeModules[key]);
     }
 
-    // Load modular JSON registry cleanly
-    try {
-        const resp = await fetch(LINKS_DATA_URL);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        linksConfig = await resp.json();
-        renderSidebarColumn("leftSidebarContainer", linksConfig.sidebarLeft);
-        renderSidebarColumn("rightSidebarContainer", linksConfig.sidebarRight);
+    // Load modular JSON registry asynchronously without blocking event-listener registration
+    async function loadLinksRegistry() {
+        try {
+            const resp = await fetch(LINKS_DATA_URL);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            linksConfig = await resp.json();
+            renderSidebarColumn("leftSidebarContainer", linksConfig.sidebarLeft);
+            renderSidebarColumn("rightSidebarContainer", linksConfig.sidebarRight);
 
-        const manualsGrid = document.getElementById("manualsGrid");
-        const manualsHeading = document.getElementById("manualsHeading");
-        const manualsList = linksConfig.ownersManuals || [];
-        if (manualsHeading) {
-            manualsHeading.textContent = `Vehicle Owner's Manuals (${manualsList.length} Brands)`;
+            const manualsGrid = document.getElementById("manualsGrid");
+            const manualsHeading = document.getElementById("manualsHeading");
+            const manualsList = linksConfig.ownersManuals || [];
+            if (manualsHeading) {
+                manualsHeading.textContent = `Vehicle Owner's Manuals (${manualsList.length} Brands)`;
+            }
+            if (manualsGrid) {
+                manualsGrid.replaceChildren();
+                manualsList.forEach(({ brand, url }) => {
+                    const a = document.createElement("a");
+                    a.className = "hud-manual-pill";
+                    a.href = url;
+                    a.target = "_blank";
+                    a.rel = "noopener";
+                    a.textContent = brand;
+                    manualsGrid.appendChild(a);
+                });
+            }
+            const activeMakeNow = currentNHTSAMake || vehicleState.make || makeSelect?.value || "ALL";
+            applyMakeSelection(activeMakeNow);
+            updateSearchLinks();
+            appendLog("ok", "Loaded modular registry from ./data/links.json.");
+        } catch (err) {
+            appendLog("err", `Could not load ./data/links.json: ${err.message}`);
         }
-        if (manualsGrid) {
-            manualsGrid.replaceChildren();
-            manualsList.forEach(({ brand, url }) => {
-                const a = document.createElement("a");
-                a.className = "hud-manual-pill";
-                a.href = url;
-                a.target = "_blank";
-                a.rel = "noopener";
-                a.textContent = brand;
-                manualsGrid.appendChild(a);
-            });
-        }
-        renderModuleMatrix();
-        appendLog("ok", "Loaded modular registry from ./data/links.json.");
-    } catch (err) {
-        appendLog("err", `Could not load ./data/links.json: ${err.message}`);
     }
 
     // Service Pop-up Modal Helpers
@@ -2202,6 +2206,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         vinInput.value = initUrlVin;
         handleVinInput();
     }
+
+    // Kick off non-blocking registry fetch after all DOM event listeners are ready
+    loadLinksRegistry();
 
     // Mobile PWA Installability (Service Worker + Android Prompt + iOS Guidance)
     if ("serviceWorker" in navigator) {
