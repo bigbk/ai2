@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-29",
+    "note": "Improved PDF option & keyword detection for kerned split words, eliminated redundant PDF uploads & photo re-probes, released camera OCR WASM memory cleanly, capped background particle CPU load on Retina/4K & mobile screens, and cancelled stale background requests on rapid VIN switches."
+  },
+  {
+    "date": "2026-12-29",
     "note": "Unblocked instant VIN input & Scan VIN startup before link panels finish loading, fixed mobile scroll re-rendering and authenticated fallback links in PDF Viewer, added Honda/Acura residential proxy fallback & fast-fail outage handling, and hardened CSP & CDN Subresource Integrity."
   },
   {

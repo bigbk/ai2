@@ -215,21 +215,23 @@ async function displayImage(requestedIndex) {
 if (typeof document !== "undefined") {
 document.addEventListener("DOMContentLoaded", () => {
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+    const enableMotion = !prefersReducedMotion && !isCoarsePointer;
     if (typeof window.particlesJS === "function") {
         try {
             window.particlesJS("particles-js", {
                 particles: {
-                    number: { value: 65, density: { enable: true, value_area: 850 } },
+                    number: { value: isCoarsePointer ? 24 : 55, density: { enable: true, value_area: 850 } },
                     color: { value: "#3CE8FF" },
                     opacity: { value: 0.4, random: false },
                     size: { value: 3, random: true },
                     line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.35, width: 1 },
-                    move: { enable: !prefersReducedMotion, speed: 3, out_mode: "out" },
+                    move: { enable: enableMotion, speed: 3, out_mode: "out" },
                 },
                 interactivity: {
                     detect_on: "window",
                     events: {
-                        onhover: { enable: !prefersReducedMotion, mode: "grab" },
+                        onhover: { enable: enableMotion, mode: "grab" },
                         onclick: { enable: false, mode: "push" },
                         resize: true,
                     },

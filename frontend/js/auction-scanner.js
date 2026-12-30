@@ -237,7 +237,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     let decodeGeneration = 0;
     let activeDecodeController = null;
     let probeGeneration = 0;
+    let activeProbeController = null;
     let modalRequestId = 0;
+    let activeModalController = null;
     let toastTimer = null;
     let lotVisionOptions = DEFAULT_AUCTION_SITES.map((o) => ({ ...o }));
     let verifiedServiceCache = new Map();
@@ -367,6 +369,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     let trimVerifyGeneration = 0;
+    let activeTrimVerifyController = null;
     let userEditedTrim = false;
     let oemTrimDefinitive = false;
 
@@ -411,6 +414,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!nhtsaTrim && !nhtsaSeries) return;
         if (authRequired && (!isAuthenticated || !getAuthToken())) return;
 
+        if (activeTrimVerifyController) activeTrimVerifyController.abort();
+        const ctrl = new AbortController();
+        activeTrimVerifyController = ctrl;
         const gen = ++trimVerifyGeneration;
         const qs = new URLSearchParams();
         if (vehicleState.year) qs.set("year", vehicleState.year);
@@ -424,9 +430,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             const res = await fetchApiJson(
                 `/api/v1/jdpower/trim/${encodeURIComponent(vin)}?${qs.toString()}`,
                 15000,
-                { skipAuthClear: true },
+                { skipAuthClear: true, signal: ctrl.signal },
             );
-            if (gen !== trimVerifyGeneration || vehicleState.vin !== vin) return;
+            if (gen !== trimVerifyGeneration || ctrl.signal.aborted || vehicleState.vin !== vin) return;
             if (oemTrimDefinitive || userEditedTrim) return;
 
             if (res?.matched && res.verified_trim) {
@@ -439,7 +445,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 showVerifiedTrimBanner(vehicleState.trim, "NHTSA + J.D. Power match");
             }
         } catch {
-            // Silently keep trim blank if cross-verification is unavailable
+            // Silently keep trim blank if cross-verification is unavailable or aborted
+        } finally {
+            if (activeTrimVerifyController === ctrl) activeTrimVerifyController = null;
         }
     }
 
@@ -824,6 +832,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function runAvailabilityProbe(vin) {
+        if (activeProbeController) {
+            activeProbeController.abort();
+            activeProbeController = null;
+        }
         const gen = ++probeGeneration;
         verifiedServiceCache.clear();
         verifiedTrimBanner?.classList.add("is-hidden");
@@ -843,13 +855,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             verifiedLinksGrid.replaceChildren(loading);
         }
 
+        const ctrl = new AbortController();
+        activeProbeController = ctrl;
         try {
             const qs = new URLSearchParams();
             if (vehicleState.year) qs.set("year", vehicleState.year);
             if (vehicleState.make) qs.set("make", vehicleState.make);
             if (vehicleState.model) qs.set("model", vehicleState.model);
-            const resp = await fetchApiJson(`/api/v1/vehicles/availability/${encodeURIComponent(vin)}?${qs.toString()}`, 25000);
-            if (gen !== probeGeneration || vehicleState.vin !== vin) return;
+            const resp = await fetchApiJson(
+                `/api/v1/vehicles/availability/${encodeURIComponent(vin)}?${qs.toString()}`,
+                25000,
+                { signal: ctrl.signal },
+            );
+            if (gen !== probeGeneration || ctrl.signal.aborted || vehicleState.vin !== vin) return;
 
             const avail = Array.isArray(resp?.available) ? resp.available : [];
             const unavail = Array.isArray(resp?.unavailable) ? resp.unavailable : [];
@@ -923,13 +941,28 @@ document.addEventListener("DOMContentLoaded", async () => {
                 unavailableNote.classList.remove("is-hidden");
             }
         } catch (err) {
-            if (gen !== probeGeneration) return;
+            if (gen !== probeGeneration || ctrl.signal.aborted || err?.name === "AbortError") return;
             setProbeBadge("CHECK FAILED", "hud-badge-warn");
             const msg = document.createElement("div");
             msg.className = "text-muted-hud";
             msg.textContent = err?.message || "Could not verify OEM availability right now.";
             verifiedLinksGrid.replaceChildren(msg);
+        } finally {
+            if (activeProbeController === ctrl) activeProbeController = null;
         }
+    }
+
+    function abortBackgroundVinRequests() {
+        if (activeProbeController) {
+            activeProbeController.abort();
+            activeProbeController = null;
+        }
+        if (activeTrimVerifyController) {
+            activeTrimVerifyController.abort();
+            activeTrimVerifyController = null;
+        }
+        probeGeneration += 1;
+        trimVerifyGeneration += 1;
     }
 
     function abortActiveDecode() {
@@ -946,8 +979,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (clean.length < 17) {
             abortActiveDecode();
-            probeGeneration += 1;
-            trimVerifyGeneration += 1;
+            abortBackgroundVinRequests();
             lastDecodedVin = "";
             userEditedTrim = false;
             oemTrimDefinitive = false;
@@ -976,8 +1008,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(clean)) {
             abortActiveDecode();
-            probeGeneration += 1;
-            trimVerifyGeneration += 1;
+            abortBackgroundVinRequests();
             lastDecodedVin = "";
             setActivePill("err", "INVALID VIN (CONTAINS I, O, OR Q)");
             resetVerifiedPanel("17-character VINs cannot contain letters I, O, or Q.");
@@ -985,13 +1016,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         if (clean === lastDecodedVin && !activeDecodeController) return;
         abortActiveDecode();
+        abortBackgroundVinRequests();
         const ctrl = new AbortController();
         activeDecodeController = ctrl;
         const gen = decodeGeneration;
 
         lastDecodedVin = clean;
-        probeGeneration += 1;
-        trimVerifyGeneration += 1;
         userEditedTrim = false;
         oemTrimDefinitive = false;
         vehicleState.vin = clean;
@@ -1127,9 +1157,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     btnClearVin?.addEventListener("click", () => {
         abortActiveDecode();
+        abortBackgroundVinRequests();
         lastDecodedVin = "";
-        probeGeneration += 1;
-        trimVerifyGeneration += 1;
         userEditedTrim = false;
         oemTrimDefinitive = false;
         if (vinInput) vinInput.value = "";
@@ -1155,6 +1184,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function closeServiceModal() {
         modalRequestId += 1;
+        if (activeModalController) {
+            activeModalController.abort();
+            activeModalController = null;
+        }
         serviceModal?.classList.remove("is-open");
     }
 
@@ -1213,6 +1246,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 showToast("Classic VIN must be at least 5 alphanumeric characters.");
                 return;
             }
+            if (activeModalController) activeModalController.abort();
+            const ctrl = new AbortController();
+            activeModalController = ctrl;
             const reqId = ++modalRequestId;
             const loading = document.createElement("div");
             loading.className = "text-muted-hud";
@@ -1221,8 +1257,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 : `Decoding classic VIN ${strippedInfo.vin} via VINwiz...`;
             openServiceModal("Decoding Classic VIN (1960–1980)...", loading);
             try {
-                const data = await fetchApiJson(`/api/v1/vinwiz/${encodeURIComponent(strippedInfo.originalVin)}`);
-                if (reqId !== modalRequestId) return;
+                const data = await fetchApiJson(
+                    `/api/v1/vinwiz/${encodeURIComponent(strippedInfo.originalVin)}`,
+                    75000,
+                    { signal: ctrl.signal },
+                );
+                if (reqId !== modalRequestId || ctrl.signal.aborted) return;
                 if (data?.decoded) {
                     if (data.year) vehicleState.year = String(data.year);
                     if (data.make) vehicleState.make = String(data.make).toUpperCase();
@@ -1233,11 +1273,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
                 renderServiceDetails("vinwiz", data);
             } catch (err) {
-                if (reqId !== modalRequestId) return;
+                if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
                 const errNode = document.createElement("div");
                 errNode.className = "text-muted-hud";
                 errNode.textContent = err?.message || "Classic VIN lookup unavailable.";
                 openServiceModal("Lookup Unavailable", errNode);
+            } finally {
+                if (activeModalController === ctrl) activeModalController = null;
             }
             return;
         }
@@ -1283,6 +1325,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
+        if (activeModalController) activeModalController.abort();
+        const ctrl = new AbortController();
+        activeModalController = ctrl;
         const reqId = ++modalRequestId;
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
@@ -1292,17 +1337,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         openServiceModal(`Looking up ${SERVICE_LABELS[serviceId] || serviceId}...`, loading);
         try {
             const suffix = serviceId === "dealer_listing" && refresh ? "?refresh=1" : "";
-            const data = await fetchApiJson(`/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}${suffix}`);
-            if (reqId !== modalRequestId) return;
+            const data = await fetchApiJson(
+                `/api/v1/${encodeURIComponent(serviceId)}/${encodeURIComponent(vin)}${suffix}`,
+                75000,
+                { signal: ctrl.signal },
+            );
+            if (reqId !== modalRequestId || ctrl.signal.aborted) return;
             verifiedServiceCache.set(cacheKey, data);
             applyOemServiceTrim(serviceId, vin, data);
             renderServiceDetails(serviceId, data);
         } catch (err) {
-            if (reqId !== modalRequestId) return;
+            if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
             const errNode = document.createElement("div");
             errNode.className = "text-muted-hud";
             errNode.textContent = err?.message || "Lookup unavailable.";
             openServiceModal("Lookup Unavailable", errNode);
+        } finally {
+            if (activeModalController === ctrl) activeModalController = null;
         }
     }
 
@@ -1512,10 +1563,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         onLog: () => {},
     });
 
-    // Load links.json for Black Book Values, General Inventory Research (without Photos / Photos W), and Lot Vision sites
-    try {
-        const resp = await fetch(LINKS_DATA_URL);
-        if (resp.ok) {
+    populateLotVisionDropdown();
+    renderRecentVins();
+    updateSearchLinks();
+
+    // Load links.json asynchronously without blocking ?vin= deep-links, auth status, or PWA install listeners
+    (async () => {
+        try {
+            const resp = await fetch(LINKS_DATA_URL);
+            if (!resp.ok) return;
             const cfg = await resp.json();
             const bbSec = (cfg.sidebarRight || []).find((s) => s.id === "blackbook_div");
             const invSec = (cfg.sidebarLeft || []).find((s) => s.id === "inventory_div");
@@ -1538,14 +1594,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                         lotVisionOptions.push({ id: slug, label: lnk.label, url: lnk.href, manheimId: "" });
                     }
                 });
+                populateLotVisionDropdown();
             }
+            updateSearchLinks();
+        } catch {
+            // Keep defaults
         }
-    } catch {
-        // Keep defaults
-    }
-    populateLotVisionDropdown();
-    renderRecentVins();
-    updateSearchLinks();
+    })();
 
     // Optional local Auction Bridge probe (127.0.0.1:8787) — auto-fills active Manheim Sale IDs on desktop workstations
     (async () => {

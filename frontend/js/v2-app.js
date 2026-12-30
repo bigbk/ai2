@@ -356,6 +356,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     let trimVerifyGeneration = 0;
+    let activeTrimVerifyController = null;
     let userEditedTrim = false;
     let jdpStatus = { blocked: false, cooldownSec: 0 };
 
@@ -399,6 +400,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     function resetVehicleState() {
+        if (activeTrimVerifyController) {
+            activeTrimVerifyController.abort();
+            activeTrimVerifyController = null;
+        }
         trimVerifyGeneration += 1;
         userEditedTrim = false;
         vehicleState.vin = "";
@@ -419,6 +424,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!nhtsaTrim && !nhtsaSeries) return;
         if (authRequired && !getAuthToken()) return;
 
+        if (activeTrimVerifyController) activeTrimVerifyController.abort();
+        const ctrl = new AbortController();
+        activeTrimVerifyController = ctrl;
         const gen = ++trimVerifyGeneration;
         const qs = new URLSearchParams();
         if (vehicleState.year) qs.set("year", vehicleState.year);
@@ -432,12 +440,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             const res = await fetchApiJson(
                 `/api/v1/jdpower/trim/${encodeURIComponent(vin)}?${qs.toString()}`,
                 15000,
-                { skipAuthClear: true },
+                { skipAuthClear: true, signal: ctrl.signal },
             );
             if (res && typeof res.blocked === "boolean") {
                 applyJdPowerStatus(res.blocked, res.cooldown_remaining_seconds || 0);
             }
-            if (gen !== trimVerifyGeneration || vehicleState.vin !== vin) return;
+            if (gen !== trimVerifyGeneration || ctrl.signal.aborted || vehicleState.vin !== vin) return;
             if (vehicleState.trimDefinitive || userEditedTrim) return;
 
             if (res?.matched && res.verified_trim) {
@@ -454,7 +462,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 appendLog("info", `Trim left blank (${vin}) — NHTSA (${nhtsaLabel}) vs J.D. Power (${res.jdp_trim}) did not match.`);
             }
         } catch {
-            // Silently keep trim blank if cross-verification is unavailable
+            // Silently keep trim blank if cross-verification is unavailable or aborted
+        } finally {
+            if (activeTrimVerifyController === ctrl) activeTrimVerifyController = null;
         }
     }
 
@@ -515,8 +525,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     let cachedVaultVin = "";
     let cachedVaultDocs = [];
     let vaultFetchGeneration = 0;
+    let activeVaultController = null;
 
     async function fetchVinVaultDocs(vin) {
+        if (activeVaultController) {
+            activeVaultController.abort();
+            activeVaultController = null;
+        }
         const clean = String(vin || "").trim().toUpperCase();
         const gen = ++vaultFetchGeneration;
         if (!STRICT_VIN_RE.test(clean)) {
@@ -533,9 +548,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             renderModuleMatrix();
         }
         if (authRequired && (!isAuthenticated || !getAuthToken())) return;
+        const ctrl = new AbortController();
+        activeVaultController = ctrl;
         try {
-            const res = await fetchApiJson(`/api/v1/vault/vin/${encodeURIComponent(clean)}`, 8000, { skipAuthClear: true });
-            if (gen !== vaultFetchGeneration || cachedVaultVin !== clean) return;
+            const res = await fetchApiJson(`/api/v1/vault/vin/${encodeURIComponent(clean)}`, 8000, {
+                skipAuthClear: true,
+                signal: ctrl.signal,
+            });
+            if (gen !== vaultFetchGeneration || ctrl.signal.aborted || cachedVaultVin !== clean) return;
             cachedVaultDocs = Array.isArray(res?.documents) ? res.documents : [];
             renderModuleMatrix();
             if (cachedVaultDocs.length) {
@@ -546,6 +566,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
         } catch {
             // Silent fail; live OEM/universal links remain fully usable
+        } finally {
+            if (activeVaultController === ctrl) activeVaultController = null;
         }
     }
 
@@ -1159,6 +1181,14 @@ document.addEventListener("DOMContentLoaded", async () => {
             activeDecodeController.abort();
             activeDecodeController = null;
         }
+        if (activeTrimVerifyController) {
+            activeTrimVerifyController.abort();
+            activeTrimVerifyController = null;
+        }
+        if (activeVaultController) {
+            activeVaultController.abort();
+            activeVaultController = null;
+        }
         decodeGeneration += 1;
         lastVinFetched = "";
         vaultFetchGeneration += 1;
@@ -1382,7 +1412,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             if (activeModalController) activeModalController.abort();
-            activeModalController = null;
+            const ctrl = new AbortController();
+            activeModalController = ctrl;
             const reqId = ++modalRequestId;
             const loading = document.createElement("div");
             loading.className = "text-muted-hud";
@@ -1392,8 +1423,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             openServiceModal("Decoding Classic VIN (1960–1980)...", loading);
 
             try {
-                const data = await fetchApiJson(`/api/v1/vinwiz/${encodeURIComponent(strippedInfo.originalVin)}`);
-                if (reqId !== modalRequestId) return;
+                const data = await fetchApiJson(
+                    `/api/v1/vinwiz/${encodeURIComponent(strippedInfo.originalVin)}`,
+                    75000,
+                    { signal: ctrl.signal },
+                );
+                if (reqId !== modalRequestId || ctrl.signal.aborted) return;
                 if (data?.decoded) {
                     if (data.year) vehicleState.year = String(data.year);
                     if (data.make) vehicleState.make = String(data.make).toUpperCase();
@@ -1409,10 +1444,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                     `VINwiz lookup completed for ${strippedInfo.vin}${strippedInfo.fillerStripped ? ` (stripped from ${strippedInfo.originalVin})` : ""}.`,
                 );
             } catch (err) {
-                if (reqId !== modalRequestId) return;
+                if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
                 serviceModalTitle.textContent = "Classic VIN Lookup Unavailable";
                 serviceModalBody.textContent = err.message;
                 appendLog("err", `VINwiz lookup failed: ${err.message}`);
+            } finally {
+                if (activeModalController === ctrl) activeModalController = null;
             }
             return;
         }
@@ -1455,7 +1492,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!ensureUnlockedOrPrompt(() => handleServiceClick(service))) return;
 
         if (activeModalController) activeModalController.abort();
-        activeModalController = null;
+        const ctrl = new AbortController();
+        activeModalController = ctrl;
         const reqId = ++modalRequestId;
 
         const serviceLabel = formatServiceName(service);
@@ -1471,8 +1509,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         try {
             const qs = service === "dealer_listing" && refresh ? "?refresh=1" : "";
-            const data = await fetchApiJson(`/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}${qs}`);
-            if (reqId !== modalRequestId) return;
+            const data = await fetchApiJson(
+                `/api/v1/${encodeURIComponent(service)}/${encodeURIComponent(vin)}${qs}`,
+                75000,
+                { signal: ctrl.signal },
+            );
+            if (reqId !== modalRequestId || ctrl.signal.aborted) return;
             const currentInputVin = (vinInput?.value || "").trim().toUpperCase();
             if (data && data.trim && (!currentInputVin || currentInputVin === vin)) {
                 const modelForTrim = data.model || (data.vehicle ? data.vehicle.replace(/^\d{4}\s+/, "") : vehicleState.model);
@@ -1508,10 +1550,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             renderServiceResult(service, data);
             appendLog("ok", `${serviceLabel} lookup succeeded for ${vin}.`);
         } catch (err) {
-            if (reqId !== modalRequestId) return;
+            if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
             serviceModalTitle.textContent = `${serviceLabel} Lookup Unavailable`;
             serviceModalBody.textContent = err.message;
             appendLog("err", `${serviceLabel} lookup failed: ${err.message}`);
+        } finally {
+            if (activeModalController === ctrl) activeModalController = null;
         }
     }
 

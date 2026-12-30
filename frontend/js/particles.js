@@ -1170,14 +1170,14 @@ var pJS = function(tag_id, params){
 
     if(pJS.particles.number.density.enable){
 
-      /* calc area */
+      /* calc area in CSS pixels (divide by pxratio^2 on HiDPI) and cap particle count to avoid O(N^2) CPU drain */
       var area = pJS.canvas.el.width * pJS.canvas.el.height / 1000;
-      if(pJS.tmp.retina){
-        area = area/(pJS.canvas.pxratio*2);
+      if(pJS.tmp.retina && pJS.canvas.pxratio > 1){
+        area = area / (pJS.canvas.pxratio * pJS.canvas.pxratio);
       }
 
-      /* calc number of particles based on density area */
-      var nb_particles = Math.round(area * pJS.particles.number.value / pJS.particles.number.density.value_area);
+      /* calc number of particles based on density area (hard ceiling: 90) */
+      var nb_particles = Math.min(90, Math.round(area * pJS.particles.number.value / pJS.particles.number.density.value_area));
 
       /* add or remove X particles */
       var missing_particles = pJS.particles.array.length - nb_particles;

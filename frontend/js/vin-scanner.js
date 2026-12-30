@@ -388,25 +388,33 @@ async function recognizeOrientedBox(srcCanvas, box, recSess, keys) {
         arr[2 * plane + p] = (data[i + 2] / 255 - 0.5) / 0.5;
     }
     const t = new window.ort.Tensor("float32", arr, [1, 3, outH, outW]);
-    const out = (await recSess.run({ [recSess.inputNames[0]]: t }))[recSess.outputNames[0]];
-    const T = out.dims[1];
-    const V = out.dims[2];
-    let last = 0;
-    let txt = "";
-    for (let ti = 0; ti < T; ti += 1) {
-        let bestK = 0;
-        let bestP = -1e9;
-        const base = ti * V;
-        for (let k = 0; k < V; k += 1) {
-            if (out.data[base + k] > bestP) {
-                bestP = out.data[base + k];
-                bestK = k;
+    let out = null;
+    try {
+        out = (await recSess.run({ [recSess.inputNames[0]]: t }))[recSess.outputNames[0]];
+        const T = out.dims[1];
+        const V = out.dims[2];
+        let last = 0;
+        let txt = "";
+        for (let ti = 0; ti < T; ti += 1) {
+            let bestK = 0;
+            let bestP = -1e9;
+            const base = ti * V;
+            for (let k = 0; k < V; k += 1) {
+                if (out.data[base + k] > bestP) {
+                    bestP = out.data[base + k];
+                    bestK = k;
+                }
             }
+            if (bestK > 0 && bestK !== last) txt += (keys[bestK - 1] || "");
+            last = bestK;
         }
-        if (bestK > 0 && bestK !== last) txt += (keys[bestK - 1] || "");
-        last = bestK;
+        return txt.trim();
+    } finally {
+        c.width = 0;
+        c.height = 0;
+        t.dispose?.();
+        out?.dispose?.();
     }
-    return txt.trim();
 }
 
 function makeMaxRgbCanvas(srcCanvas) {
@@ -712,7 +720,11 @@ export function initVinScanner({ onVinDetected, onLog }) {
         }
 
         if (!window.jsQR) {
-            loadScriptOnce(JSQR_CDN_URL).catch(() => {});
+            if (activeEngines.length === 0) {
+                await loadScriptOnce(JSQR_CDN_URL).catch(() => {});
+            } else {
+                loadScriptOnce(JSQR_CDN_URL).catch(() => {});
+            }
         } else {
             activeEngines.push("jsqr");
         }
@@ -808,8 +820,15 @@ export function initVinScanner({ onVinDetected, onLog }) {
     async function recognizeWithPpocr(canvas, { detMaxSide = 960, thresh = 0.17 } = {}) {
         const { detSess, recSess, keys } = await ensurePpocr();
         const { tensor, dw, dh, sw, sh } = imageToDetTensor(canvas, detMaxSide);
-        const detOut = (await detSess.run({ [detSess.inputNames[0]]: tensor }))[detSess.outputNames[0]];
-        const boxes = findOrientedTextBoxes(detOut.data, dw, dh, sw, sh, thresh, 2);
+        let detOut = null;
+        let boxes = [];
+        try {
+            detOut = (await detSess.run({ [detSess.inputNames[0]]: tensor }))[detSess.outputNames[0]];
+            boxes = findOrientedTextBoxes(detOut.data, dw, dh, sw, sh, thresh, 2);
+        } finally {
+            tensor.dispose?.();
+            detOut?.dispose?.();
+        }
 
         const collectedLines = [];
         for (const box of boxes) {
@@ -1053,6 +1072,12 @@ export function initVinScanner({ onVinDetected, onLog }) {
         }
         videoTrack = null;
         videoEl.srcObject = null;
+        barcodeCanvas.width = 0;
+        barcodeCanvas.height = 0;
+        rotatedCanvas.width = 0;
+        rotatedCanvas.height = 0;
+        ocrCanvas.width = 0;
+        ocrCanvas.height = 0;
         unlockScannerOrientation();
         modal.classList.remove("is-open");
         clearPendingCandidate();

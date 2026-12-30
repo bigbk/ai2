@@ -46,8 +46,18 @@ function createSafeModalController(modalEl) {
     return { show, hide };
 }
 
+const imageProbeMemo = new Map();
+let memoStockNumber = "";
+
 function loadImage(imageUrl) {
-    return new Promise((resolve, reject) => {
+    if (currentStockNumber && currentStockNumber !== memoStockNumber) {
+        imageProbeMemo.clear();
+        memoStockNumber = currentStockNumber;
+    }
+    if (imageProbeMemo.has(imageUrl)) {
+        return imageProbeMemo.get(imageUrl);
+    }
+    const probePromise = new Promise((resolve, reject) => {
         const img = new Image();
         let handled = false;
         const cleanup = () => {
@@ -59,6 +69,7 @@ function loadImage(imageUrl) {
             if (!handled) {
                 handled = true;
                 cleanup();
+                imageProbeMemo.delete(imageUrl);
                 reject(new Error("Image load timed out."));
             }
         }, 6500);
@@ -81,6 +92,11 @@ function loadImage(imageUrl) {
         };
         img.src = imageUrl;
     });
+    if (imageProbeMemo.size > 160) {
+        imageProbeMemo.clear();
+    }
+    imageProbeMemo.set(imageUrl, probePromise);
+    return probePromise;
 }
 
 function preloadImages(stockNumber, imageType, startIndex, endIndex, prefix) {
@@ -219,21 +235,23 @@ async function displayImage(imageType, requestedIndex, { allowInitialProbe = fal
 
 document.addEventListener("DOMContentLoaded", () => {
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+    const isCoarsePointer = window.matchMedia?.("(pointer: coarse)")?.matches === true;
+    const enableMotion = !prefersReducedMotion && !isCoarsePointer;
     if (typeof window.particlesJS === "function") {
         try {
             window.particlesJS("particles-js", {
                 particles: {
-                    number: { value: 65, density: { enable: true, value_area: 850 } },
+                    number: { value: isCoarsePointer ? 24 : 55, density: { enable: true, value_area: 850 } },
                     color: { value: "#3CE8FF" },
                     opacity: { value: 0.4, random: false },
                     size: { value: 3, random: true },
                     line_linked: { enable: true, distance: 150, color: "#2A8C9E", opacity: 0.35, width: 1 },
-                    move: { enable: !prefersReducedMotion, speed: 3, out_mode: "out" },
+                    move: { enable: enableMotion, speed: 3, out_mode: "out" },
                 },
                 interactivity: {
                     detect_on: "window",
                     events: {
-                        onhover: { enable: !prefersReducedMotion, mode: "grab" },
+                        onhover: { enable: enableMotion, mode: "grab" },
                         onclick: { enable: false, mode: "push" },
                         resize: true,
                     },

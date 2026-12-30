@@ -717,10 +717,58 @@ async function renderAllPages(pdfjsLib) {
     }
 
     if (gen !== renderGeneration || pdfDoc !== docRef) return;
+    syncExtractedTextFromLineModels(docRef.numPages);
     scanDocumentPresets();
     applyDocumentHighlights();
     renderPresetChips();
     renderOptionDrawer();
+}
+
+function finalizeExtractedPages({ skipAutoVault = false } = {}) {
+    fullExtractedText = extractedPages
+        .map((p) => (extractedPages.length > 1 ? `--- PAGE ${p.pageNum} ---\n${p.text}` : p.text))
+        .join("\n\n");
+
+    elExtractedText.value = fullExtractedText || "(No embedded text layer detected — image-only PDF)";
+    elTextStats.textContent = `Extracted ${extractedPages.reduce((acc, p) => acc + p.lines.length, 0)} lines across ${extractedPages.length} page(s)`;
+    btnCopyText.disabled = !fullExtractedText;
+    syncViewerOcrButton();
+
+    if (!activeVin) {
+        const detected = detectVinFromPdf(fullExtractedText, currentFilename);
+        if (detected) updateMmrLink(detected);
+    }
+
+    if (
+        !skipAutoVault
+        && sourceState.mode === "local"
+        && activeVin
+        && currentPdfBytes
+        && currentPdfBytes !== localVaultUploadedBytes
+    ) {
+        maybeAutoSaveLocalPdfToVault(activeVin, currentPdfBytes, currentFilename, currentPdfOcrApplied);
+    }
+
+    if (elOptionInput.value.trim()) {
+        runOptionAnalysis(elOptionInput.value);
+    }
+}
+
+function syncExtractedTextFromLineModels(numPages, { skipAutoVault = false } = {}) {
+    const byPage = new Map();
+    for (let p = 1; p <= numPages; p += 1) {
+        byPage.set(p, []);
+    }
+    for (const mdl of pageLineModels) {
+        if (!byPage.has(mdl.pageNum)) byPage.set(mdl.pageNum, []);
+        byPage.get(mdl.pageNum).push(mdl.cleanLine);
+    }
+    extractedPages = Array.from(byPage.entries()).map(([pageNum, lines]) => ({
+        pageNum,
+        lines,
+        text: lines.join("\n"),
+    }));
+    finalizeExtractedPages({ skipAutoVault });
 }
 
 /**
@@ -768,28 +816,7 @@ async function extractAllText(expectedDoc = pdfDoc) {
     }
     if (pdfDoc !== expectedDoc) return;
     extractedPages = nextPages;
-
-    fullExtractedText = extractedPages
-        .map((p) => (extractedPages.length > 1 ? `--- PAGE ${p.pageNum} ---\n${p.text}` : p.text))
-        .join("\n\n");
-
-    elExtractedText.value = fullExtractedText || "(No embedded text layer detected — image-only PDF)";
-    elTextStats.textContent = `Extracted ${extractedPages.reduce((acc, p) => acc + p.lines.length, 0)} lines across ${extractedPages.length} page(s)`;
-    btnCopyText.disabled = !fullExtractedText;
-    syncViewerOcrButton();
-
-    if (!activeVin) {
-        const detected = detectVinFromPdf(fullExtractedText, currentFilename);
-        if (detected) updateMmrLink(detected);
-    }
-
-    if (sourceState.mode === "local" && activeVin && currentPdfBytes && currentPdfBytes !== localVaultUploadedBytes) {
-        maybeAutoSaveLocalPdfToVault(activeVin, currentPdfBytes, currentFilename, currentPdfOcrApplied);
-    }
-
-    if (elOptionInput.value.trim()) {
-        runOptionAnalysis(elOptionInput.value);
-    }
+    finalizeExtractedPages();
 }
 
 async function maybeAutoSaveLocalPdfToVault(targetVin, bytes, filename, ocrFlag) {
@@ -876,6 +903,7 @@ function buildPageLineModels(pageNum, textLayerDiv) {
         for (const seg of colSegments) {
             let lineText = "";
             const charMap = [];
+            let prevItem = null;
             for (const item of seg) {
                 const raw = item.sp.dataset.rawText || "";
                 if (!raw) continue;
@@ -884,13 +912,18 @@ function buildPageLineModels(pageNum, textLayerDiv) {
                     && !/\s$/.test(lineText)
                     && !/^\s/.test(raw)
                 ) {
-                    lineText += " ";
-                    charMap.push({ sp: null, localIdx: -1 });
+                    const spaceGap = prevItem ? (item.left - prevItem.right) : 999;
+                    const minSpaceGap = prevItem ? Math.max(1.4, Math.min(prevItem.height, item.height) * 0.14) : 0;
+                    if (spaceGap > minSpaceGap) {
+                        lineText += " ";
+                        charMap.push({ sp: null, localIdx: -1 });
+                    }
                 }
                 for (let idx = 0; idx < raw.length; idx += 1) {
                     lineText += raw[idx];
                     charMap.push({ sp: item.sp, localIdx: idx });
                 }
+                prevItem = item;
             }
             const cleanLine = lineText.replace(/\s+/g, " ").trim();
             if (cleanLine) {
@@ -1336,6 +1369,10 @@ async function runOcrOnCurrentPdf() {
         const ocrBytes = new Uint8Array(buffer);
         currentPdfOcrApplied = true;
         isRunningViewerOcr = false;
+        // /api/v1/proxy/ocr already vaulted ocrBytes when activeVin was sent — mark as uploaded to skip triple upload
+        if (activeVin) {
+            localVaultUploadedBytes = ocrBytes;
+        }
         await renderPdfBuffer(ocrBytes, loadGen);
         if (loadGen !== loadGeneration) return;
         if (currentBlobUrl) {
@@ -1412,7 +1449,9 @@ async function renderPdfBuffer(bytes, expectedLoadGen = loadGeneration) {
         elLoadingState.classList.add("is-hidden");
         elReadyState?.classList.add("is-hidden");
         await renderAllPages(pdfjsLib);
-        await extractAllText(loadedDoc);
+        if (pageLineModels.length === 0) {
+            await extractAllText(loadedDoc);
+        }
         if (expectedLoadGen === loadGeneration) {
             renderOptionDrawer();
         }
