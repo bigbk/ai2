@@ -467,7 +467,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             const res = await fetchApiJson(
                 `/api/v1/jdpower/trim/${encodeURIComponent(vin)}?${qs.toString()}`,
-                15000,
+                28000,
                 { skipAuthClear: true, signal: ctrl.signal },
             );
             if (gen !== trimVerifyGeneration || ctrl.signal.aborted || vehicleState.vin !== vin) return;

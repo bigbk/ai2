@@ -1,6 +1,10 @@
 [
   {
     "date": "2026-12-30",
+    "note": "Fixed NHTSA + J.D. Power trim cross-verification on cold on-demand J.D. Power stickers (preventing 15s client timeout cutoffs and proxy double-waits) and added support for mid-year .5 designations (e.g. 2026.5 Nissan Rogue SV), Dodge R/T, VW ID.4, Honda Auto suffixes, Audi S/PHEV badges, Mercedes -4M, Genesis 2.5T, and GMC Pro trims."
+  },
+  {
+    "date": "2026-12-30",
     "note": "Added 'Get Retail Pricing (AutoTempest)' above Retail Photos (queries your Auction Browser server when running for live clean-title dealer comps, mileage-adjusted retail pricing & 85% wholesale cap, or opens a pre-filtered clean-title dealer AutoTempest search), and renamed the photo viewer links to 'Retail Photos' and 'Wholesale Photos'."
   },
   {

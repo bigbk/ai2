@@ -467,7 +467,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             const res = await fetchApiJson(
                 `/api/v1/jdpower/trim/${encodeURIComponent(vin)}?${qs.toString()}`,
-                15000,
+                28000,
                 { skipAuthClear: true, signal: ctrl.signal },
             );
             if (res && typeof res.blocked === "boolean") {
@@ -489,8 +489,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const nhtsaLabel = [nhtsaTrim || nhtsaSeries, nhtsaTrim && nhtsaTrim2 ? nhtsaTrim2 : ""].filter(Boolean).join(" / ");
                 appendLog("info", `Trim unverified (${vin}) — NHTSA (${nhtsaLabel}) ≠ J.D. Power (${res.jdp_trim}); left blank to avoid false filter.`);
             }
-        } catch {
-            // Silently keep trim blank if cross-verification is unavailable or aborted
+        } catch (err) {
+            if (gen === trimVerifyGeneration && !ctrl.signal.aborted && err?.name !== "AbortError") {
+                appendLog("info", `J.D. Power trim cross-check skipped for ${vin} (${err?.message || "timed out"}).`);
+            }
         } finally {
             if (activeTrimVerifyController === ctrl) activeTrimVerifyController = null;
         }
