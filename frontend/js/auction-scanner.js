@@ -9,8 +9,8 @@ import {
     openActionRedirect,
     trackTelemetryEvent,
     verifyPricingPin,
-} from "./api.js?v=102";
-import { attachSharedTabTimer, createTimerChime } from "./timer.js?v=102";
+} from "./api.js?v=103";
+import { attachSharedTabTimer, createTimerChime } from "./timer.js?v=103";
 import {
     buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
@@ -37,9 +37,9 @@ import {
     resolveTruckCabInfo,
     resolveTruckEngineInfo,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=102";
-import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=102";
-import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=102";
+} from "./vehicle-search.js?v=103";
+import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=103";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=103";
 
 const LINKS_DATA_URL = "./data/links.json";
 const RECENT_VINS_KEY = "linksai_recent_vins";
@@ -111,7 +111,7 @@ const SERVICE_LABELS = {
     shelby: "Shelby Registry",
     stored_cr: "Archived Manheim CR",
     autotempest_retail: "AutoTempest Retail Pricing",
-    wholesale_value: "Wholesale Market Value",
+    wholesale_value: "Market Data",
 };
 
 export function buildManheimDirectUrl(mode, vin) {
@@ -844,7 +844,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 inp.vin ||
                 "Vehicle";
             openServiceModal(
-                `Wholesale Market Value — ${titleLabel}`,
+                `Market Data — ${titleLabel}`,
                 buildWholesaleValueResultFragment(data, createSpecList, {
                     onEditInputs: () => handleServiceClick("wholesale_value"),
                 }),
@@ -953,13 +953,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         openServiceModal(
-            "Pricing Access PIN Required",
+            "Access PIN Required",
             buildPricingPinPromptFragment({
                 initialError: errText,
                 pinConfigured,
                 onVerify: async (pinVal) => {
                     await verifyPricingPin(pinVal);
-                    showToast("Pricing PIN unlocked for this session.");
+                    showToast("Session PIN unlocked.");
                     if (typeof onUnlocked === "function") {
                         await onUnlocked();
                     }
@@ -1659,13 +1659,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         const loading = document.createElement("div");
         loading.className = "text-muted-hud";
         loading.textContent =
-            "Calculating wholesale market value from Auction Browser warehouse...";
+            "Loading market data from Auction Browser warehouse...";
         const targetDesc =
             [vehicleState.year, vehicleState.make, vehicleState.model, effTrim]
                 .filter(Boolean)
                 .join(" ")
                 .trim() || activeVin;
-        openServiceModal(`Wholesale Market Value — ${targetDesc}`, loading);
+        openServiceModal(`Market Data — ${targetDesc}`, loading);
         try {
             const data = await fetchWholesaleMarketEstimate(
                 {
@@ -1701,8 +1701,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             const errNode = document.createElement("div");
             errNode.className = "text-muted-hud";
-            errNode.textContent = err?.message || "Wholesale market lookup unavailable.";
-            openServiceModal("Wholesale Market Value Unavailable", errNode);
+            errNode.textContent = err?.message || "Market data lookup unavailable.";
+            openServiceModal("Market Data Unavailable", errNode);
         } finally {
             if (activeModalController === ctrl) activeModalController = null;
         }
@@ -1784,7 +1784,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 selectedCarMaxOpts: getSelectedCarMaxOptions(document),
                 onSubmit: (vals) => runWholesaleEstimate(vals),
             });
-            openServiceModal(`Wholesale Market Value — ${targetDesc}`, promptFrag);
+            openServiceModal(`Market Data — ${targetDesc}`, promptFrag);
             return;
         }
 

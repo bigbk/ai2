@@ -112,7 +112,7 @@
           "group": "inventory_div"
         },
         {
-          "label": "Get Wholesale Market Value",
+          "label": "Market Data",
           "service": "wholesale_value",
           "tag": "POP-UP",
           "tagClass": "tag-popup",

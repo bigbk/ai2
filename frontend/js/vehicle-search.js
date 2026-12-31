@@ -3441,7 +3441,7 @@ export function buildWholesaleValuePromptFragment(
     const btnCalc = document.createElement("button");
     btnCalc.type = "button";
     btnCalc.className = "hud-btn hud-btn-primary";
-    btnCalc.textContent = "Calculate Wholesale Market Value";
+    btnCalc.textContent = "Get Market Data";
     btnCalc.addEventListener("click", submitForm);
     actions.appendChild(btnCalc);
     formBox.appendChild(actions);
@@ -3517,13 +3517,13 @@ export function buildWholesaleValueResultFragment(data, createSpecList, { onEdit
     const badge = document.createElement("span");
     if (hammer > 0) {
         badge.className = `hud-badge ${conf === "High" ? "hud-badge-ok" : conf === "Medium" ? "hud-badge-info" : "hud-badge-warn"}`;
-        badge.textContent = `EST. WHOLESALE VALUE // $${hammer.toLocaleString()} (${compCount} SOLD COMPS${conf ? ` • ${conf.toUpperCase()}` : ""})`;
+        badge.textContent = `EST. MARKET VALUE // $${hammer.toLocaleString()} (${compCount} SOLD COMPS${conf ? ` • ${conf.toUpperCase()}` : ""})`;
     } else if (data?.bridgeConnected === false && !data?.warehouseDirect) {
         badge.className = "hud-badge hud-badge-warn";
         badge.textContent = "AUCTION BROWSER OFFLINE";
     } else {
         badge.className = "hud-badge hud-badge-warn";
-        badge.textContent = "NO MATCHING WHOLESALE COMPS";
+        badge.textContent = "NO MATCHING MARKET COMPS";
     }
     frag.appendChild(badge);
 
@@ -3721,8 +3721,7 @@ export function buildWholesaleValueResultFragment(data, createSpecList, { onEdit
 }
 
 /**
- * Render the 1-time-per-session Pricing PIN unlock prompt inside `#serviceModal`.
- * Unlocks both Get Retail Pricing (AutoTempest) and Get Wholesale Market Value for the browser session.
+ * Render the 1-time-per-session 8-digit Access PIN unlock prompt inside `#serviceModal`.
  */
 export function buildPricingPinPromptFragment({
     onVerify,
@@ -3734,8 +3733,8 @@ export function buildPricingPinPromptFragment({
     const badge = document.createElement("span");
     badge.className = pinConfigured ? "hud-badge hud-badge-info" : "hud-badge hud-badge-warn";
     badge.textContent = pinConfigured
-        ? "SESSION PRICING PIN // 1-TIME UNLOCK"
-        : "PRICING PIN NOT CONFIGURED";
+        ? "SESSION PIN // 1-TIME UNLOCK"
+        : "ACCESS PIN NOT SET";
     frag.appendChild(badge);
 
     const formBox = document.createElement("div");
@@ -3747,8 +3746,8 @@ export function buildPricingPinPromptFragment({
     const desc = document.createElement("div");
     desc.className = "hud-cell-sub";
     desc.textContent = pinConfigured
-        ? "Enter your Pricing PIN once to unlock Get Retail Pricing and Get Wholesale Market Value for this browser session."
-        : "No Pricing PIN is configured yet. Send 'ai2 pin <PIN>' in Telegram to set your persistent PIN, then enter it below.";
+        ? "Enter your 8-digit Access PIN once to unlock for this browser session."
+        : "No Access PIN is configured yet. Send 'ai2 pin <8-digit PIN>' in Telegram to set it, then enter it below.";
     formBox.appendChild(desc);
 
     const row = document.createElement("div");
@@ -3759,18 +3758,20 @@ export function buildPricingPinPromptFragment({
 
     const pinInput = document.createElement("input");
     pinInput.type = "password";
+    pinInput.inputMode = "numeric";
+    pinInput.pattern = "[0-9]{8}";
     pinInput.autocomplete = "off";
-    pinInput.maxLength = 32;
+    pinInput.maxLength = 8;
     pinInput.className = "hud-input font-mono";
     pinInput.style.flex = "1 1 180px";
     pinInput.style.maxWidth = "260px";
-    pinInput.placeholder = "Enter Pricing PIN...";
-    pinInput.setAttribute("aria-label", "Session Pricing PIN");
+    pinInput.placeholder = "Enter 8-digit Access PIN...";
+    pinInput.setAttribute("aria-label", "Session Access PIN");
 
     const btnUnlock = document.createElement("button");
     btnUnlock.type = "button";
     btnUnlock.className = "hud-btn hud-btn-primary";
-    btnUnlock.textContent = "Unlock Pricing";
+    btnUnlock.textContent = "Unlock";
 
     row.append(pinInput, btnUnlock);
     formBox.appendChild(row);
@@ -3787,7 +3788,7 @@ export function buildPricingPinPromptFragment({
         if (busy) return;
         const val = String(pinInput.value || "").trim();
         if (!val) {
-            errMsg.textContent = "Enter your Pricing PIN to continue.";
+            errMsg.textContent = "Enter your 8-digit Access PIN to continue.";
             errMsg.style.display = "block";
             pinInput.focus();
             return;
@@ -3799,14 +3800,14 @@ export function buildPricingPinPromptFragment({
         try {
             await onVerify?.(val);
         } catch (err) {
-            errMsg.textContent = err?.message || "Incorrect Pricing PIN.";
+            errMsg.textContent = err?.message || "Incorrect Access PIN.";
             errMsg.style.display = "block";
             pinInput.value = "";
             pinInput.focus();
         } finally {
             busy = false;
             btnUnlock.disabled = false;
-            btnUnlock.textContent = "Unlock Pricing";
+            btnUnlock.textContent = "Unlock";
         }
     };
 

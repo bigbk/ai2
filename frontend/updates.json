@@ -1,7 +1,7 @@
 [
   {
     "date": "2026-12-31",
-    "note": "Added a 1-time-per-session Pricing PIN prompt for Get Retail Pricing (AutoTempest) and Get Wholesale Market Value across the Main Page and Auction Scanner. Set or change your persistent PIN anytime by messaging 'ai2 pin <PIN>' in Telegram."
+    "note": "Added a 1-time-per-session 8-digit Access PIN prompt for Get Retail Pricing (AutoTempest) and Market Data across the Main Page and Auction Scanner, and renamed Get Wholesale Market Value to Market Data. Set or change your persistent 8-digit Session PIN anytime via 'ai2 pin <8-digit PIN>' in Telegram."
   },
   {
     "date": "2026-12-30",
