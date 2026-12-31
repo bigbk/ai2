@@ -1691,7 +1691,7 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
             const rCtrl = new AbortController();
             const onAbortR = () => rCtrl.abort();
             signal?.addEventListener?.("abort", onAbortR, { once: true });
-            const rTimer = setTimeout(() => rCtrl.abort(), 22000);
+            const rTimer = setTimeout(() => rCtrl.abort(), 30000);
             try {
                 const rResp = await fetch(`http://127.0.0.1:8787/api/v1/retail/autotempest?${qs}`, {
                     signal: rCtrl.signal,
@@ -1729,7 +1729,7 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
     let srv = null;
     let srvErr = null;
     try {
-        srv = await fetchApiJsonFn(`/api/v1/autotempest_retail?${qs}`, 24000, { signal });
+        srv = await fetchApiJsonFn(`/api/v1/autotempest_retail?${qs}`, 42000, { signal });
         if (Number(srv?.estimate?.estimatedRetail) > 0) {
             return srv;
         }
@@ -1886,6 +1886,9 @@ export function buildAutotempestRetailFragment(data, createSpecList, { onRecheck
     } else if (cachedRetailVal > 0) {
         badge.className = "hud-badge hud-badge-info";
         badge.textContent = `ARCHIVED RETAIL CACHE // $${cachedRetailVal.toLocaleString()}`;
+    } else if (data?.timedOut) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "LIVE SEARCH TIMED OUT // CLICK GET PRICING TO RETRY";
     } else if (data?.bridgeConnected && !data?.controllerRunning) {
         badge.className = "hud-badge hud-badge-warn";
         badge.textContent = "AUCTION BROWSER IDLE // DIRECT SEARCH READY";
@@ -3112,7 +3115,7 @@ export async function fetchWholesaleMarketEstimate(query, fetchApiJsonFn, { sign
             const eCtrl = new AbortController();
             const onAbortE = () => eCtrl.abort();
             signal?.addEventListener?.("abort", onAbortE, { once: true });
-            const eTimer = setTimeout(() => eCtrl.abort(), 12000);
+            const eTimer = setTimeout(() => eCtrl.abort(), 18000);
             try {
                 const eResp = await fetch("http://127.0.0.1:8787/api/v1/market/estimate", {
                     method: "POST",
@@ -3139,7 +3142,7 @@ export async function fetchWholesaleMarketEstimate(query, fetchApiJsonFn, { sign
         }
     }
 
-    return await fetchApiJsonFn("/api/v1/wholesale_estimate", 16000, {
+    return await fetchApiJsonFn("/api/v1/wholesale_estimate", 28000, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -3518,6 +3521,9 @@ export function buildWholesaleValueResultFragment(data, createSpecList, { onEdit
     if (hammer > 0) {
         badge.className = `hud-badge ${conf === "High" ? "hud-badge-ok" : conf === "Medium" ? "hud-badge-info" : "hud-badge-warn"}`;
         badge.textContent = `EST. MARKET VALUE // $${hammer.toLocaleString()} (${compCount} SOLD COMPS${conf ? ` • ${conf.toUpperCase()}` : ""})`;
+    } else if (data?.timedOut) {
+        badge.className = "hud-badge hud-badge-warn";
+        badge.textContent = "LOOKUP TIMED OUT // RETRY";
     } else if (data?.bridgeConnected === false && !data?.warehouseDirect) {
         badge.className = "hud-badge hud-badge-warn";
         badge.textContent = "AUCTION BROWSER OFFLINE";

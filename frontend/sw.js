@@ -1,4 +1,4 @@
-const CACHE_NAME = "linksai-v2-shell-v104";
+const CACHE_NAME = "linksai-v2-shell-v105";
 const APP_SHELL = [
   "./",
   "./index.html",

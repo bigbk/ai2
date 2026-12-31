@@ -1,4 +1,4 @@
-import { trackTelemetryEvent } from "./api.js?v=104";
+import { trackTelemetryEvent } from "./api.js?v=105";
 
 const MAX_IMAGE_INDEX = 40;
 const MAX_THUMBNAILS = 8;
