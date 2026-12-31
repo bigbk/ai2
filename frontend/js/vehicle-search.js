@@ -3746,7 +3746,7 @@ export function buildPricingPinPromptFragment({
     const desc = document.createElement("div");
     desc.className = "hud-cell-sub";
     desc.textContent = pinConfigured
-        ? "Enter your 8-digit Access PIN once to unlock for this browser session."
+        ? "Enter your Access PIN once to unlock for this browser session."
         : "No Access PIN is configured yet. Send 'ai2 pin <8-digit PIN>' in Telegram to set it, then enter it below.";
     formBox.appendChild(desc);
 
@@ -3765,7 +3765,7 @@ export function buildPricingPinPromptFragment({
     pinInput.className = "hud-input font-mono";
     pinInput.style.flex = "1 1 180px";
     pinInput.style.maxWidth = "260px";
-    pinInput.placeholder = "Enter 8-digit Access PIN...";
+    pinInput.placeholder = "Enter Access PIN...";
     pinInput.setAttribute("aria-label", "Session Access PIN");
 
     const btnUnlock = document.createElement("button");
@@ -3788,7 +3788,7 @@ export function buildPricingPinPromptFragment({
         if (busy) return;
         const val = String(pinInput.value || "").trim();
         if (!val) {
-            errMsg.textContent = "Enter your 8-digit Access PIN to continue.";
+            errMsg.textContent = "Enter your Access PIN to continue.";
             errMsg.style.display = "block";
             pinInput.focus();
             return;

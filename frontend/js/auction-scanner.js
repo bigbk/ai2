@@ -9,8 +9,8 @@ import {
     openActionRedirect,
     trackTelemetryEvent,
     verifyPricingPin,
-} from "./api.js?v=103";
-import { attachSharedTabTimer, createTimerChime } from "./timer.js?v=103";
+} from "./api.js?v=104";
+import { attachSharedTabTimer, createTimerChime } from "./timer.js?v=104";
 import {
     buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
@@ -37,9 +37,9 @@ import {
     resolveTruckCabInfo,
     resolveTruckEngineInfo,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=103";
-import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=103";
-import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=103";
+} from "./vehicle-search.js?v=104";
+import { decodeVinBatch, getMakeFromVin } from "./vin-decoder.js?v=104";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=104";
 
 const LINKS_DATA_URL = "./data/links.json";
 const RECENT_VINS_KEY = "linksai_recent_vins";
