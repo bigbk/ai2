@@ -1,4 +1,15 @@
-import { clearAuthToken, fetchApiJson, getAuthToken, loginWithPasscode, openActionRedirect, trackTelemetryEvent } from "./api.js?v=101";
+import {
+    checkPricingPinStatus,
+    clearAuthToken,
+    fetchApiJson,
+    getAuthToken,
+    getPricingPinToken,
+    isPricingPinRecentlyVerified,
+    loginWithPasscode,
+    openActionRedirect,
+    trackTelemetryEvent,
+    verifyPricingPin,
+} from "./api.js?v=102";
 import {
     claimTimerChime,
     createBackgroundTicker,
@@ -9,13 +20,14 @@ import {
     publishSharedTimerState,
     readSharedTimerState,
     subscribeSharedTimerState,
-} from "./timer.js?v=101";
+} from "./timer.js?v=102";
 import {
     buildAutotempestCleanDealerUrl,
     buildAutotempestRetailFragment,
     buildAutotempestRetailPromptFragment,
     buildCarryOverAppUrl,
     buildDealerListingFragment,
+    buildPricingPinPromptFragment,
     buildShelbyFragment,
     buildStoredCrFragment,
     buildVehicleSearchUrl,
@@ -35,9 +47,9 @@ import {
     resolveTruckCabInfo,
     resolveTruckEngineInfo,
     stripClassicVinFillers,
-} from "./vehicle-search.js?v=101";
-import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=101";
-import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=101";
+} from "./vehicle-search.js?v=102";
+import { decodeVinBatch, getMakeFromVin, MAKE_TO_DIV_ID } from "./vin-decoder.js?v=102";
+import { extractVinFromText, initVinScanner } from "./vin-scanner.js?v=102";
 
 const DEFAULT_LINKS_DATA_URL = "./data/links.json";
 const STRICT_VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -1593,19 +1605,66 @@ document.addEventListener("DOMContentLoaded", async () => {
         appendLog("ok", "Opened prefilled CarMax inventory search.");
     });
 
-    async function runAutotempestEstimate({
-        mileage,
-        trim = "",
-        drivetrain,
-        cabType,
-        cabKeyword = "",
-        engineId = "",
-        engine = "",
-        cylinders = "",
-        fuelType = "",
-        displacementL = "",
-        force = false,
-    } = {}) {
+    async function ensurePricingPinUnlocked(onUnlocked, { initialError = "" } = {}) {
+        if (!ensureUnlockedOrPrompt(() => ensurePricingPinUnlocked(onUnlocked, { initialError }))) {
+            return false;
+        }
+        let pinConfigured = true;
+        let errText = initialError;
+        if (!initialError && getPricingPinToken()) {
+            if (isPricingPinRecentlyVerified(60000)) {
+                return true;
+            }
+            try {
+                const st = await checkPricingPinStatus();
+                if (st?.pin_configured && st?.unlocked) {
+                    return true;
+                }
+                pinConfigured = st?.pin_configured !== false;
+            } catch (err) {
+                errText = err?.message || "";
+            }
+        } else if (!initialError) {
+            try {
+                const st = await checkPricingPinStatus();
+                pinConfigured = st?.pin_configured !== false;
+            } catch {
+                // Allow prompt modal to render even if status precheck fails
+            }
+        }
+
+        openServiceModal(
+            "Pricing Access PIN Required",
+            buildPricingPinPromptFragment({
+                initialError: errText,
+                pinConfigured,
+                onVerify: async (pinVal) => {
+                    await verifyPricingPin(pinVal);
+                    appendLog("ok", "Session Pricing PIN unlocked for Retail & Wholesale Pricing.");
+                    if (typeof onUnlocked === "function") {
+                        await onUnlocked();
+                    }
+                },
+            }),
+        );
+        return false;
+    }
+
+    async function runAutotempestEstimate(opts = {}) {
+        const {
+            mileage,
+            trim = "",
+            drivetrain,
+            cabType,
+            cabKeyword = "",
+            engineId = "",
+            engine = "",
+            cylinders = "",
+            fuelType = "",
+            displacementL = "",
+            force = false,
+        } = opts;
+        if (!(await ensurePricingPinUnlocked(() => runAutotempestEstimate(opts)))) return;
         syncStateFromInputs();
         const rawVin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
         const activeVin = STRICT_VIN_RE.test(rawVin) ? rawVin : "";
@@ -1687,6 +1746,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             );
         } catch (err) {
             if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
+            if (err?.code === "pricing_pin_required" || err?.code === "pricing_pin_not_configured") {
+                await ensurePricingPinUnlocked(() => runAutotempestEstimate(opts), { initialError: err.message });
+                return;
+            }
             serviceModalTitle.textContent = "AutoTempest Retail Lookup Unavailable";
             serviceModalBody.textContent = err.message;
             appendLog("err", `AutoTempest retail lookup failed: ${err.message}`);
@@ -1696,6 +1759,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     async function runWholesaleEstimate(formVals) {
+        if (!(await ensurePricingPinUnlocked(() => runWholesaleEstimate(formVals)))) return;
         syncStateFromInputs();
         const rawVin = (vinInput?.value || vehicleState.vin || "").trim().toUpperCase();
         const activeVin = STRICT_VIN_RE.test(rawVin) ? rawVin : "";
@@ -1772,6 +1836,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             );
         } catch (err) {
             if (reqId !== modalRequestId || ctrl.signal.aborted || err?.name === "AbortError") return;
+            if (err?.code === "pricing_pin_required" || err?.code === "pricing_pin_not_configured") {
+                await ensurePricingPinUnlocked(() => runWholesaleEstimate(formVals), { initialError: err.message });
+                return;
+            }
             serviceModalTitle.textContent = "Wholesale Market Lookup Unavailable";
             serviceModalBody.textContent = err.message;
             appendLog("err", `Wholesale market lookup failed: ${err.message}`);
@@ -1797,7 +1865,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 appendLog("warn", msg);
                 return;
             }
-            if (!ensureUnlockedOrPrompt(() => handleServiceClick(service, { refresh }))) return;
+            if (!(await ensurePricingPinUnlocked(() => handleServiceClick(service, { refresh })))) return;
             const targetDesc =
                 [vehicleState.year, vehicleState.make, vehicleState.model, vehicleState.trim]
                     .filter(Boolean)
@@ -1854,7 +1922,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 appendLog("warn", msg);
                 return;
             }
-            if (!ensureUnlockedOrPrompt(() => handleServiceClick(service, { refresh }))) return;
+            if (!(await ensurePricingPinUnlocked(() => handleServiceClick(service, { refresh })))) return;
             const targetDesc =
                 [vehicleState.year, vehicleState.make, vehicleState.model, vehicleState.trim]
                     .filter(Boolean)

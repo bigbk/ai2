@@ -1,14 +1,25 @@
 import { API_BASE_URL } from "./config.js";
 
 const AUTH_TOKEN_KEY = "linksai_auth_token";
+const PRICING_PIN_TOKEN_KEY = "linksai_pricing_pin_token";
 const CLIENT_ID_KEY = "linksai_client_id";
 
 let memoryClientId = "";
 let memoryAuthToken = "";
+let memoryPricingPinToken = "";
+let lastPricingPinVerifiedAtMs = 0;
 
 function getStorage() {
     try {
         return globalThis.localStorage || null;
+    } catch {
+        return null;
+    }
+}
+
+function getSessionStorage() {
+    try {
+        return globalThis.sessionStorage || null;
     } catch {
         return null;
     }
@@ -28,6 +39,9 @@ export function formatApiErrorDetail(payload, status) {
         const detail = payload.detail;
         if (typeof detail === "string" && detail.trim()) {
             return detail.trim();
+        }
+        if (detail && typeof detail === "object" && !Array.isArray(detail) && typeof detail.message === "string" && detail.message.trim()) {
+            return detail.message.trim();
         }
         if (Array.isArray(detail) && detail.length > 0) {
             const parts = detail
@@ -100,6 +114,43 @@ export function clearAuthToken() {
 }
 
 /**
+ * Per-browser-session Pricing PIN token (strictly sessionStorage — never localStorage)
+ * so unlocking Retail Pricing or Wholesale Market Value persists for the active session
+ * and resets automatically when the browser session closes.
+ */
+export function getPricingPinToken() {
+    try {
+        const storage = getSessionStorage();
+        if (!storage) return memoryPricingPinToken;
+        return storage.getItem(PRICING_PIN_TOKEN_KEY) || memoryPricingPinToken || "";
+    } catch {
+        return memoryPricingPinToken;
+    }
+}
+
+export function setPricingPinToken(token, { markVerified = false } = {}) {
+    const clean = token ? String(token) : "";
+    memoryPricingPinToken = clean;
+    lastPricingPinVerifiedAtMs = clean && markVerified ? Date.now() : (clean ? lastPricingPinVerifiedAtMs : 0);
+    try {
+        const storage = getSessionStorage();
+        if (!storage) return;
+        if (clean) storage.setItem(PRICING_PIN_TOKEN_KEY, clean);
+        else storage.removeItem(PRICING_PIN_TOKEN_KEY);
+    } catch {
+        // Ignore private-mode storage restrictions
+    }
+}
+
+export function clearPricingPinToken() {
+    setPricingPinToken("");
+}
+
+export function isPricingPinRecentlyVerified(maxAgeMs = 60000) {
+    return Boolean(getPricingPinToken()) && lastPricingPinVerifiedAtMs > 0 && (Date.now() - lastPricingPinVerifiedAtMs) < maxAgeMs;
+}
+
+/**
  * Fetch JSON from the backend API with browser client ID, auth token, timeout, and normalized errors.
  */
 export async function fetchApiJson(path, timeoutMs = 75000, options = {}) {
@@ -122,6 +173,10 @@ export async function fetchApiJson(path, timeoutMs = 75000, options = {}) {
     const token = getAuthToken();
     if (token && !headers.Authorization) {
         headers.Authorization = `Bearer ${token}`;
+    }
+    const pricingToken = getPricingPinToken();
+    if (pricingToken && !headers["X-Pricing-Token"]) {
+        headers["X-Pricing-Token"] = pricingToken;
     }
 
     try {
@@ -148,7 +203,31 @@ export async function fetchApiJson(path, timeoutMs = 75000, options = {}) {
 
         if (!resp.ok) {
             const msg = formatApiErrorDetail(payload, resp.status);
-            if (resp.status === 401 && !options.skipAuthClear) {
+            const errCode =
+                payload &&
+                typeof payload === "object" &&
+                payload.detail &&
+                typeof payload.detail === "object" &&
+                !Array.isArray(payload.detail) &&
+                typeof payload.detail.error_code === "string"
+                    ? payload.detail.error_code
+                    : "";
+            if (errCode.startsWith("pricing_pin_")) {
+                if (errCode === "pricing_pin_required" || errCode === "pricing_pin_not_configured") {
+                    clearPricingPinToken();
+                    if (
+                        !options.skipPricingPinEvent &&
+                        typeof globalThis.dispatchEvent === "function" &&
+                        typeof CustomEvent === "function"
+                    ) {
+                        globalThis.dispatchEvent(
+                            new CustomEvent("linksai:pricing-pin-required", {
+                                detail: { message: msg, code: errCode },
+                            }),
+                        );
+                    }
+                }
+            } else if (resp.status === 401 && !options.skipAuthClear) {
                 clearAuthToken();
                 if (typeof globalThis.dispatchEvent === "function" && typeof CustomEvent === "function") {
                     globalThis.dispatchEvent(new CustomEvent("linksai:auth-required", { detail: typeof payload?.detail === "string" ? payload.detail : "" }));
@@ -156,6 +235,7 @@ export async function fetchApiJson(path, timeoutMs = 75000, options = {}) {
             }
             const err = new Error(msg);
             err.status = resp.status;
+            if (errCode) err.code = errCode;
             throw err;
         }
         return payload;
@@ -179,6 +259,33 @@ export async function loginWithPasscode(passcode) {
         skipAuthClear: true,
     });
     if (data?.token) setAuthToken(data.token);
+    return data;
+}
+
+export async function verifyPricingPin(pin) {
+    const data = await fetchApiJson("/api/v1/auth/pricing-pin/verify", 15000, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: String(pin ?? "").trim() }),
+        skipAuthClear: true,
+        skipPricingPinEvent: true,
+    });
+    if (data?.token) {
+        setPricingPinToken(data.token, { markVerified: true });
+    }
+    return data;
+}
+
+export async function checkPricingPinStatus() {
+    const data = await fetchApiJson("/api/v1/auth/pricing-pin/status", 8000, {
+        skipAuthClear: true,
+        skipPricingPinEvent: true,
+    });
+    if (data?.pin_configured && data?.unlocked) {
+        lastPricingPinVerifiedAtMs = Date.now();
+    } else {
+        clearPricingPinToken();
+    }
     return data;
 }
 

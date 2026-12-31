@@ -10,16 +10,16 @@ import {
     getVaultUploadUrl,
     openActionRedirect,
     trackTelemetryEvent,
-} from "./api.js?v=101";
-import { attachSharedTabTimer } from "./timer.js?v=101";
-import { isValidVinCheckDigit } from "./vin-scanner.js?v=101";
+} from "./api.js?v=102";
+import { attachSharedTabTimer } from "./timer.js?v=102";
+import { isValidVinCheckDigit } from "./vin-scanner.js?v=102";
 import {
     OPTION_PRESETS,
     PRESET_BY_ID,
     findRawLineMatches,
     mergeSpanRanges,
     normalizeForMatch,
-} from "./sticker-presets.js?v=101";
+} from "./sticker-presets.js?v=102";
 
 const PDFJS_CDN_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs";
 const PDFJS_WORKER_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.worker.min.mjs";

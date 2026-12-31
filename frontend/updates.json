@@ -1,5 +1,9 @@
 [
   {
+    "date": "2026-12-31",
+    "note": "Added a 1-time-per-session Pricing PIN prompt for Get Retail Pricing (AutoTempest) and Get Wholesale Market Value across the Main Page and Auction Scanner. Set or change your persistent PIN anytime by messaging 'ai2 pin <PIN>' in Telegram."
+  },
+  {
     "date": "2026-12-30",
     "note": "Promoted the regrouped resource layout to the Main Page (Retail Comps & Dealer Listings with Active Dealer Listing Check, AutoTempest Retail Pricing & Wholesale Market Value on the left alongside Trim/Packages, Mechanical/Recalls & Towing; Black Book, VIN History/Salvage, Classic & Specialty, Manheim & Wholesale Auctions, and Regional Lanes NJ/PA/MD on the right; speed-ordered OEM tools) and pinned the top banner & VIN input bar on scroll. Previous layout backed up at index-legacy.html."
   },

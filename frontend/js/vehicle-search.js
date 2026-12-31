@@ -1734,6 +1734,9 @@ export async function fetchAutotempestRetailLookup(query, fetchApiJsonFn, { sign
             return srv;
         }
     } catch (err) {
+        if (err?.code === "pricing_pin_required" || err?.code === "pricing_pin_not_configured") {
+            throw err;
+        }
         srvErr = err;
     }
 
@@ -3714,5 +3717,108 @@ export function buildWholesaleValueResultFragment(data, createSpecList, { onEdit
         frag.appendChild(note);
     }
 
+    return frag;
+}
+
+/**
+ * Render the 1-time-per-session Pricing PIN unlock prompt inside `#serviceModal`.
+ * Unlocks both Get Retail Pricing (AutoTempest) and Get Wholesale Market Value for the browser session.
+ */
+export function buildPricingPinPromptFragment({
+    onVerify,
+    initialError = "",
+    pinConfigured = true,
+} = {}) {
+    const frag = document.createDocumentFragment();
+
+    const badge = document.createElement("span");
+    badge.className = pinConfigured ? "hud-badge hud-badge-info" : "hud-badge hud-badge-warn";
+    badge.textContent = pinConfigured
+        ? "SESSION PRICING PIN // 1-TIME UNLOCK"
+        : "PRICING PIN NOT CONFIGURED";
+    frag.appendChild(badge);
+
+    const formBox = document.createElement("div");
+    formBox.style.display = "flex";
+    formBox.style.flexDirection = "column";
+    formBox.style.gap = "10px";
+    formBox.style.marginTop = "8px";
+
+    const desc = document.createElement("div");
+    desc.className = "hud-cell-sub";
+    desc.textContent = pinConfigured
+        ? "Enter your Pricing PIN once to unlock Get Retail Pricing and Get Wholesale Market Value for this browser session."
+        : "No Pricing PIN is configured yet. Send 'ai2 pin <PIN>' in Telegram to set your persistent PIN, then enter it below.";
+    formBox.appendChild(desc);
+
+    const row = document.createElement("div");
+    row.style.display = "flex";
+    row.style.flexWrap = "wrap";
+    row.style.alignItems = "center";
+    row.style.gap = "8px";
+
+    const pinInput = document.createElement("input");
+    pinInput.type = "password";
+    pinInput.autocomplete = "off";
+    pinInput.maxLength = 32;
+    pinInput.className = "hud-input font-mono";
+    pinInput.style.flex = "1 1 180px";
+    pinInput.style.maxWidth = "260px";
+    pinInput.placeholder = "Enter Pricing PIN...";
+    pinInput.setAttribute("aria-label", "Session Pricing PIN");
+
+    const btnUnlock = document.createElement("button");
+    btnUnlock.type = "button";
+    btnUnlock.className = "hud-btn hud-btn-primary";
+    btnUnlock.textContent = "Unlock Pricing";
+
+    row.append(pinInput, btnUnlock);
+    formBox.appendChild(row);
+
+    const errMsg = document.createElement("div");
+    errMsg.className = "hud-cell-sub";
+    errMsg.style.color = "var(--status-err, #ff6b6b)";
+    errMsg.style.display = initialError ? "block" : "none";
+    errMsg.textContent = initialError || "";
+    formBox.appendChild(errMsg);
+
+    let busy = false;
+    const submitPin = async () => {
+        if (busy) return;
+        const val = String(pinInput.value || "").trim();
+        if (!val) {
+            errMsg.textContent = "Enter your Pricing PIN to continue.";
+            errMsg.style.display = "block";
+            pinInput.focus();
+            return;
+        }
+        busy = true;
+        btnUnlock.disabled = true;
+        btnUnlock.textContent = "Verifying...";
+        errMsg.style.display = "none";
+        try {
+            await onVerify?.(val);
+        } catch (err) {
+            errMsg.textContent = err?.message || "Incorrect Pricing PIN.";
+            errMsg.style.display = "block";
+            pinInput.value = "";
+            pinInput.focus();
+        } finally {
+            busy = false;
+            btnUnlock.disabled = false;
+            btnUnlock.textContent = "Unlock Pricing";
+        }
+    };
+
+    btnUnlock.addEventListener("click", submitPin);
+    pinInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+            ev.preventDefault();
+            submitPin();
+        }
+    });
+
+    frag.appendChild(formBox);
+    setTimeout(() => pinInput.focus(), 40);
     return frag;
 }
